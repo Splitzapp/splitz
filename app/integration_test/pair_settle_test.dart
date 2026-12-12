@@ -60,9 +60,32 @@ Future<void> showOnScreen(WidgetTester t, Finder f) async {
   fail('${f.describeMatch(Plurality.one)} stayed off screen after five scrolls');
 }
 
+/// Whether screenshot holds run: `--dart-define=SPLITZ_SHOTS=true` keeps a
+/// screen still after its `SHOT <name>` line long enough to capture it.
+/// Without it a run prints the line and goes on.
+const holdShots = bool.fromEnvironment('SPLITZ_SHOTS');
+
+/// A step that takes at least this long prints `SLOW <ms> ms <step>`, so a
+/// run's log shows where its time went.
+const slowMs = 400;
+
+/// Runs [step] and prints it when it took [slowMs] or more of wall time.
+Future<T> timed<T>(String what, Future<T> Function() step) async {
+  final w = Stopwatch()..start();
+  try {
+    return await step();
+  } finally {
+    // ignore: avoid_print
+    if (w.elapsedMilliseconds >= slowMs) print('SLOW ${w.elapsedMilliseconds} ms $what');
+  }
+}
+
 /// Hides the keyboard, brings [f] on screen, and taps it. A disabled
 /// button fails: the tap would be dropped without a trace.
-Future<void> tapShown(WidgetTester t, Finder f) async {
+Future<void> tapShown(WidgetTester t, Finder f) =>
+    timed('tap ${f.describeMatch(Plurality.one)}', () => _tapShown(t, f));
+
+Future<void> _tapShown(WidgetTester t, Finder f) async {
   FocusManager.instance.primaryFocus?.unfocus();
   await t.pumpAndSettle();
   await showOnScreen(t, f);
@@ -94,7 +117,10 @@ Future<void> tapWhenEnabled(WidgetTester t, Finder f, {int seconds = 60}) async 
 /// The controller is taken before typing: the keyboard's insets arrive over
 /// several frames, and a list can lay out at no height mid-way and build
 /// none of its children, so the field may be gone just after the typing.
-Future<void> enterShown(WidgetTester t, Finder f, String text) async {
+Future<void> enterShown(WidgetTester t, Finder f, String text) =>
+    timed('type into ${f.describeMatch(Plurality.one)}', () => _enterShown(t, f, text));
+
+Future<void> _enterShown(WidgetTester t, Finder f, String text) async {
   FocusManager.instance.primaryFocus?.unfocus();
   await t.pumpAndSettle();
   await showOnScreen(t, f);
@@ -110,7 +136,11 @@ Future<void> enterShown(WidgetTester t, Finder f, String text) async {
 /// Pumps until [f] finds a widget. With [scroll], every two seconds the
 /// screen's list is swept from its top to its bottom, so a widget built
 /// only while near the viewport is found wherever it appears.
-Future<void> pumpUntil(WidgetTester t, Finder f,
+Future<void> pumpUntil(WidgetTester t, Finder f, {int seconds = 30, bool scroll = false}) =>
+    timed('wait for ${f.describeMatch(Plurality.one)}',
+        () => _pumpUntil(t, f, seconds: seconds, scroll: scroll));
+
+Future<void> _pumpUntil(WidgetTester t, Finder f,
     {int seconds = 30, bool scroll = false}) async {
   for (var i = 0; i < seconds * 10; i++) {
     await t.pump(const Duration(milliseconds: 100));
@@ -267,8 +297,14 @@ void main() {
 
     await tapShown(t, find.byKey(const Key('disconnect')));
     await pumpUntil(t, find.byKey(const Key('pair')));
-    expect(await store.load(), isNull);
+    // The record keeps the Revoke frame until it is sent, then is deleted.
     expect(await wallet.nextEvent(), isA<EventRevoked>());
+    await t.runAsync(() async {
+      for (var i = 0; i < 100 && await store.load() != null; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      }
+    });
+    expect(await store.load(), isNull);
     // Unpaired, the direct payment is still listed.
     await pumpUntil(t, row, scroll: true);
     again.dispose();

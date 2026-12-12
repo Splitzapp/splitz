@@ -5,7 +5,8 @@
 //
 //   flutter test integration_test/swap_cash_test.dart -d <device>
 //
-// Each screen prints `SHOT <name>` and holds for a moment, for a screenshot.
+// Each screen prints `SHOT <name>`, and holds for a screenshot when built
+// with --dart-define=SPLITZ_SHOTS=true.
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -19,7 +20,7 @@ import 'package:splitz_app/ui/bills.dart';
 import 'package:splitz_app/ui/theme.dart';
 import 'package:splitz_host/splitz_host.dart';
 
-import 'pair_settle_test.dart' show enterShown, pumpUntil, tapShown, textOf;
+import 'pair_settle_test.dart' show enterShown, holdShots, pumpUntil, tapShown, textOf;
 
 const bobUsdc = '0x1111111111111111111111111111111111111111';
 
@@ -28,6 +29,7 @@ Future<void> shot(WidgetTester t, String name) async {
   await t.pumpAndSettle();
   // ignore: avoid_print
   print('SHOT $name');
+  if (!holdShots) return;
   await t.runAsync(() => Future<void>.delayed(const Duration(seconds: 3)));
   await t.pump();
 }
