@@ -1,0 +1,596 @@
+{
+  "description": "Invite URIs. SPEC.md section 11.1.",
+  "count": 81,
+  "cases": [
+    {
+      "name": "a_plain_invite",
+      "uri": "splitz://join?v=1&b=Ab3-_xyz&k=kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk",
+      "expect": {
+        "version": 1,
+        "billId": "Ab3-_xyz",
+        "key": "kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk",
+        "name": ""
+      }
+    },
+    {
+      "name": "a_name_comes_along",
+      "uri": "splitz://join?v=1&b=Ab3-_xyz&k=kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk&n=Zcon7",
+      "expect": {
+        "version": 1,
+        "billId": "Ab3-_xyz",
+        "key": "kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk",
+        "name": "Zcon7"
+      }
+    },
+    {
+      "name": "a_percent_escaped_name",
+      "uri": "splitz://join?v=1&b=Ab3-_xyz&k=kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk&n=Zcon7%20d%C3%AEner",
+      "expect": {
+        "version": 1,
+        "billId": "Ab3-_xyz",
+        "key": "kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk",
+        "name": "Zcon7 d\u00eener"
+      }
+    },
+    {
+      "name": "a_percent_before_a_space_is_literal",
+      "uri": "splitz://join?v=1&b=Ab3-_xyz&k=kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk&n=Rent% 4 July",
+      "expect": {
+        "version": 1,
+        "billId": "Ab3-_xyz",
+        "key": "kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk",
+        "name": "Rent% 4 July"
+      }
+    },
+    {
+      "name": "a_percent_before_a_sign_is_literal",
+      "uri": "splitz://join?v=1&b=Ab3-_xyz&k=kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk&n=Rent%-1",
+      "expect": {
+        "version": 1,
+        "billId": "Ab3-_xyz",
+        "key": "kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk",
+        "name": "Rent%-1"
+      }
+    },
+    {
+      "name": "a_percent_before_a_plus_is_literal",
+      "uri": "splitz://join?v=1&b=Ab3-_xyz&k=kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk&n=Rent%+1",
+      "expect": {
+        "version": 1,
+        "billId": "Ab3-_xyz",
+        "key": "kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk",
+        "name": "Rent%+1"
+      }
+    },
+    {
+      "name": "an_expiry",
+      "uri": "splitz://join?v=1&b=Ab3-_xyz&k=kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk&x=1793000000",
+      "expect": {
+        "version": 1,
+        "billId": "Ab3-_xyz",
+        "key": "kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk",
+        "name": "",
+        "expiry": 1793000000
+      }
+    },
+    {
+      "name": "no_name_reads_as_empty",
+      "uri": "splitz://join?v=1&b=Ab3-_xyz&k=kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk",
+      "expect": {
+        "version": 1,
+        "billId": "Ab3-_xyz",
+        "key": "kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk",
+        "name": ""
+      }
+    },
+    {
+      "name": "the_first_occurrence_wins",
+      "uri": "splitz://join?v=1&b=Ab3-_xyz&k=kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk&b=Zz99",
+      "expect": {
+        "version": 1,
+        "billId": "Ab3-_xyz",
+        "key": "kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk",
+        "name": ""
+      }
+    },
+    {
+      "name": "a_repeated_name_keeps_the_first",
+      "uri": "splitz://join?v=1&b=Ab3-_xyz&k=kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk&n=Ana&n=Ben",
+      "expect": {
+        "version": 1,
+        "billId": "Ab3-_xyz",
+        "key": "kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk",
+        "name": "Ana"
+      }
+    },
+    {
+      "name": "a_repeated_expiry_keeps_the_first",
+      "uri": "splitz://join?v=1&b=Ab3-_xyz&k=kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk&x=1793000000&x=1",
+      "expect": {
+        "version": 1,
+        "billId": "Ab3-_xyz",
+        "key": "kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk",
+        "name": "",
+        "expiry": 1793000000
+      }
+    },
+    {
+      "name": "a_bill_id_at_the_cap",
+      "uri": "splitz://join?v=1&b=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA&k=kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk",
+      "expect": {
+        "version": 1,
+        "billId": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+        "key": "kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk",
+        "name": ""
+      }
+    },
+    {
+      "name": "an_unknown_parameter_is_ignored",
+      "uri": "splitz://join?v=1&b=Ab3-_xyz&k=kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk&z=1",
+      "expect": {
+        "version": 1,
+        "billId": "Ab3-_xyz",
+        "key": "kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk",
+        "name": ""
+      }
+    },
+    {
+      "name": "a_leading_space_is_padding",
+      "uri": "  splitz://join?v=1&b=Ab3-_xyz&k=kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk",
+      "expect": {
+        "version": 1,
+        "billId": "Ab3-_xyz",
+        "key": "kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk",
+        "name": ""
+      }
+    },
+    {
+      "name": "a_trailing_newline_is_padding",
+      "uri": "splitz://join?v=1&b=Ab3-_xyz&k=kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk\n",
+      "expect": {
+        "version": 1,
+        "billId": "Ab3-_xyz",
+        "key": "kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk",
+        "name": ""
+      }
+    },
+    {
+      "name": "a_byte_order_mark_is_padding",
+      "uri": "\ufeffsplitz://join?v=1&b=Ab3-_xyz&k=kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk",
+      "expect": {
+        "version": 1,
+        "billId": "Ab3-_xyz",
+        "key": "kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk",
+        "name": ""
+      }
+    },
+    {
+      "name": "a_tab_character_and_a_return",
+      "uri": "\t splitz://join?v=1&b=Ab3-_xyz&k=kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk\r\n",
+      "expect": {
+        "version": 1,
+        "billId": "Ab3-_xyz",
+        "key": "kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk",
+        "name": ""
+      }
+    },
+    {
+      "name": "padding_inside_is_content",
+      "uri": "splitz://join ?v=1&t=Ab3-_xyz&k=kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk",
+      "error": "invite_not_an_invite"
+    },
+    {
+      "name": "a_non_breaking_space_is_not_padding",
+      "uri": "\u00a0splitz://join?v=1&b=Ab3-_xyz&k=kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk",
+      "error": "invite_not_an_invite"
+    },
+    {
+      "name": "the_scheme_is_case_sensitive",
+      "uri": "SPLITZ://join?v=1&t=Ab3-_xyz&k=kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk",
+      "error": "invite_not_an_invite"
+    },
+    {
+      "name": "the_host_is_case_sensitive",
+      "uri": "splitz://JOIN?v=1&t=Ab3-_xyz&k=kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk",
+      "error": "invite_not_an_invite"
+    },
+    {
+      "name": "a_path_is_not_an_invite",
+      "uri": "splitz://join/x?v=1&t=Ab3-_xyz&k=kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk",
+      "error": "invite_not_an_invite"
+    },
+    {
+      "name": "a_fragment_is_not_an_invite",
+      "uri": "splitz://join#f?v=1&t=Ab3-_xyz&k=kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk",
+      "error": "invite_not_an_invite"
+    },
+    {
+      "name": "some_other_scheme",
+      "uri": "zcash:u1abc?amount=1",
+      "error": "invite_not_an_invite"
+    },
+    {
+      "name": "no_version",
+      "uri": "splitz://join?t=Ab3-_xyz&k=kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk",
+      "error": "invite_missing_version"
+    },
+    {
+      "name": "a_padded_version",
+      "uri": "splitz://join?v=01&b=Ab3-_xyz&k=kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk",
+      "error": "invite_missing_version"
+    },
+    {
+      "name": "a_signed_version",
+      "uri": "splitz://join?v=+1&t=Ab3-_xyz&k=kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk",
+      "error": "invite_missing_version"
+    },
+    {
+      "name": "a_version_from_the_future",
+      "uri": "splitz://join?v=2&b=Ab3-_xyz&k=kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk",
+      "error": "invite_future_version"
+    },
+    {
+      "name": "no_bill_id",
+      "uri": "splitz://join?v=1&k=kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk",
+      "error": "invite_missing_bill_id"
+    },
+    {
+      "name": "an_empty_bill_id",
+      "uri": "splitz://join?v=1&b=&k=kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk",
+      "error": "invite_missing_bill_id"
+    },
+    {
+      "name": "a_plus_in_the_bill_id",
+      "uri": "splitz://join?v=1&b=Ab%2Bc&k=kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk",
+      "error": "invite_bad_bill_id"
+    },
+    {
+      "name": "a_bill_id_one_over_the_cap",
+      "uri": "splitz://join?v=1&b=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA&k=kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk",
+      "error": "invite_bad_bill_id"
+    },
+    {
+      "name": "no_key",
+      "uri": "splitz://join?v=1&b=Ab3-_xyz",
+      "error": "invite_missing_key"
+    },
+    {
+      "name": "an_empty_key",
+      "uri": "splitz://join?v=1&b=Ab3-_xyz&k=",
+      "error": "invite_missing_key"
+    },
+    {
+      "name": "a_sixteen_byte_key",
+      "uri": "splitz://join?v=1&b=Ab3-_xyz&k=AAAAAAAAAAAAAAAAAAAAAA",
+      "error": "invite_missing_key"
+    },
+    {
+      "name": "a_thirty_three_byte_key",
+      "uri": "splitz://join?v=1&b=Ab3-_xyz&k=AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEB",
+      "error": "invite_missing_key"
+    },
+    {
+      "name": "a_key_in_the_standard_alphabet",
+      "uri": "splitz://join?v=1&b=Ab3-_xyz&k=ab%2Bcd%2Fef%3D",
+      "error": "invite_missing_key"
+    },
+    {
+      "name": "a_key_whose_length_decodes_to_nothing",
+      "uri": "splitz://join?v=1&b=Ab3-_xyz&k=kkkkk",
+      "error": "invite_missing_key"
+    },
+    {
+      "name": "a_key_that_is_not_its_bytes_encoding",
+      "uri": "splitz://join?v=1&b=Ab3-_xyz&k=kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkl",
+      "error": "invite_missing_key"
+    },
+    {
+      "name": "an_expiry_that_is_not_a_number",
+      "uri": "splitz://join?v=1&b=Ab3-_xyz&k=kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk&x=soon",
+      "error": "invite_bad_expiry"
+    },
+    {
+      "name": "an_empty_expiry",
+      "uri": "splitz://join?v=1&b=Ab3-_xyz&k=kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk&x=",
+      "error": "invite_bad_expiry"
+    },
+    {
+      "name": "an_expiry_at_the_bound",
+      "uri": "splitz://join?v=1&b=Ab3-_xyz&k=kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk&x=9223372036854775807",
+      "expect": {
+        "version": 1,
+        "billId": "Ab3-_xyz",
+        "key": "kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk",
+        "name": "",
+        "expiry": 9223372036854775807
+      }
+    },
+    {
+      "name": "an_expiry_one_over_the_bound",
+      "uri": "splitz://join?v=1&b=Ab3-_xyz&k=kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk&x=9223372036854775808",
+      "error": "invite_bad_expiry"
+    },
+    {
+      "name": "an_expiry_at_the_unsigned_bound",
+      "uri": "splitz://join?v=1&b=Ab3-_xyz&k=kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk&x=18446744073709551615",
+      "error": "invite_bad_expiry"
+    },
+    {
+      "name": "an_expiry_of_twenty_three_digits",
+      "uri": "splitz://join?v=1&b=Ab3-_xyz&k=kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk&x=99999999999999999999999",
+      "error": "invite_bad_expiry"
+    },
+    {
+      "name": "a_version_at_the_bound",
+      "uri": "splitz://join?v=9223372036854775807&b=Ab3-_xyz&k=kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk",
+      "error": "invite_future_version"
+    },
+    {
+      "name": "a_version_one_over_the_bound",
+      "uri": "splitz://join?v=9223372036854775808&b=Ab3-_xyz&k=kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk",
+      "error": "invite_missing_version"
+    },
+    {
+      "name": "a_version_over_thirty_two_bits",
+      "uri": "splitz://join?v=4294967296&b=Ab3-_xyz&k=kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk",
+      "error": "invite_future_version"
+    },
+    {
+      "name": "an_expiry_in_arabic_indic_digits",
+      "uri": "splitz://join?v=1&b=Ab3-_xyz&k=kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk&x=\u0663",
+      "error": "invite_bad_expiry"
+    },
+    {
+      "name": "a_version_in_arabic_indic_digits",
+      "uri": "splitz://join?v=\u0663&b=Ab3-_xyz&k=kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk",
+      "error": "invite_missing_version"
+    },
+    {
+      "name": "a_padded_expiry",
+      "uri": "splitz://join?v=1&b=Ab3-_xyz&k=kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk&x=007",
+      "error": "invite_bad_expiry"
+    },
+    {
+      "name": "an_expiry_padded_past_the_bound",
+      "uri": "splitz://join?v=1&b=Ab3-_xyz&k=kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk&x=00000000000000000001",
+      "error": "invite_bad_expiry"
+    },
+    {
+      "name": "an_expiry_of_five_thousand_digits",
+      "uri": "splitz://join?v=1&b=Ab3-_xyz&k=kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk&x=99999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999",
+      "error": "invite_bad_expiry"
+    },
+    {
+      "name": "a_version_of_five_thousand_digits",
+      "uri": "splitz://join?v=99999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999&b=Ab3-_xyz&k=kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk",
+      "error": "invite_missing_version"
+    },
+    {
+      "name": "a_link",
+      "uri": "https://pay.example/j#splitz://join?v=1&b=Ab3-_xyz&k=kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk",
+      "expect": {
+        "version": 1,
+        "billId": "Ab3-_xyz",
+        "key": "kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk",
+        "name": ""
+      }
+    },
+    {
+      "name": "a_link_with_a_name_and_an_expiry",
+      "uri": "https://pay.example/j?ref=1#splitz://join?v=1&b=Ab3-_xyz&k=kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk&n=Ana&x=1793000000",
+      "expect": {
+        "version": 1,
+        "billId": "Ab3-_xyz",
+        "key": "kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk",
+        "name": "Ana",
+        "expiry": 1793000000
+      }
+    },
+    {
+      "name": "a_link_padded_at_the_ends",
+      "uri": "  https://pay.example/j#splitz://join?v=1&b=Ab3-_xyz&k=kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk\n",
+      "expect": {
+        "version": 1,
+        "billId": "Ab3-_xyz",
+        "key": "kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk",
+        "name": ""
+      }
+    },
+    {
+      "name": "a_link_with_no_fragment",
+      "uri": "https://pay.example/j?v=1&b=Ab3-_xyz&k=kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk",
+      "error": "invite_not_an_invite"
+    },
+    {
+      "name": "a_link_whose_fragment_is_not_an_invite",
+      "uri": "https://pay.example/j#top",
+      "error": "invite_not_an_invite"
+    },
+    {
+      "name": "a_link_whose_fragment_is_padded",
+      "uri": "https://pay.example/j# splitz://join?v=1&b=Ab3-_xyz&k=kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk",
+      "error": "invite_not_an_invite"
+    },
+    {
+      "name": "the_link_scheme_is_case_sensitive",
+      "uri": "HTTPS://pay.example/j#splitz://join?v=1&b=Ab3-_xyz&k=kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk",
+      "error": "invite_not_an_invite"
+    },
+    {
+      "name": "a_plain_http_link",
+      "uri": "http://pay.example/j#splitz://join?v=1&b=Ab3-_xyz&k=kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk",
+      "error": "invite_not_an_invite"
+    },
+    {
+      "name": "a_link_to_an_invite_from_the_future",
+      "uri": "https://pay.example/j#splitz://join?v=2&b=Ab3-_xyz&k=kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk",
+      "error": "invite_future_version"
+    },
+    {
+      "name": "a_link_to_an_invite_with_no_key",
+      "uri": "https://pay.example/j#splitz://join?v=1&b=Ab3-_xyz",
+      "error": "invite_missing_key"
+    },
+    {
+      "name": "the_first_hash_starts_the_fragment",
+      "uri": "https://pay.example/j#x#splitz://join?v=1&b=Ab3-_xyz&k=kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk",
+      "error": "invite_not_an_invite"
+    },
+    {
+      "name": "encode_a_plain_invite",
+      "invite": {
+        "billId": "Ab3-_xyz",
+        "key": "kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk",
+        "name": ""
+      },
+      "expect": "splitz://join?v=1&b=Ab3-_xyz&k=kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk"
+    },
+    {
+      "name": "encode_refuses_a_negative_expiry",
+      "invite": {
+        "billId": "Ab3-_xyz",
+        "key": "kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk",
+        "name": "",
+        "expiry": -1
+      },
+      "error": "invite_bad_expiry"
+    },
+    {
+      "name": "encode_with_a_name",
+      "invite": {
+        "billId": "Ab3-_xyz",
+        "key": "kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk",
+        "name": "Zcon7"
+      },
+      "expect": "splitz://join?v=1&b=Ab3-_xyz&k=kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk&n=Zcon7"
+    },
+    {
+      "name": "encode_escapes_the_name",
+      "invite": {
+        "billId": "Ab3-_xyz",
+        "key": "kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk",
+        "name": "Zcon7 d\u00eener \u2728"
+      },
+      "expect": "splitz://join?v=1&b=Ab3-_xyz&k=kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk&n=Zcon7%20d%C3%AEner%20%E2%9C%A8"
+    },
+    {
+      "name": "encode_escapes_what_a_payment_request_leaves",
+      "invite": {
+        "billId": "Ab3-_xyz",
+        "key": "kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk",
+        "name": "a+b$c,d;e:f@g"
+      },
+      "expect": "splitz://join?v=1&b=Ab3-_xyz&k=kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk&n=a%2Bb%24c%2Cd%3Be%3Af%40g"
+    },
+    {
+      "name": "encode_with_an_expiry",
+      "invite": {
+        "billId": "Ab3-_xyz",
+        "key": "kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk",
+        "name": "",
+        "expiry": 1793000000
+      },
+      "expect": "splitz://join?v=1&b=Ab3-_xyz&k=kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk&x=1793000000"
+    },
+    {
+      "name": "encode_refuses_a_key_that_does_not_decode",
+      "invite": {
+        "billId": "Ab3-_xyz",
+        "key": "kkkkk",
+        "name": ""
+      },
+      "error": "invite_missing_key"
+    },
+    {
+      "name": "link_a_plain_invite",
+      "base": "https://pay.example/j",
+      "invite": {
+        "billId": "Ab3-_xyz",
+        "key": "kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk",
+        "name": ""
+      },
+      "expect": "https://pay.example/j#splitz://join?v=1&b=Ab3-_xyz&k=kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk"
+    },
+    {
+      "name": "link_with_a_name_and_an_expiry",
+      "base": "https://pay.example/j?ref=1",
+      "invite": {
+        "billId": "Ab3-_xyz",
+        "key": "kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk",
+        "name": "Ana",
+        "expiry": 1793000000
+      },
+      "expect": "https://pay.example/j?ref=1#splitz://join?v=1&b=Ab3-_xyz&k=kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk&n=Ana&x=1793000000"
+    },
+    {
+      "name": "link_refuses_plain_http",
+      "base": "http://pay.example/j",
+      "invite": {
+        "billId": "Ab3-_xyz",
+        "key": "kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk",
+        "name": ""
+      },
+      "error": "invite_bad_link"
+    },
+    {
+      "name": "link_refuses_a_base_with_a_fragment",
+      "base": "https://pay.example/j#x",
+      "invite": {
+        "billId": "Ab3-_xyz",
+        "key": "kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk",
+        "name": ""
+      },
+      "error": "invite_bad_link"
+    },
+    {
+      "name": "link_refuses_a_base_with_a_space",
+      "base": "https://pay.example/a b",
+      "invite": {
+        "billId": "Ab3-_xyz",
+        "key": "kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk",
+        "name": ""
+      },
+      "error": "invite_bad_link"
+    },
+    {
+      "name": "link_refuses_a_base_with_no_host",
+      "base": "https://",
+      "invite": {
+        "billId": "Ab3-_xyz",
+        "key": "kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk",
+        "name": ""
+      },
+      "error": "invite_bad_link"
+    },
+    {
+      "name": "link_refuses_a_base_that_is_only_a_path",
+      "base": "https:///j",
+      "invite": {
+        "billId": "Ab3-_xyz",
+        "key": "kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk",
+        "name": ""
+      },
+      "error": "invite_bad_link"
+    },
+    {
+      "name": "link_refuses_a_non_ascii_base",
+      "base": "https://pay.example/d\u00eener",
+      "invite": {
+        "billId": "Ab3-_xyz",
+        "key": "kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk",
+        "name": ""
+      },
+      "error": "invite_bad_link"
+    },
+    {
+      "name": "link_refuses_what_an_invite_refuses",
+      "base": "https://pay.example/j",
+      "invite": {
+        "billId": "Ab3-_xyz",
+        "key": "kkkkk",
+        "name": ""
+      },
+      "error": "invite_missing_key"
+    }
+  ]
+}

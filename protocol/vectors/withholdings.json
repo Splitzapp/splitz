@@ -1,0 +1,1818 @@
+{
+  "description": "What a request carries and what is held back. SPEC.md section 14.",
+  "count": 25,
+  "cases": [
+    {
+      "name": "a_payee_another_payer_is_already_paying_is_not_asked_for_again",
+      "plan": [
+        {
+          "from": "eve",
+          "to": "ana",
+          "amount": 1105
+        }
+      ],
+      "bill": {
+        "v": 1,
+        "id": "b1",
+        "name": "Dinner",
+        "currency": "EUR",
+        "splitMode": "equal",
+        "participants": [
+          {
+            "id": "ana",
+            "name": "Ana",
+            "payTo": "u13j3q8q8f9hx2nx0w9l52dqksy4png7fgm0lqjh8ahn9enyvz5z9xnwzdcdjmpf756s2y88rnyr9px4f4k9w03sl6fr4vwsqcvg8ggfjx"
+          },
+          {
+            "id": "eve",
+            "name": "Eve",
+            "payTo": "u1ddnjsdcpm36r6aq79n3s68shjweksnmwtdltrh046s8m6xcws9ygyawalxx8n6hg6vegk0wh8zjnafxgh6msppjsljvyt0ynece3lvm0"
+          },
+          {
+            "id": "dee",
+            "name": "Dee",
+            "payTo": "u1dqavtnjvu42hlsjw6sc2mxajqlyt03zg8l4luykz9fnchunq74nqxhfp58h5n5xfpyqhheax8thta8lfkjgp8wqwsavc0g4mgu4du02c"
+          }
+        ],
+        "expenses": [],
+        "payments": [
+          {
+            "id": "p1",
+            "from": "dee",
+            "to": "ana",
+            "amount": 1105,
+            "currency": "EUR",
+            "method": "shieldedZec",
+            "at": "2026-10-28T19:30:00.000Z"
+          }
+        ],
+        "confirmedPayments": []
+      },
+      "payer": "eve",
+      "recordedBy": {
+        "p1": "dee"
+      },
+      "expect": {
+        "carried": [],
+        "awaiting": [
+          {
+            "to": "ana",
+            "owed": 1105,
+            "paid": 0,
+            "paidTo": [],
+            "othersPaid": 1105
+          }
+        ]
+      }
+    },
+    {
+      "name": "a_record_the_payee_wrote_holds_nothing_back_from_another_payer",
+      "plan": [
+        {
+          "from": "eve",
+          "to": "ana",
+          "amount": 1105
+        }
+      ],
+      "bill": {
+        "v": 1,
+        "id": "b1",
+        "name": "Dinner",
+        "currency": "EUR",
+        "splitMode": "equal",
+        "participants": [
+          {
+            "id": "ana",
+            "name": "Ana",
+            "payTo": "u13j3q8q8f9hx2nx0w9l52dqksy4png7fgm0lqjh8ahn9enyvz5z9xnwzdcdjmpf756s2y88rnyr9px4f4k9w03sl6fr4vwsqcvg8ggfjx"
+          },
+          {
+            "id": "eve",
+            "name": "Eve",
+            "payTo": "u1ddnjsdcpm36r6aq79n3s68shjweksnmwtdltrh046s8m6xcws9ygyawalxx8n6hg6vegk0wh8zjnafxgh6msppjsljvyt0ynece3lvm0"
+          },
+          {
+            "id": "dee",
+            "name": "Dee",
+            "payTo": "u1dqavtnjvu42hlsjw6sc2mxajqlyt03zg8l4luykz9fnchunq74nqxhfp58h5n5xfpyqhheax8thta8lfkjgp8wqwsavc0g4mgu4du02c"
+          }
+        ],
+        "expenses": [],
+        "payments": [
+          {
+            "id": "p1",
+            "from": "dee",
+            "to": "ana",
+            "amount": 1105,
+            "currency": "EUR",
+            "method": "shieldedZec",
+            "at": "2026-10-28T19:30:00.000Z"
+          }
+        ],
+        "confirmedPayments": []
+      },
+      "payer": "eve",
+      "recordedBy": {
+        "p1": "ana"
+      },
+      "expect": {
+        "carried": [
+          {
+            "from": "eve",
+            "to": "ana",
+            "amount": 1105
+          }
+        ],
+        "awaiting": []
+      }
+    },
+    {
+      "name": "another_payers_payment_leaves_room_for_the_rest",
+      "plan": [
+        {
+          "from": "eve",
+          "to": "ana",
+          "amount": 505
+        },
+        {
+          "from": "dee",
+          "to": "ana",
+          "amount": 600
+        }
+      ],
+      "bill": {
+        "v": 1,
+        "id": "b1",
+        "name": "Dinner",
+        "currency": "EUR",
+        "splitMode": "equal",
+        "participants": [
+          {
+            "id": "ana",
+            "name": "Ana",
+            "payTo": "u13j3q8q8f9hx2nx0w9l52dqksy4png7fgm0lqjh8ahn9enyvz5z9xnwzdcdjmpf756s2y88rnyr9px4f4k9w03sl6fr4vwsqcvg8ggfjx"
+          },
+          {
+            "id": "eve",
+            "name": "Eve",
+            "payTo": "u1ddnjsdcpm36r6aq79n3s68shjweksnmwtdltrh046s8m6xcws9ygyawalxx8n6hg6vegk0wh8zjnafxgh6msppjsljvyt0ynece3lvm0"
+          },
+          {
+            "id": "dee",
+            "name": "Dee",
+            "payTo": "u1dqavtnjvu42hlsjw6sc2mxajqlyt03zg8l4luykz9fnchunq74nqxhfp58h5n5xfpyqhheax8thta8lfkjgp8wqwsavc0g4mgu4du02c"
+          }
+        ],
+        "expenses": [],
+        "payments": [
+          {
+            "id": "p1",
+            "from": "dee",
+            "to": "ana",
+            "amount": 600,
+            "currency": "EUR",
+            "method": "shieldedZec",
+            "at": "2026-10-28T19:30:00.000Z"
+          }
+        ],
+        "confirmedPayments": []
+      },
+      "payer": "eve",
+      "recordedBy": {
+        "p1": "dee"
+      },
+      "expect": {
+        "carried": [
+          {
+            "from": "eve",
+            "to": "ana",
+            "amount": 505
+          }
+        ],
+        "awaiting": []
+      }
+    },
+    {
+      "name": "another_payers_part_payment_holds_back_what_it_covers",
+      "plan": [
+        {
+          "from": "eve",
+          "to": "ana",
+          "amount": 505
+        },
+        {
+          "from": "dee",
+          "to": "ana",
+          "amount": 600
+        }
+      ],
+      "bill": {
+        "v": 1,
+        "id": "b1",
+        "name": "Dinner",
+        "currency": "EUR",
+        "splitMode": "equal",
+        "participants": [
+          {
+            "id": "ana",
+            "name": "Ana",
+            "payTo": "u13j3q8q8f9hx2nx0w9l52dqksy4png7fgm0lqjh8ahn9enyvz5z9xnwzdcdjmpf756s2y88rnyr9px4f4k9w03sl6fr4vwsqcvg8ggfjx"
+          },
+          {
+            "id": "eve",
+            "name": "Eve",
+            "payTo": "u1ddnjsdcpm36r6aq79n3s68shjweksnmwtdltrh046s8m6xcws9ygyawalxx8n6hg6vegk0wh8zjnafxgh6msppjsljvyt0ynece3lvm0"
+          },
+          {
+            "id": "dee",
+            "name": "Dee",
+            "payTo": "u1dqavtnjvu42hlsjw6sc2mxajqlyt03zg8l4luykz9fnchunq74nqxhfp58h5n5xfpyqhheax8thta8lfkjgp8wqwsavc0g4mgu4du02c"
+          }
+        ],
+        "expenses": [],
+        "payments": [
+          {
+            "id": "p1",
+            "from": "dee",
+            "to": "ana",
+            "amount": 900,
+            "currency": "EUR",
+            "method": "shieldedZec",
+            "at": "2026-10-28T19:30:00.000Z"
+          }
+        ],
+        "confirmedPayments": []
+      },
+      "payer": "eve",
+      "recordedBy": {
+        "p1": "dee"
+      },
+      "expect": {
+        "carried": [],
+        "awaiting": [
+          {
+            "to": "ana",
+            "owed": 505,
+            "paid": 0,
+            "paidTo": [],
+            "othersPaid": 900
+          }
+        ]
+      }
+    },
+    {
+      "name": "a_rerouted_debt_already_paid_is_not_asked_for_again",
+      "plan": [
+        {
+          "from": "ana",
+          "to": "cai",
+          "amount": 1000,
+          "covers": [
+            {
+              "from": "ana",
+              "to": "ben",
+              "amount": 1000
+            }
+          ]
+        }
+      ],
+      "bill": {
+        "v": 1,
+        "id": "b1",
+        "name": "Dinner",
+        "currency": "EUR",
+        "splitMode": "equal",
+        "participants": [
+          {
+            "id": "ana",
+            "name": "Ana",
+            "payTo": "u13j3q8q8f9hx2nx0w9l52dqksy4png7fgm0lqjh8ahn9enyvz5z9xnwzdcdjmpf756s2y88rnyr9px4f4k9w03sl6fr4vwsqcvg8ggfjx"
+          },
+          {
+            "id": "ben",
+            "name": "Ben",
+            "payTo": "u1nztelxna9h7w0vtpd2xjhxt4lpu8s9cmdl8n8vcr7actf2ny45nd07cy8cyuhuvw3axcp545y0ktq9cezuzx84jyhex8dk4tdvwhu4dl"
+          },
+          {
+            "id": "cai",
+            "name": "Cai",
+            "payTo": "u187vrwl4ampyxd5m6aj38n4ndkmj8v6gs97hkt23aps3sn5k89a0gk2smluexgdprcrtm56ezc5c7tjwlrnnl79tjtrxmqd42c5mpyz7g"
+          }
+        ],
+        "expenses": [],
+        "payments": [
+          {
+            "id": "p1",
+            "from": "ana",
+            "to": "ben",
+            "amount": 1000,
+            "currency": "EUR",
+            "method": "shieldedZec",
+            "at": "2026-10-28T19:30:00.000Z"
+          }
+        ],
+        "confirmedPayments": []
+      },
+      "payer": "ana",
+      "expect": {
+        "carried": [],
+        "awaiting": [
+          {
+            "to": "cai",
+            "owed": 1000,
+            "paid": 1000,
+            "paidTo": [
+              "ben"
+            ],
+            "othersPaid": 0
+          }
+        ]
+      }
+    },
+    {
+      "name": "a_held_debt_names_who_the_unconfirmed_money_went_to",
+      "plan": [
+        {
+          "from": "ana",
+          "to": "cai",
+          "amount": 1000,
+          "covers": [
+            {
+              "from": "ana",
+              "to": "ben",
+              "amount": 1000
+            }
+          ]
+        }
+      ],
+      "bill": {
+        "v": 1,
+        "id": "b1",
+        "name": "Dinner",
+        "currency": "EUR",
+        "splitMode": "equal",
+        "participants": [
+          {
+            "id": "ana",
+            "name": "Ana",
+            "payTo": "u13j3q8q8f9hx2nx0w9l52dqksy4png7fgm0lqjh8ahn9enyvz5z9xnwzdcdjmpf756s2y88rnyr9px4f4k9w03sl6fr4vwsqcvg8ggfjx"
+          },
+          {
+            "id": "ben",
+            "name": "Ben",
+            "payTo": "u1nztelxna9h7w0vtpd2xjhxt4lpu8s9cmdl8n8vcr7actf2ny45nd07cy8cyuhuvw3axcp545y0ktq9cezuzx84jyhex8dk4tdvwhu4dl"
+          },
+          {
+            "id": "cai",
+            "name": "Cai",
+            "payTo": "u187vrwl4ampyxd5m6aj38n4ndkmj8v6gs97hkt23aps3sn5k89a0gk2smluexgdprcrtm56ezc5c7tjwlrnnl79tjtrxmqd42c5mpyz7g"
+          }
+        ],
+        "expenses": [],
+        "payments": [
+          {
+            "id": "p1",
+            "from": "ana",
+            "to": "ben",
+            "amount": 1000,
+            "currency": "EUR",
+            "method": "shieldedZec",
+            "at": "2026-10-28T19:30:00.000Z"
+          },
+          {
+            "id": "p2",
+            "from": "ana",
+            "to": "cai",
+            "amount": 300,
+            "currency": "EUR",
+            "method": "shieldedZec",
+            "at": "2026-10-28T19:30:00.000Z"
+          }
+        ],
+        "confirmedPayments": []
+      },
+      "payer": "ana",
+      "expect": {
+        "carried": [],
+        "awaiting": [
+          {
+            "to": "cai",
+            "owed": 1000,
+            "paid": 1300,
+            "paidTo": [
+              "ben",
+              "cai"
+            ],
+            "othersPaid": 0
+          }
+        ]
+      }
+    },
+    {
+      "name": "and_one_covering_a_debt_nobody_paid_is_carried",
+      "plan": [
+        {
+          "from": "ana",
+          "to": "cai",
+          "amount": 1000,
+          "covers": [
+            {
+              "from": "ana",
+              "to": "ben",
+              "amount": 1000
+            }
+          ]
+        }
+      ],
+      "bill": {
+        "v": 1,
+        "id": "b1",
+        "name": "Dinner",
+        "currency": "EUR",
+        "splitMode": "equal",
+        "participants": [
+          {
+            "id": "ana",
+            "name": "Ana",
+            "payTo": "u13j3q8q8f9hx2nx0w9l52dqksy4png7fgm0lqjh8ahn9enyvz5z9xnwzdcdjmpf756s2y88rnyr9px4f4k9w03sl6fr4vwsqcvg8ggfjx"
+          },
+          {
+            "id": "ben",
+            "name": "Ben",
+            "payTo": "u1nztelxna9h7w0vtpd2xjhxt4lpu8s9cmdl8n8vcr7actf2ny45nd07cy8cyuhuvw3axcp545y0ktq9cezuzx84jyhex8dk4tdvwhu4dl"
+          },
+          {
+            "id": "cai",
+            "name": "Cai",
+            "payTo": "u187vrwl4ampyxd5m6aj38n4ndkmj8v6gs97hkt23aps3sn5k89a0gk2smluexgdprcrtm56ezc5c7tjwlrnnl79tjtrxmqd42c5mpyz7g"
+          }
+        ],
+        "expenses": [],
+        "payments": [
+          {
+            "id": "p1",
+            "from": "ana",
+            "to": "cai",
+            "amount": 5,
+            "currency": "EUR",
+            "method": "shieldedZec",
+            "at": "2026-10-28T19:30:00.000Z"
+          }
+        ],
+        "confirmedPayments": [
+          "p1"
+        ]
+      },
+      "payer": "ana",
+      "expect": {
+        "carried": [
+          {
+            "from": "ana",
+            "to": "cai",
+            "amount": 1000,
+            "covers": [
+              {
+                "from": "ana",
+                "to": "ben",
+                "amount": 1000
+              }
+            ]
+          }
+        ],
+        "awaiting": []
+      }
+    },
+    {
+      "name": "a_payment_matching_its_own_settlement_holds_no_other",
+      "plan": [
+        {
+          "from": "dee",
+          "to": "ana",
+          "amount": 240,
+          "covers": [
+            {
+              "from": "dee",
+              "to": "ana",
+              "amount": 30
+            },
+            {
+              "from": "dee",
+              "to": "cai",
+              "amount": 195
+            },
+            {
+              "from": "dee",
+              "to": "ben",
+              "amount": 15
+            }
+          ]
+        },
+        {
+          "from": "dee",
+          "to": "ben",
+          "amount": 180,
+          "covers": [
+            {
+              "from": "dee",
+              "to": "ana",
+              "amount": 180
+            }
+          ]
+        },
+        {
+          "from": "dee",
+          "to": "cai",
+          "amount": 180,
+          "covers": [
+            {
+              "from": "dee",
+              "to": "ben",
+              "amount": 180
+            }
+          ]
+        }
+      ],
+      "bill": {
+        "v": 1,
+        "id": "b1",
+        "name": "Dinner",
+        "currency": "EUR",
+        "splitMode": "equal",
+        "participants": [
+          {
+            "id": "ana",
+            "name": "Ana",
+            "payTo": "u13j3q8q8f9hx2nx0w9l52dqksy4png7fgm0lqjh8ahn9enyvz5z9xnwzdcdjmpf756s2y88rnyr9px4f4k9w03sl6fr4vwsqcvg8ggfjx"
+          },
+          {
+            "id": "ben",
+            "name": "Ben",
+            "payTo": "u1nztelxna9h7w0vtpd2xjhxt4lpu8s9cmdl8n8vcr7actf2ny45nd07cy8cyuhuvw3axcp545y0ktq9cezuzx84jyhex8dk4tdvwhu4dl"
+          },
+          {
+            "id": "cai",
+            "name": "Cai",
+            "payTo": "u187vrwl4ampyxd5m6aj38n4ndkmj8v6gs97hkt23aps3sn5k89a0gk2smluexgdprcrtm56ezc5c7tjwlrnnl79tjtrxmqd42c5mpyz7g"
+          },
+          {
+            "id": "dee",
+            "name": "Dee",
+            "payTo": "u1ddnjsdcpm36r6aq79n3s68shjweksnmwtdltrh046s8m6xcws9ygyawalxx8n6hg6vegk0wh8zjnafxgh6msppjsljvyt0ynece3lvm0"
+          }
+        ],
+        "expenses": [],
+        "payments": [
+          {
+            "id": "p1",
+            "from": "dee",
+            "to": "ben",
+            "amount": 180,
+            "currency": "EUR",
+            "method": "shieldedZec",
+            "at": "2026-10-28T19:30:00.000Z"
+          },
+          {
+            "id": "p2",
+            "from": "dee",
+            "to": "cai",
+            "amount": 180,
+            "currency": "EUR",
+            "method": "shieldedZec",
+            "at": "2026-10-28T19:30:00.000Z"
+          }
+        ],
+        "confirmedPayments": []
+      },
+      "payer": "dee",
+      "expect": {
+        "carried": [
+          {
+            "from": "dee",
+            "to": "ana",
+            "amount": 240,
+            "covers": [
+              {
+                "from": "dee",
+                "to": "ana",
+                "amount": 30
+              },
+              {
+                "from": "dee",
+                "to": "cai",
+                "amount": 195
+              },
+              {
+                "from": "dee",
+                "to": "ben",
+                "amount": 15
+              }
+            ]
+          }
+        ],
+        "awaiting": [
+          {
+            "to": "ben",
+            "owed": 180,
+            "paid": 180,
+            "paidTo": [
+              "ben"
+            ],
+            "othersPaid": 0
+          },
+          {
+            "to": "cai",
+            "owed": 180,
+            "paid": 180,
+            "paidTo": [
+              "cai"
+            ],
+            "othersPaid": 0
+          }
+        ]
+      }
+    },
+    {
+      "name": "a_payment_beyond_its_own_settlement_holds_those_covering_it",
+      "plan": [
+        {
+          "from": "dee",
+          "to": "ana",
+          "amount": 240,
+          "covers": [
+            {
+              "from": "dee",
+              "to": "ana",
+              "amount": 30
+            },
+            {
+              "from": "dee",
+              "to": "cai",
+              "amount": 195
+            },
+            {
+              "from": "dee",
+              "to": "ben",
+              "amount": 15
+            }
+          ]
+        },
+        {
+          "from": "dee",
+          "to": "ben",
+          "amount": 180,
+          "covers": [
+            {
+              "from": "dee",
+              "to": "ana",
+              "amount": 180
+            }
+          ]
+        },
+        {
+          "from": "dee",
+          "to": "cai",
+          "amount": 180,
+          "covers": [
+            {
+              "from": "dee",
+              "to": "ben",
+              "amount": 180
+            }
+          ]
+        }
+      ],
+      "bill": {
+        "v": 1,
+        "id": "b1",
+        "name": "Dinner",
+        "currency": "EUR",
+        "splitMode": "equal",
+        "participants": [
+          {
+            "id": "ana",
+            "name": "Ana",
+            "payTo": "u13j3q8q8f9hx2nx0w9l52dqksy4png7fgm0lqjh8ahn9enyvz5z9xnwzdcdjmpf756s2y88rnyr9px4f4k9w03sl6fr4vwsqcvg8ggfjx"
+          },
+          {
+            "id": "ben",
+            "name": "Ben",
+            "payTo": "u1nztelxna9h7w0vtpd2xjhxt4lpu8s9cmdl8n8vcr7actf2ny45nd07cy8cyuhuvw3axcp545y0ktq9cezuzx84jyhex8dk4tdvwhu4dl"
+          },
+          {
+            "id": "cai",
+            "name": "Cai",
+            "payTo": "u187vrwl4ampyxd5m6aj38n4ndkmj8v6gs97hkt23aps3sn5k89a0gk2smluexgdprcrtm56ezc5c7tjwlrnnl79tjtrxmqd42c5mpyz7g"
+          },
+          {
+            "id": "dee",
+            "name": "Dee",
+            "payTo": "u1ddnjsdcpm36r6aq79n3s68shjweksnmwtdltrh046s8m6xcws9ygyawalxx8n6hg6vegk0wh8zjnafxgh6msppjsljvyt0ynece3lvm0"
+          }
+        ],
+        "expenses": [],
+        "payments": [
+          {
+            "id": "p1",
+            "from": "dee",
+            "to": "cai",
+            "amount": 200,
+            "currency": "EUR",
+            "method": "shieldedZec",
+            "at": "2026-10-28T19:30:00.000Z"
+          }
+        ],
+        "confirmedPayments": []
+      },
+      "payer": "dee",
+      "expect": {
+        "carried": [
+          {
+            "from": "dee",
+            "to": "ben",
+            "amount": 180,
+            "covers": [
+              {
+                "from": "dee",
+                "to": "ana",
+                "amount": 180
+              }
+            ]
+          }
+        ],
+        "awaiting": [
+          {
+            "to": "ana",
+            "owed": 240,
+            "paid": 20,
+            "paidTo": [
+              "cai"
+            ],
+            "othersPaid": 0
+          },
+          {
+            "to": "cai",
+            "owed": 180,
+            "paid": 200,
+            "paidTo": [
+              "cai"
+            ],
+            "othersPaid": 0
+          }
+        ]
+      }
+    },
+    {
+      "name": "a_debt_netting_moved_is_held_when_no_covers_name_it",
+      "plan": [
+        {
+          "from": "ana",
+          "to": "cai",
+          "amount": 1000
+        }
+      ],
+      "bill": {
+        "v": 1,
+        "id": "b1",
+        "name": "Dinner",
+        "currency": "EUR",
+        "splitMode": "equal",
+        "participants": [
+          {
+            "id": "ana",
+            "name": "Ana",
+            "payTo": "u13j3q8q8f9hx2nx0w9l52dqksy4png7fgm0lqjh8ahn9enyvz5z9xnwzdcdjmpf756s2y88rnyr9px4f4k9w03sl6fr4vwsqcvg8ggfjx"
+          },
+          {
+            "id": "ben",
+            "name": "Ben",
+            "payTo": "u1nztelxna9h7w0vtpd2xjhxt4lpu8s9cmdl8n8vcr7actf2ny45nd07cy8cyuhuvw3axcp545y0ktq9cezuzx84jyhex8dk4tdvwhu4dl"
+          },
+          {
+            "id": "cai",
+            "name": "Cai",
+            "payTo": "u187vrwl4ampyxd5m6aj38n4ndkmj8v6gs97hkt23aps3sn5k89a0gk2smluexgdprcrtm56ezc5c7tjwlrnnl79tjtrxmqd42c5mpyz7g"
+          }
+        ],
+        "expenses": [],
+        "payments": [
+          {
+            "id": "p1",
+            "from": "ana",
+            "to": "ben",
+            "amount": 1000,
+            "currency": "EUR",
+            "method": "shieldedZec",
+            "at": "2026-10-28T19:30:00.000Z"
+          }
+        ],
+        "confirmedPayments": []
+      },
+      "payer": "ana",
+      "expect": {
+        "carried": [],
+        "awaiting": [
+          {
+            "to": "cai",
+            "owed": 1000,
+            "paid": 1000,
+            "paidTo": [
+              "ben"
+            ],
+            "othersPaid": 0
+          }
+        ]
+      }
+    },
+    {
+      "name": "a_settlement_larger_than_what_is_left_owed_waits_whole",
+      "plan": [
+        {
+          "from": "ana",
+          "to": "cai",
+          "amount": 1000
+        }
+      ],
+      "bill": {
+        "v": 1,
+        "id": "b1",
+        "name": "Dinner",
+        "currency": "EUR",
+        "splitMode": "equal",
+        "participants": [
+          {
+            "id": "ana",
+            "name": "Ana",
+            "payTo": "u13j3q8q8f9hx2nx0w9l52dqksy4png7fgm0lqjh8ahn9enyvz5z9xnwzdcdjmpf756s2y88rnyr9px4f4k9w03sl6fr4vwsqcvg8ggfjx"
+          },
+          {
+            "id": "ben",
+            "name": "Ben",
+            "payTo": "u1nztelxna9h7w0vtpd2xjhxt4lpu8s9cmdl8n8vcr7actf2ny45nd07cy8cyuhuvw3axcp545y0ktq9cezuzx84jyhex8dk4tdvwhu4dl"
+          },
+          {
+            "id": "cai",
+            "name": "Cai",
+            "payTo": "u187vrwl4ampyxd5m6aj38n4ndkmj8v6gs97hkt23aps3sn5k89a0gk2smluexgdprcrtm56ezc5c7tjwlrnnl79tjtrxmqd42c5mpyz7g"
+          }
+        ],
+        "expenses": [],
+        "payments": [
+          {
+            "id": "p1",
+            "from": "ana",
+            "to": "ben",
+            "amount": 300,
+            "currency": "EUR",
+            "method": "shieldedZec",
+            "at": "2026-10-28T19:30:00.000Z"
+          }
+        ],
+        "confirmedPayments": []
+      },
+      "payer": "ana",
+      "expect": {
+        "carried": [],
+        "awaiting": [
+          {
+            "to": "cai",
+            "owed": 1000,
+            "paid": 300,
+            "paidTo": [
+              "ben"
+            ],
+            "othersPaid": 0
+          }
+        ]
+      }
+    },
+    {
+      "name": "a_smaller_settlement_after_a_held_one_is_still_carried",
+      "plan": [
+        {
+          "from": "ana",
+          "to": "cai",
+          "amount": 1000
+        },
+        {
+          "from": "ana",
+          "to": "dee",
+          "amount": 200
+        }
+      ],
+      "bill": {
+        "v": 1,
+        "id": "b1",
+        "name": "Dinner",
+        "currency": "EUR",
+        "splitMode": "equal",
+        "participants": [
+          {
+            "id": "ana",
+            "name": "Ana",
+            "payTo": "u13j3q8q8f9hx2nx0w9l52dqksy4png7fgm0lqjh8ahn9enyvz5z9xnwzdcdjmpf756s2y88rnyr9px4f4k9w03sl6fr4vwsqcvg8ggfjx"
+          },
+          {
+            "id": "ben",
+            "name": "Ben",
+            "payTo": "u1nztelxna9h7w0vtpd2xjhxt4lpu8s9cmdl8n8vcr7actf2ny45nd07cy8cyuhuvw3axcp545y0ktq9cezuzx84jyhex8dk4tdvwhu4dl"
+          },
+          {
+            "id": "cai",
+            "name": "Cai",
+            "payTo": "u187vrwl4ampyxd5m6aj38n4ndkmj8v6gs97hkt23aps3sn5k89a0gk2smluexgdprcrtm56ezc5c7tjwlrnnl79tjtrxmqd42c5mpyz7g"
+          },
+          {
+            "id": "dee",
+            "name": "Dee",
+            "payTo": "u1ddnjsdcpm36r6aq79n3s68shjweksnmwtdltrh046s8m6xcws9ygyawalxx8n6hg6vegk0wh8zjnafxgh6msppjsljvyt0ynece3lvm0"
+          }
+        ],
+        "expenses": [],
+        "payments": [
+          {
+            "id": "p1",
+            "from": "ana",
+            "to": "ben",
+            "amount": 300,
+            "currency": "EUR",
+            "method": "shieldedZec",
+            "at": "2026-10-28T19:30:00.000Z"
+          }
+        ],
+        "confirmedPayments": []
+      },
+      "payer": "ana",
+      "expect": {
+        "carried": [
+          {
+            "from": "ana",
+            "to": "dee",
+            "amount": 200
+          }
+        ],
+        "awaiting": [
+          {
+            "to": "cai",
+            "owed": 1000,
+            "paid": 300,
+            "paidTo": [
+              "ben"
+            ],
+            "othersPaid": 0
+          }
+        ]
+      }
+    },
+    {
+      "name": "a_payment_within_its_own_settlement_leaves_the_rest_carried",
+      "plan": [
+        {
+          "from": "ana",
+          "to": "ben",
+          "amount": 300
+        },
+        {
+          "from": "ana",
+          "to": "cai",
+          "amount": 1000
+        }
+      ],
+      "bill": {
+        "v": 1,
+        "id": "b1",
+        "name": "Dinner",
+        "currency": "EUR",
+        "splitMode": "equal",
+        "participants": [
+          {
+            "id": "ana",
+            "name": "Ana",
+            "payTo": "u13j3q8q8f9hx2nx0w9l52dqksy4png7fgm0lqjh8ahn9enyvz5z9xnwzdcdjmpf756s2y88rnyr9px4f4k9w03sl6fr4vwsqcvg8ggfjx"
+          },
+          {
+            "id": "ben",
+            "name": "Ben",
+            "payTo": "u1nztelxna9h7w0vtpd2xjhxt4lpu8s9cmdl8n8vcr7actf2ny45nd07cy8cyuhuvw3axcp545y0ktq9cezuzx84jyhex8dk4tdvwhu4dl"
+          },
+          {
+            "id": "cai",
+            "name": "Cai",
+            "payTo": "u187vrwl4ampyxd5m6aj38n4ndkmj8v6gs97hkt23aps3sn5k89a0gk2smluexgdprcrtm56ezc5c7tjwlrnnl79tjtrxmqd42c5mpyz7g"
+          }
+        ],
+        "expenses": [],
+        "payments": [
+          {
+            "id": "p1",
+            "from": "ana",
+            "to": "ben",
+            "amount": 300,
+            "currency": "EUR",
+            "method": "shieldedZec",
+            "at": "2026-10-28T19:30:00.000Z"
+          }
+        ],
+        "confirmedPayments": []
+      },
+      "payer": "ana",
+      "expect": {
+        "carried": [
+          {
+            "from": "ana",
+            "to": "cai",
+            "amount": 1000
+          }
+        ],
+        "awaiting": [
+          {
+            "to": "ben",
+            "owed": 300,
+            "paid": 300,
+            "paidTo": [
+              "ben"
+            ],
+            "othersPaid": 0
+          }
+        ]
+      }
+    },
+    {
+      "name": "a_record_a_covered_creditor_wrote_holds_nothing_back",
+      "plan": [
+        {
+          "from": "ana",
+          "to": "cai",
+          "amount": 1000,
+          "covers": [
+            {
+              "from": "ana",
+              "to": "ben",
+              "amount": 1000
+            }
+          ]
+        }
+      ],
+      "bill": {
+        "v": 1,
+        "id": "b1",
+        "name": "Dinner",
+        "currency": "EUR",
+        "splitMode": "equal",
+        "participants": [
+          {
+            "id": "ana",
+            "name": "Ana",
+            "payTo": "u13j3q8q8f9hx2nx0w9l52dqksy4png7fgm0lqjh8ahn9enyvz5z9xnwzdcdjmpf756s2y88rnyr9px4f4k9w03sl6fr4vwsqcvg8ggfjx"
+          },
+          {
+            "id": "ben",
+            "name": "Ben",
+            "payTo": "u1nztelxna9h7w0vtpd2xjhxt4lpu8s9cmdl8n8vcr7actf2ny45nd07cy8cyuhuvw3axcp545y0ktq9cezuzx84jyhex8dk4tdvwhu4dl"
+          },
+          {
+            "id": "cai",
+            "name": "Cai",
+            "payTo": "u187vrwl4ampyxd5m6aj38n4ndkmj8v6gs97hkt23aps3sn5k89a0gk2smluexgdprcrtm56ezc5c7tjwlrnnl79tjtrxmqd42c5mpyz7g"
+          }
+        ],
+        "expenses": [],
+        "payments": [
+          {
+            "id": "p1",
+            "from": "ana",
+            "to": "ben",
+            "amount": 1,
+            "currency": "EUR",
+            "method": "shieldedZec",
+            "at": "2026-10-28T19:30:00.000Z"
+          }
+        ],
+        "confirmedPayments": []
+      },
+      "payer": "ana",
+      "recordedBy": {
+        "p1": "ben"
+      },
+      "expect": {
+        "carried": [
+          {
+            "from": "ana",
+            "to": "cai",
+            "amount": 1000,
+            "covers": [
+              {
+                "from": "ana",
+                "to": "ben",
+                "amount": 1000
+              }
+            ]
+          }
+        ],
+        "awaiting": []
+      }
+    },
+    {
+      "name": "and_one_the_payer_wrote_still_does",
+      "plan": [
+        {
+          "from": "ana",
+          "to": "cai",
+          "amount": 1000,
+          "covers": [
+            {
+              "from": "ana",
+              "to": "ben",
+              "amount": 1000
+            }
+          ]
+        }
+      ],
+      "bill": {
+        "v": 1,
+        "id": "b1",
+        "name": "Dinner",
+        "currency": "EUR",
+        "splitMode": "equal",
+        "participants": [
+          {
+            "id": "ana",
+            "name": "Ana",
+            "payTo": "u13j3q8q8f9hx2nx0w9l52dqksy4png7fgm0lqjh8ahn9enyvz5z9xnwzdcdjmpf756s2y88rnyr9px4f4k9w03sl6fr4vwsqcvg8ggfjx"
+          },
+          {
+            "id": "ben",
+            "name": "Ben",
+            "payTo": "u1nztelxna9h7w0vtpd2xjhxt4lpu8s9cmdl8n8vcr7actf2ny45nd07cy8cyuhuvw3axcp545y0ktq9cezuzx84jyhex8dk4tdvwhu4dl"
+          },
+          {
+            "id": "cai",
+            "name": "Cai",
+            "payTo": "u187vrwl4ampyxd5m6aj38n4ndkmj8v6gs97hkt23aps3sn5k89a0gk2smluexgdprcrtm56ezc5c7tjwlrnnl79tjtrxmqd42c5mpyz7g"
+          }
+        ],
+        "expenses": [],
+        "payments": [
+          {
+            "id": "p1",
+            "from": "ana",
+            "to": "ben",
+            "amount": 1,
+            "currency": "EUR",
+            "method": "shieldedZec",
+            "at": "2026-10-28T19:30:00.000Z"
+          }
+        ],
+        "confirmedPayments": []
+      },
+      "payer": "ana",
+      "recordedBy": {
+        "p1": "ana"
+      },
+      "expect": {
+        "carried": [],
+        "awaiting": [
+          {
+            "to": "cai",
+            "owed": 1000,
+            "paid": 1,
+            "paidTo": [
+              "ben"
+            ],
+            "othersPaid": 0
+          }
+        ]
+      }
+    },
+    {
+      "name": "a_plain_debt_is_carried",
+      "plan": [
+        {
+          "from": "cai",
+          "to": "ana",
+          "amount": 4500
+        }
+      ],
+      "bill": {
+        "v": 1,
+        "id": "b1",
+        "name": "Dinner",
+        "currency": "EUR",
+        "splitMode": "equal",
+        "participants": [
+          {
+            "id": "ana",
+            "name": "Ana",
+            "payTo": "u13j3q8q8f9hx2nx0w9l52dqksy4png7fgm0lqjh8ahn9enyvz5z9xnwzdcdjmpf756s2y88rnyr9px4f4k9w03sl6fr4vwsqcvg8ggfjx"
+          },
+          {
+            "id": "ben",
+            "name": "Ben",
+            "payTo": "u1nztelxna9h7w0vtpd2xjhxt4lpu8s9cmdl8n8vcr7actf2ny45nd07cy8cyuhuvw3axcp545y0ktq9cezuzx84jyhex8dk4tdvwhu4dl"
+          },
+          {
+            "id": "cai",
+            "name": "Cai",
+            "payTo": "u187vrwl4ampyxd5m6aj38n4ndkmj8v6gs97hkt23aps3sn5k89a0gk2smluexgdprcrtm56ezc5c7tjwlrnnl79tjtrxmqd42c5mpyz7g"
+          }
+        ],
+        "expenses": [],
+        "payments": [],
+        "confirmedPayments": []
+      },
+      "payer": "cai",
+      "expect": {
+        "carried": [
+          {
+            "from": "cai",
+            "to": "ana",
+            "amount": 4500
+          }
+        ],
+        "awaiting": []
+      }
+    },
+    {
+      "name": "another_payers_settlements_are_not_this_payers",
+      "plan": [
+        {
+          "from": "cai",
+          "to": "ana",
+          "amount": 4500
+        },
+        {
+          "from": "ben",
+          "to": "ana",
+          "amount": 100
+        }
+      ],
+      "bill": {
+        "v": 1,
+        "id": "b1",
+        "name": "Dinner",
+        "currency": "EUR",
+        "splitMode": "equal",
+        "participants": [
+          {
+            "id": "ana",
+            "name": "Ana",
+            "payTo": "u13j3q8q8f9hx2nx0w9l52dqksy4png7fgm0lqjh8ahn9enyvz5z9xnwzdcdjmpf756s2y88rnyr9px4f4k9w03sl6fr4vwsqcvg8ggfjx"
+          },
+          {
+            "id": "ben",
+            "name": "Ben",
+            "payTo": "u1nztelxna9h7w0vtpd2xjhxt4lpu8s9cmdl8n8vcr7actf2ny45nd07cy8cyuhuvw3axcp545y0ktq9cezuzx84jyhex8dk4tdvwhu4dl"
+          },
+          {
+            "id": "cai",
+            "name": "Cai",
+            "payTo": "u187vrwl4ampyxd5m6aj38n4ndkmj8v6gs97hkt23aps3sn5k89a0gk2smluexgdprcrtm56ezc5c7tjwlrnnl79tjtrxmqd42c5mpyz7g"
+          }
+        ],
+        "expenses": [],
+        "payments": [],
+        "confirmedPayments": []
+      },
+      "payer": "cai",
+      "expect": {
+        "carried": [
+          {
+            "from": "cai",
+            "to": "ana",
+            "amount": 4500
+          }
+        ],
+        "awaiting": []
+      }
+    },
+    {
+      "name": "a_paid_debt_awaiting_confirmation_is_held_back",
+      "plan": [
+        {
+          "from": "cai",
+          "to": "ana",
+          "amount": 4500
+        }
+      ],
+      "bill": {
+        "v": 1,
+        "id": "b1",
+        "name": "Dinner",
+        "currency": "EUR",
+        "splitMode": "equal",
+        "participants": [
+          {
+            "id": "ana",
+            "name": "Ana",
+            "payTo": "u13j3q8q8f9hx2nx0w9l52dqksy4png7fgm0lqjh8ahn9enyvz5z9xnwzdcdjmpf756s2y88rnyr9px4f4k9w03sl6fr4vwsqcvg8ggfjx"
+          },
+          {
+            "id": "ben",
+            "name": "Ben",
+            "payTo": "u1nztelxna9h7w0vtpd2xjhxt4lpu8s9cmdl8n8vcr7actf2ny45nd07cy8cyuhuvw3axcp545y0ktq9cezuzx84jyhex8dk4tdvwhu4dl"
+          },
+          {
+            "id": "cai",
+            "name": "Cai",
+            "payTo": "u187vrwl4ampyxd5m6aj38n4ndkmj8v6gs97hkt23aps3sn5k89a0gk2smluexgdprcrtm56ezc5c7tjwlrnnl79tjtrxmqd42c5mpyz7g"
+          }
+        ],
+        "expenses": [],
+        "payments": [
+          {
+            "id": "p1",
+            "from": "cai",
+            "to": "ana",
+            "amount": 4500,
+            "currency": "EUR",
+            "method": "shieldedZec",
+            "at": "2026-10-28T19:30:00.000Z"
+          }
+        ],
+        "confirmedPayments": []
+      },
+      "payer": "cai",
+      "expect": {
+        "carried": [],
+        "awaiting": [
+          {
+            "to": "ana",
+            "owed": 4500,
+            "paid": 4500,
+            "paidTo": [
+              "ana"
+            ],
+            "othersPaid": 0
+          }
+        ]
+      }
+    },
+    {
+      "name": "a_part_payment_holds_back_the_whole_debt",
+      "plan": [
+        {
+          "from": "cai",
+          "to": "ana",
+          "amount": 4500
+        }
+      ],
+      "bill": {
+        "v": 1,
+        "id": "b1",
+        "name": "Dinner",
+        "currency": "EUR",
+        "splitMode": "equal",
+        "participants": [
+          {
+            "id": "ana",
+            "name": "Ana",
+            "payTo": "u13j3q8q8f9hx2nx0w9l52dqksy4png7fgm0lqjh8ahn9enyvz5z9xnwzdcdjmpf756s2y88rnyr9px4f4k9w03sl6fr4vwsqcvg8ggfjx"
+          },
+          {
+            "id": "ben",
+            "name": "Ben",
+            "payTo": "u1nztelxna9h7w0vtpd2xjhxt4lpu8s9cmdl8n8vcr7actf2ny45nd07cy8cyuhuvw3axcp545y0ktq9cezuzx84jyhex8dk4tdvwhu4dl"
+          },
+          {
+            "id": "cai",
+            "name": "Cai",
+            "payTo": "u187vrwl4ampyxd5m6aj38n4ndkmj8v6gs97hkt23aps3sn5k89a0gk2smluexgdprcrtm56ezc5c7tjwlrnnl79tjtrxmqd42c5mpyz7g"
+          }
+        ],
+        "expenses": [],
+        "payments": [
+          {
+            "id": "p1",
+            "from": "cai",
+            "to": "ana",
+            "amount": 2000,
+            "currency": "EUR",
+            "method": "shieldedZec",
+            "at": "2026-10-28T19:30:00.000Z"
+          }
+        ],
+        "confirmedPayments": []
+      },
+      "payer": "cai",
+      "expect": {
+        "carried": [],
+        "awaiting": [
+          {
+            "to": "ana",
+            "owed": 4500,
+            "paid": 2000,
+            "paidTo": [
+              "ana"
+            ],
+            "othersPaid": 0
+          }
+        ]
+      }
+    },
+    {
+      "name": "several_pending_payments_to_one_participant_sum",
+      "plan": [
+        {
+          "from": "cai",
+          "to": "ana",
+          "amount": 4500
+        }
+      ],
+      "bill": {
+        "v": 1,
+        "id": "b1",
+        "name": "Dinner",
+        "currency": "EUR",
+        "splitMode": "equal",
+        "participants": [
+          {
+            "id": "ana",
+            "name": "Ana",
+            "payTo": "u13j3q8q8f9hx2nx0w9l52dqksy4png7fgm0lqjh8ahn9enyvz5z9xnwzdcdjmpf756s2y88rnyr9px4f4k9w03sl6fr4vwsqcvg8ggfjx"
+          },
+          {
+            "id": "ben",
+            "name": "Ben",
+            "payTo": "u1nztelxna9h7w0vtpd2xjhxt4lpu8s9cmdl8n8vcr7actf2ny45nd07cy8cyuhuvw3axcp545y0ktq9cezuzx84jyhex8dk4tdvwhu4dl"
+          },
+          {
+            "id": "cai",
+            "name": "Cai",
+            "payTo": "u187vrwl4ampyxd5m6aj38n4ndkmj8v6gs97hkt23aps3sn5k89a0gk2smluexgdprcrtm56ezc5c7tjwlrnnl79tjtrxmqd42c5mpyz7g"
+          }
+        ],
+        "expenses": [],
+        "payments": [
+          {
+            "id": "p1",
+            "from": "cai",
+            "to": "ana",
+            "amount": 2000,
+            "currency": "EUR",
+            "method": "shieldedZec",
+            "at": "2026-10-28T19:30:00.000Z"
+          },
+          {
+            "id": "p2",
+            "from": "cai",
+            "to": "ana",
+            "amount": 1500,
+            "currency": "EUR",
+            "method": "shieldedZec",
+            "at": "2026-10-28T19:30:00.000Z"
+          }
+        ],
+        "confirmedPayments": []
+      },
+      "payer": "cai",
+      "expect": {
+        "carried": [],
+        "awaiting": [
+          {
+            "to": "ana",
+            "owed": 4500,
+            "paid": 3500,
+            "paidTo": [
+              "ana"
+            ],
+            "othersPaid": 0
+          }
+        ]
+      }
+    },
+    {
+      "name": "a_confirmed_payment_holds_nothing_back",
+      "plan": [
+        {
+          "from": "cai",
+          "to": "ana",
+          "amount": 4500
+        }
+      ],
+      "bill": {
+        "v": 1,
+        "id": "b1",
+        "name": "Dinner",
+        "currency": "EUR",
+        "splitMode": "equal",
+        "participants": [
+          {
+            "id": "ana",
+            "name": "Ana",
+            "payTo": "u13j3q8q8f9hx2nx0w9l52dqksy4png7fgm0lqjh8ahn9enyvz5z9xnwzdcdjmpf756s2y88rnyr9px4f4k9w03sl6fr4vwsqcvg8ggfjx"
+          },
+          {
+            "id": "ben",
+            "name": "Ben",
+            "payTo": "u1nztelxna9h7w0vtpd2xjhxt4lpu8s9cmdl8n8vcr7actf2ny45nd07cy8cyuhuvw3axcp545y0ktq9cezuzx84jyhex8dk4tdvwhu4dl"
+          },
+          {
+            "id": "cai",
+            "name": "Cai",
+            "payTo": "u187vrwl4ampyxd5m6aj38n4ndkmj8v6gs97hkt23aps3sn5k89a0gk2smluexgdprcrtm56ezc5c7tjwlrnnl79tjtrxmqd42c5mpyz7g"
+          }
+        ],
+        "expenses": [],
+        "payments": [
+          {
+            "id": "p1",
+            "from": "cai",
+            "to": "ana",
+            "amount": 4500,
+            "currency": "EUR",
+            "method": "shieldedZec",
+            "at": "2026-10-28T19:30:00.000Z"
+          }
+        ],
+        "confirmedPayments": [
+          "p1"
+        ]
+      },
+      "payer": "cai",
+      "expect": {
+        "carried": [
+          {
+            "from": "cai",
+            "to": "ana",
+            "amount": 4500
+          }
+        ],
+        "awaiting": []
+      }
+    },
+    {
+      "name": "somebody_elses_pending_payment_to_the_payee_holds_the_debt",
+      "plan": [
+        {
+          "from": "cai",
+          "to": "ana",
+          "amount": 4500
+        }
+      ],
+      "bill": {
+        "v": 1,
+        "id": "b1",
+        "name": "Dinner",
+        "currency": "EUR",
+        "splitMode": "equal",
+        "participants": [
+          {
+            "id": "ana",
+            "name": "Ana",
+            "payTo": "u13j3q8q8f9hx2nx0w9l52dqksy4png7fgm0lqjh8ahn9enyvz5z9xnwzdcdjmpf756s2y88rnyr9px4f4k9w03sl6fr4vwsqcvg8ggfjx"
+          },
+          {
+            "id": "ben",
+            "name": "Ben",
+            "payTo": "u1nztelxna9h7w0vtpd2xjhxt4lpu8s9cmdl8n8vcr7actf2ny45nd07cy8cyuhuvw3axcp545y0ktq9cezuzx84jyhex8dk4tdvwhu4dl"
+          },
+          {
+            "id": "cai",
+            "name": "Cai",
+            "payTo": "u187vrwl4ampyxd5m6aj38n4ndkmj8v6gs97hkt23aps3sn5k89a0gk2smluexgdprcrtm56ezc5c7tjwlrnnl79tjtrxmqd42c5mpyz7g"
+          }
+        ],
+        "expenses": [],
+        "payments": [
+          {
+            "id": "p1",
+            "from": "ben",
+            "to": "ana",
+            "amount": 4500,
+            "currency": "EUR",
+            "method": "shieldedZec",
+            "at": "2026-10-28T19:30:00.000Z"
+          }
+        ],
+        "confirmedPayments": []
+      },
+      "payer": "cai",
+      "expect": {
+        "carried": [],
+        "awaiting": [
+          {
+            "to": "ana",
+            "owed": 4500,
+            "paid": 0,
+            "paidTo": [],
+            "othersPaid": 4500
+          }
+        ]
+      }
+    },
+    {
+      "name": "a_carried_settlement_may_still_be_unpayable",
+      "plan": [
+        {
+          "from": "cai",
+          "to": "ana",
+          "amount": 4500
+        }
+      ],
+      "bill": {
+        "v": 1,
+        "id": "b1",
+        "name": "Dinner",
+        "currency": "EUR",
+        "splitMode": "equal",
+        "participants": [
+          {
+            "id": "ana",
+            "name": "Ana"
+          },
+          {
+            "id": "ben",
+            "name": "Ben",
+            "payTo": "u1nztelxna9h7w0vtpd2xjhxt4lpu8s9cmdl8n8vcr7actf2ny45nd07cy8cyuhuvw3axcp545y0ktq9cezuzx84jyhex8dk4tdvwhu4dl"
+          },
+          {
+            "id": "cai",
+            "name": "Cai",
+            "payTo": "u187vrwl4ampyxd5m6aj38n4ndkmj8v6gs97hkt23aps3sn5k89a0gk2smluexgdprcrtm56ezc5c7tjwlrnnl79tjtrxmqd42c5mpyz7g"
+          }
+        ],
+        "expenses": [],
+        "payments": [],
+        "confirmedPayments": []
+      },
+      "payer": "cai",
+      "expect": {
+        "carried": [
+          {
+            "from": "cai",
+            "to": "ana",
+            "amount": 4500
+          }
+        ],
+        "awaiting": []
+      }
+    },
+    {
+      "name": "every_debt_held_back_carries_nothing",
+      "plan": [
+        {
+          "from": "cai",
+          "to": "ana",
+          "amount": 4500
+        },
+        {
+          "from": "cai",
+          "to": "ben",
+          "amount": 1000
+        }
+      ],
+      "bill": {
+        "v": 1,
+        "id": "b1",
+        "name": "Dinner",
+        "currency": "EUR",
+        "splitMode": "equal",
+        "participants": [
+          {
+            "id": "ana",
+            "name": "Ana",
+            "payTo": "u13j3q8q8f9hx2nx0w9l52dqksy4png7fgm0lqjh8ahn9enyvz5z9xnwzdcdjmpf756s2y88rnyr9px4f4k9w03sl6fr4vwsqcvg8ggfjx"
+          },
+          {
+            "id": "ben",
+            "name": "Ben",
+            "payTo": "u1nztelxna9h7w0vtpd2xjhxt4lpu8s9cmdl8n8vcr7actf2ny45nd07cy8cyuhuvw3axcp545y0ktq9cezuzx84jyhex8dk4tdvwhu4dl"
+          },
+          {
+            "id": "cai",
+            "name": "Cai",
+            "payTo": "u187vrwl4ampyxd5m6aj38n4ndkmj8v6gs97hkt23aps3sn5k89a0gk2smluexgdprcrtm56ezc5c7tjwlrnnl79tjtrxmqd42c5mpyz7g"
+          }
+        ],
+        "expenses": [],
+        "payments": [
+          {
+            "id": "p1",
+            "from": "cai",
+            "to": "ana",
+            "amount": 4500,
+            "currency": "EUR",
+            "method": "shieldedZec",
+            "at": "2026-10-28T19:30:00.000Z"
+          },
+          {
+            "id": "p2",
+            "from": "cai",
+            "to": "ben",
+            "amount": 1000,
+            "currency": "EUR",
+            "method": "shieldedZec",
+            "at": "2026-10-28T19:30:00.000Z"
+          }
+        ],
+        "confirmedPayments": []
+      },
+      "payer": "cai",
+      "expect": {
+        "carried": [],
+        "awaiting": [
+          {
+            "to": "ana",
+            "owed": 4500,
+            "paid": 4500,
+            "paidTo": [
+              "ana"
+            ],
+            "othersPaid": 0
+          },
+          {
+            "to": "ben",
+            "owed": 1000,
+            "paid": 1000,
+            "paidTo": [
+              "ben"
+            ],
+            "othersPaid": 0
+          }
+        ]
+      }
+    },
+    {
+      "name": "one_of_each",
+      "plan": [
+        {
+          "from": "cai",
+          "to": "ana",
+          "amount": 4500
+        },
+        {
+          "from": "cai",
+          "to": "ben",
+          "amount": 1000
+        },
+        {
+          "from": "cai",
+          "to": "cai",
+          "amount": 0
+        }
+      ],
+      "bill": {
+        "v": 1,
+        "id": "b1",
+        "name": "Dinner",
+        "currency": "EUR",
+        "splitMode": "equal",
+        "participants": [
+          {
+            "id": "ana",
+            "name": "Ana",
+            "payTo": "u13j3q8q8f9hx2nx0w9l52dqksy4png7fgm0lqjh8ahn9enyvz5z9xnwzdcdjmpf756s2y88rnyr9px4f4k9w03sl6fr4vwsqcvg8ggfjx"
+          },
+          {
+            "id": "ben",
+            "name": "Ben",
+            "payTo": "u1nztelxna9h7w0vtpd2xjhxt4lpu8s9cmdl8n8vcr7actf2ny45nd07cy8cyuhuvw3axcp545y0ktq9cezuzx84jyhex8dk4tdvwhu4dl"
+          },
+          {
+            "id": "cai",
+            "name": "Cai",
+            "payTo": "u187vrwl4ampyxd5m6aj38n4ndkmj8v6gs97hkt23aps3sn5k89a0gk2smluexgdprcrtm56ezc5c7tjwlrnnl79tjtrxmqd42c5mpyz7g"
+          }
+        ],
+        "expenses": [],
+        "payments": [
+          {
+            "id": "p1",
+            "from": "cai",
+            "to": "ana",
+            "amount": 100,
+            "currency": "EUR",
+            "method": "shieldedZec",
+            "at": "2026-10-28T19:30:00.000Z"
+          }
+        ],
+        "confirmedPayments": []
+      },
+      "payer": "cai",
+      "expect": {
+        "carried": [
+          {
+            "from": "cai",
+            "to": "ben",
+            "amount": 1000
+          },
+          {
+            "from": "cai",
+            "to": "cai",
+            "amount": 0
+          }
+        ],
+        "awaiting": [
+          {
+            "to": "ana",
+            "owed": 4500,
+            "paid": 100,
+            "paidTo": [
+              "ana"
+            ],
+            "othersPaid": 0
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,51 @@
+# Every public function of the Rust host crate (rust/splitz-host/src/lib.rs)
+# that the binding (rust/splitz-ffi/src/pure.rs) does not export under the
+# same name: either `host -> binding`, the export that carries it, or the host
+# name and why a binding wallet has no use for it. tools/parity/binding.py
+# fails on a host function listed nowhere, and on an entry naming an export
+# that does not exist.
+
+activity_of               -> history_of
+assets_from_tokens        -> swap_assets_from_tokens
+awaiting_confirmation_for -> awaiting_my_confirmation
+confirmer_for             -> confirm_payment_for_entry
+joined_as_me              -> join_needed
+awaiting_confirmation_by  # the payee's own list; awaiting_my_confirmation carries awaiting_confirmation_for, which adds what the creator confirms for somebody it added
+binance_price_url         -> binance_price_request
+coinbase_price_url        -> coinbase_price_request
+coingecko_price_url       -> zec_price_request
+price_from_binance        -> zec_price_from_binance
+price_from_coinbase       -> zec_price_from_coinbase
+price_from_coingecko      -> zec_price_from_response
+quote_request_body        -> swap_quote_request
+quote_from_response       -> swap_quote_from_response
+status_from_response      -> swap_status_from_response
+fold_verified             -> fold_entries
+fold_unverified           -> fold_entries
+identity_seed_from        -> identity_seed_from_secret
+identity_secret_from_mnemonic -> identity_seed_from_mnemonic
+swap_record_note          -> swap_payment_entry
+is_well_formed_key        -> bill_key_problem
+unsent_claim_refusal      -> pending_send_unsent_refusal
+named_send_refusal        -> pending_send_named_refusal
+display_name_of           -> display_names
+shared_names              # display_names qualifies every name a reader cannot tell apart, which is what a shared name is for
+short_id                  # read inside display_names
+creator_rate_missing      # fold_entries carries creator_id and rate_author, and the test is their comparison
+rate_far_from_live        # rate_percent_off carries the figure, and the 5 a host compares it with is stated beside it
+check_bill_storage        # takes the wallet's storage as a trait object; the binding has no callbacks, and a binding wallet's storage is its own code
+check_secret_store        # the same, over the wallet's keychain
+check_splits_relay        # the same, over the relay client; the relay's answers are checked by relay_push_answer and relay_fetch_page
+check_zec_prices          # the same, over the price source; the binding's price readers are pure and checked by their own cases
+base64url_encode          # encoding the platform already has; keys and seeds cross as the base64url strings the binding writes
+base64url_decode          # the same
+component_encode          # URL encoding for the relay client; relay_channel_url writes the whole URL
+query_encode              # the same, for query strings the binding's request builders write whole
+send_payment_request      # takes the wallet's read, propose and broadcast as closures, and the binding has no callbacks; a binding wallet calls proposal_problem before building
+send_reviewed_payment_request  # closures, as send_payment_request; a binding wallet calls fee_raised_problem with the built proposal's fee before broadcasting
+currency_exponent         # read inside every price and amount the binding writes; rate_figure and render_amount carry it
+sent_of                   # maps a SplitsWallet's send outcome for WalletBillHost; the binding never broadcasts (host_facts.rs), a binding wallet sends itself and records with payment_entries_for_send
+relay_work_stamp          -> relay_push_body
+relay_work_bits           # read inside relay_push_body, which stamps at the bits a push of its size needs
+relay_work_holds          # the relay's own check; a wallet sends work and never verifies it
+leading_zero_bits         # read inside relay_work_stamp and relay_work_holds

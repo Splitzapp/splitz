@@ -1,0 +1,96 @@
+{
+  "description": "Binance ZECUSDC ticker answers and the minor units of USD per ZEC the host packages read from them.",
+  "count": 15,
+  "cases": [
+    {
+      "name": "captured_usd",
+      "body": "{\"symbol\":\"ZECUSDC\",\"price\":\"1391.88000000\"}",
+      "currency": "USD",
+      "expect": 139188
+    },
+    {
+      "name": "captured_lower_case_is_not_a_code",
+      "body": "{\"symbol\":\"ZECUSDC\",\"price\":\"1391.88000000\"}",
+      "currency": "usd",
+      "expect": null
+    },
+    {
+      "name": "captured_eur_is_not_priced",
+      "body": "{\"symbol\":\"ZECUSDC\",\"price\":\"1391.88000000\"}",
+      "currency": "EUR",
+      "expect": null
+    },
+    {
+      "name": "half_a_cent_rounds_up",
+      "body": "{\"symbol\": \"ZECUSDC\", \"price\": \"1.00500000\"}",
+      "currency": "USD",
+      "expect": 101
+    },
+    {
+      "name": "just_under_half_a_cent_rounds_down",
+      "body": "{\"symbol\": \"ZECUSDC\", \"price\": \"1.00490000\"}",
+      "currency": "USD",
+      "expect": 100
+    },
+    {
+      "name": "a_whole_number",
+      "body": "{\"symbol\": \"ZECUSDC\", \"price\": \"42\"}",
+      "currency": "USD",
+      "expect": 4200
+    },
+    {
+      "name": "a_tiny_price_rounds_to_nothing",
+      "body": "{\"symbol\": \"ZECUSDC\", \"price\": \"0.00400000\"}",
+      "currency": "USD",
+      "expect": null
+    },
+    {
+      "name": "zero_is_not_a_price",
+      "body": "{\"symbol\": \"ZECUSDC\", \"price\": \"0.00000000\"}",
+      "currency": "USD",
+      "expect": null
+    },
+    {
+      "name": "past_the_bound",
+      "body": "{\"symbol\": \"ZECUSDC\", \"price\": \"90071992547409.92\"}",
+      "currency": "USD",
+      "expect": null
+    },
+    {
+      "name": "a_number_is_not_a_price",
+      "body": "{\"symbol\": \"ZECUSDC\", \"price\": 1390.54}",
+      "currency": "USD",
+      "error": "malformed"
+    },
+    {
+      "name": "an_exponent_is_not_a_price",
+      "body": "{\"symbol\": \"ZECUSDC\", \"price\": \"1.5e2\"}",
+      "currency": "USD",
+      "error": "malformed"
+    },
+    {
+      "name": "another_symbol",
+      "body": "{\"symbol\": \"ZECUSDT\", \"price\": \"1\"}",
+      "currency": "USD",
+      "error": "malformed"
+    },
+    {
+      "name": "the_error_answer",
+      "body": "{\"code\":-1121,\"msg\":\"Invalid symbol.\"}",
+      "currency": "USD",
+      "error": "malformed"
+    },
+    {
+      "name": "not_json",
+      "body": "<html>blocked</html>",
+      "currency": "USD",
+      "error": "malformed"
+    },
+    {
+      "name": "not_an_object",
+      "body": "[1,2]",
+      "currency": "USD",
+      "error": "malformed"
+    }
+  ]
+}

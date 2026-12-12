@@ -1,0 +1,898 @@
+/// The home screen: pair, confirm the code, the bills, and a direct payment
+/// to typed addresses. It renders what ConnectController and BillBook hold
+/// and computes no amounts.
+library;
+
+import 'package:flutter/material.dart';
+import 'package:intl/intl.dart' show DateFormat;
+import 'package:splitz_host/splitz_host.dart' show shortForm;
+import 'package:qr_flutter/qr_flutter.dart';
+
+import '../src/bills/bill_book.dart';
+import '../src/bills/prices.dart';
+import '../src/connect/controller.dart';
+import '../src/connect/wallet_handoff.dart';
+import '../src/ffi/zeconnect_ffi.dart';
+import '../src/settle_form.dart';
+import 'bills.dart';
+import 'chrome.dart';
+import 'logo.dart';
+import 'open_wallet.dart';
+
+class Home extends StatefulWidget {
+  const Home({
+    super.key,
+    required this.controller,
+    required this.book,
+    required this.handoff,
+  });
+  final ConnectController controller;
+  final BillBook book;
+
+  /// Opens a wallet on this phone with the offer (CONNECT §2.1).
+  final WalletHandoff handoff;
+
+  @override
+  State<Home> createState() => _HomeState();
+}
+
+class _HomeState extends State<Home> {
+  /// Pairing is shown at the top: "Connect a wallet" scrolls there.
+  final _scroll = ScrollController();
+
+  ConnectController get controller => widget.controller;
+  BillBook get book => widget.book;
+  WalletHandoff get handoff => widget.handoff;
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: Listenable.merge([controller, book, ?book.prices]),
+      builder: (context, _) {
+        final c = controller;
+        // Nothing to show yet: the first-open screen.
+        if (book.loaded &&
+            book.bills.isEmpty &&
+            book.directPays.isEmpty &&
+            !book.keyLost &&
+            book.error == null &&
+            c.phase == Phase.unpaired) {
+          return _Welcome(controller: c, book: book);
+        }
+        return Scaffold(
+          bottomNavigationBar: BottomActions(
+            children: [
+              FilledButton(
+                key: const Key('newBill'),
+                onPressed: book.loaded
+                    ? () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => NewBillScreen(book: book),
+                        ),
+                      )
+                    : null,
+                child: const Text('New bill'),
+              ),
+            ],
+          ),
+          body: SafeArea(
+            bottom: false,
+            child: ListView(
+              controller: _scroll,
+              padding: const EdgeInsets.fromLTRB(16, 56, 16, 24),
+              children: [
+                // Same wordmark, size and inset as the welcome screen.
+                // The chip sits at the right while it fits beside the
+                // wordmark, and under it at large text sizes.
+                Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  runSpacing: 8,
+                  children: [
+                    const Padding(
+                      padding: EdgeInsets.only(left: 8),
+                      child: SplitzLogo(size: 96),
+                    ),
+                    // Shown only when prices need attention; a tap retries.
+                    if (book.prices case final prices?
+                        when prices.error != null || prices.stale)
+                      _PricesChip(prices: prices),
+                  ],
+                ),
+                const SizedBox(height: 20),
+                if (c.error != null)
+                  NoticeCard(
+                    textKey: const Key('error'),
+                    message: c.error!,
+                    error: true,
+                  ),
+                // Pairing under way is shown first, where the person who
+                // just tapped "Connect a wallet" is looking.
+                if (c.phase == Phase.offering) ...[
+                  ..._offering(c),
+                  const SizedBox(height: 16),
+                ],
+                if (c.phase == Phase.confirming) ...[
+                  ..._confirming(c),
+                  const SizedBox(height: 16),
+                ],
+                WalletCard(
+                  controller: c,
+                  book: book,
+                  onConnect: () {
+                    if (_scroll.hasClients) _scroll.jumpTo(0);
+                    c.startPairing();
+                  },
+                ),
+                BillsPanel(
+                  book: book,
+                  controller: c,
+                  newBillButton: false,
+                  pricesLine: false,
+                ),
+                if (c.phase == Phase.paired) ...[
+                  const SectionLabel('Pay addresses directly'),
+                  DirectPayPanel(controller: c, book: book),
+                  const SizedBox(height: 16),
+                ] else if (c.requests.isNotEmpty)
+                  const SectionLabel('Direct payments'),
+                // Listed paired or not: kept direct payments outlive the
+                // pairing they went out over.
+                for (final r in c.requests)
+                  RequestTile(request: r, controller: c),
+                if (c.phase == Phase.paired) ...[
+                  const SizedBox(height: 16),
+                  Center(
+                    child: OutlinedButton(
+                      key: const Key('disconnect'),
+                      onPressed: c.disconnect,
+                      child: const Text('Disconnect wallet'),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  List<Widget> _offering(ConnectController c) => [
+    if (handoff.wallets.isNotEmpty) ...[
+      const Text('Wallet on this phone?'),
+      OpenInWallet(
+        handoff: handoff,
+        offerText: c.offerText!,
+        onOpened: c.noteHandoff,
+      ),
+      const SizedBox(height: 16),
+      const Text('Or scan this in your wallet:'),
+    ] else
+      const Text('Scan this in your wallet:'),
+    const SizedBox(height: 12),
+    Center(
+      child: QrImageView(
+        data: c.offerText!,
+        size: 260,
+        backgroundColor: Colors.white,
+      ),
+    ),
+    const SizedBox(height: 12),
+    // Not selectable: the offer is the pairing's secret and does not go on
+    // the clipboard (CONNECT §2.1).
+    Text(
+      c.offerText!,
+      key: const Key('offerText'),
+      style: const TextStyle(fontFamily: 'monospace', fontSize: 11),
+    ),
+    const SizedBox(height: 12),
+    const Text('Waiting for the wallet…'),
+    TextButton(onPressed: c.cancelPairing, child: const Text('Cancel')),
+  ];
+
+  List<Widget> _confirming(ConnectController c) => [
+    Text('Paired with ${c.wallet!.walletName}?'),
+    const SizedBox(height: 8),
+    const Text('Check that your wallet shows the same code:'),
+    const SizedBox(height: 12),
+    Center(
+      child: Text(
+        c.confirmationCode!,
+        key: const Key('confirmCode'),
+        style: const TextStyle(fontSize: 32, letterSpacing: 4),
+      ),
+    ),
+    const SizedBox(height: 16),
+    if (!c.canConfirm)
+      const Text('Sending to your wallet…', key: Key('msg2Pending')),
+    FilledButton(
+      key: const Key('codesMatch'),
+      onPressed: c.canConfirm ? c.confirmCodes : null,
+      child: const Text('The codes match'),
+    ),
+    TextButton(
+      key: const Key('codesDiffer'),
+      onPressed: c.canReject ? c.rejectCodes : null,
+      child: const Text('They are different'),
+    ),
+  ];
+}
+
+/// "Open in `wallet`" for each wallet the registry offers on this platform.
+/// The wallet opens with the offer and shows the same confirmation code.
+class OpenInWallet extends StatefulWidget {
+  const OpenInWallet({
+    super.key,
+    required this.handoff,
+    required this.offerText,
+    this.onOpened,
+  });
+  final WalletHandoff handoff;
+  final String offerText;
+
+  /// Told of the wallet the offer was handed to, once it opened.
+  final void Function(WalletEntry wallet)? onOpened;
+
+  @override
+  State<OpenInWallet> createState() => _OpenInWalletState();
+}
+
+class _OpenInWalletState extends State<OpenInWallet> {
+  String? _problem;
+
+  Future<void> _open(WalletEntry w) async {
+    final r = await widget.handoff.open(w, widget.offerText);
+    if (r == HandoffResult.opened) widget.onOpened?.call(w);
+    if (!mounted) return;
+    setState(
+      () => _problem = switch (r) {
+        HandoffResult.opened => null,
+        HandoffResult.notInstalled => "${w.name} isn't installed.",
+        HandoffResult.untrusted =>
+          "The ${w.name} on this phone isn't the real app. Scan the code from ${w.name} instead.",
+        HandoffResult.failed => 'Could not open ${w.name}.',
+      },
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      for (final w in widget.handoff.wallets)
+        FilledButton(
+          key: Key('openIn-${w.name}'),
+          onPressed: () => _open(w),
+          child: Text('Open in ${w.name}'),
+        ),
+      if (_problem != null)
+        Text(
+          _problem!,
+          key: const Key('handoffProblem'),
+          style: TextStyle(color: Theme.of(context).colorScheme.error),
+        ),
+    ],
+  );
+}
+
+/// The dark card at the top of the home screen: the wallet this app is
+/// connected to and what it declared, or the offer to connect one, over
+/// this device's standing across every bill (BillBook's [standings]).
+class WalletCard extends StatelessWidget {
+  const WalletCard({
+    super.key,
+    required this.controller,
+    required this.book,
+    required this.onConnect,
+  });
+  final ConnectController controller;
+  final BillBook book;
+  final VoidCallback onConnect;
+
+  static const _fg = Color(0xFFF7F7F7);
+  static const _soft = Color(0xFFD4D4D4);
+  static const _ground = Color(0xFF2E3232);
+
+  @override
+  Widget build(BuildContext context) {
+    final w = controller.phase == Phase.paired ? controller.wallet : null;
+    final text = Theme.of(context).textTheme;
+    final lines = [
+      for (final s in standings(book.bills)) ...[
+        if (s.owedToMe > 0) "You're owed ${fiatText(s.owedToMe, s.currency)}",
+        if (s.iOwe > 0) 'You owe ${fiatText(s.iOwe, s.currency)}',
+      ],
+    ];
+    final open = book.bills.where((b) => !b.allEven).length;
+    final chip = BoxDecoration(
+      border: Border.all(color: const Color(0xFF626767)),
+      borderRadius: BorderRadius.circular(14),
+    );
+    Widget pill(String words, {Key? key}) => Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: chip,
+      child: Text(
+        words,
+        key: key,
+        style: text.bodySmall?.copyWith(color: _fg),
+      ),
+    );
+    return Container(
+      key: const Key('walletCard'),
+      margin: const EdgeInsets.only(top: 4, bottom: 8),
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: _ground,
+        borderRadius: BorderRadius.circular(24),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: 12,
+        children: [
+          Row(
+            spacing: 10,
+            children: [
+              Icon(
+                w != null
+                    ? Icons.shield_outlined
+                    : Icons.account_balance_wallet_outlined,
+                color: _fg,
+                size: 20,
+              ),
+              Expanded(
+                child: Text(
+                  w != null
+                      ? 'Connected to ${w.walletName}'
+                      : controller.phase == Phase.unpaired
+                      ? 'No wallet connected'
+                      : 'Connecting a wallet…',
+                  key: w != null ? const Key('walletName') : null,
+                  style: text.bodySmall?.copyWith(
+                    color: const Color(0xFFE1E1E1),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: 2,
+            children: [
+              Text(
+                lines.isEmpty
+                    ? (book.bills.isEmpty ? 'No bills yet' : 'All settled')
+                    : lines.first,
+                key: const Key('standing'),
+                style: text.headlineSmall?.copyWith(
+                  color: _fg,
+                  fontSize: 26,
+                  fontWeight: FontWeight.w500,
+                  letterSpacing: -0.4,
+                ),
+              ),
+              for (final l in lines.skip(1))
+                Text(l, style: text.bodyMedium?.copyWith(color: _soft)),
+              if (open > 0)
+                Text(
+                  open == 1 ? 'on 1 open bill' : 'across $open open bills',
+                  key: const Key('openBills'),
+                  style: text.bodyMedium?.copyWith(color: _soft),
+                ),
+            ],
+          ),
+          if (w != null)
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                pill(switch ((w.multiRecipient, paymentsPerRequest(w))) {
+                  (true, final int n) => 'Pays up to $n people at once',
+                  (true, null) => 'Pays several people at once',
+                  (false, _) => 'Pays one person per request',
+                }, key: const Key('walletPays')),
+                // zeconnect's key agreement is X-Wing: X25519 + ML-KEM-768.
+                pill('Post-quantum session'),
+              ],
+            )
+          else if (controller.phase == Phase.unpaired) ...[
+            Text(
+              'Pay each person from any Zcash wallet, or connect one that '
+              'pays everyone at once. Splitz never holds keys.',
+              style: text.bodySmall?.copyWith(color: _soft),
+            ),
+            OutlinedButton(
+              key: const Key('pair'),
+              onPressed: onConnect,
+              child: const Text('Connect a wallet'),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// The live-price state in a pill; a tap reads the prices again.
+class _PricesChip extends StatelessWidget {
+  const _PricesChip({required this.prices});
+  final LivePrices prices;
+
+  @override
+  Widget build(BuildContext context) => ActionChip(
+    key: const Key('refreshPrices'),
+    label: Text(
+      prices.error != null
+          ? 'Prices unavailable'
+          : !prices.refreshed
+          ? 'Reading prices…'
+          : prices.stale
+          ? 'Prices out of date'
+          : 'Prices up to date',
+      key: const Key('pricesStatus'),
+      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+        color: Theme.of(context).colorScheme.onSurface,
+      ),
+    ),
+    tooltip: prices.error ?? 'Refresh prices',
+    onPressed: prices.refresh,
+  );
+}
+
+/// The first-open screen, shown while there are no bills and no wallet:
+/// what Splitz does, then a first bill or a wallet.
+class _Welcome extends StatelessWidget {
+  const _Welcome({required this.controller, required this.book});
+  final ConnectController controller;
+  final BillBook book;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final muted = theme.textTheme.bodySmall?.copyWith(
+      color: theme.colorScheme.onSurfaceVariant,
+    );
+    Widget point(IconData icon, String title, String detail) => Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: 14,
+      children: [
+        Container(
+          width: 40,
+          height: 40,
+          decoration: BoxDecoration(
+            color: theme.colorScheme.surfaceContainerLowest,
+            shape: BoxShape.circle,
+          ),
+          child: Icon(icon, size: 20, color: theme.colorScheme.onSurface),
+        ),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: 2,
+            children: [
+              Text(
+                title,
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+              Text(detail, style: muted),
+            ],
+          ),
+        ),
+      ],
+    );
+    return Scaffold(
+      key: const Key('welcome'),
+      bottomNavigationBar: BottomActions(
+        children: [
+          SizedBox(
+            width: double.infinity,
+            child: FilledButton(
+              key: const Key('newBill'),
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => NewBillScreen(book: book),
+                ),
+              ),
+              child: const Text('Start your first bill'),
+            ),
+          ),
+          SizedBox(
+            width: double.infinity,
+            child: OutlinedButton(
+              key: const Key('pair'),
+              onPressed: controller.startPairing,
+              child: const Text('Connect a wallet'),
+            ),
+          ),
+          Text('A wallet is optional.', style: muted),
+        ],
+      ),
+      body: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(24, 56, 24, 24),
+          children: [
+            const Align(
+              alignment: Alignment.centerLeft,
+              child: SplitzLogo(size: 96),
+            ),
+            const SizedBox(height: 20),
+            Text(
+              'Split the bill. Keep it between you.',
+              style: theme.appBarTheme.titleTextStyle?.copyWith(
+                fontSize: 40,
+                height: 42 / 40,
+                letterSpacing: -1.2,
+              ),
+            ),
+            const SizedBox(height: 40),
+            point(
+              Icons.notes,
+              'Add what everyone spent',
+              'Splitz works out who pays whom.',
+            ),
+            const SizedBox(height: 20),
+            point(
+              Icons.account_balance_wallet_outlined,
+              'Pay in shielded ZEC',
+              'From any Zcash wallet, or everyone at once from a connected '
+                  'one.',
+            ),
+            const SizedBox(height: 20),
+            point(
+              Icons.shield_outlined,
+              'Splitz never holds your keys',
+              'Your wallet signs. Bills stay encrypted on your phone.',
+            ),
+            if (controller.error != null) ...[
+              const SizedBox(height: 20),
+              NoticeCard(
+                textKey: const Key('error'),
+                message: controller.error!,
+                error: true,
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Pays typed addresses in one request. Not recorded on any bill: for a
+/// payment that has no bill, or a bill kept somewhere else. [book] keeps
+/// each request sent, so it is still listed after a restart.
+class DirectPayPanel extends StatefulWidget {
+  const DirectPayPanel({super.key, required this.controller, this.book});
+  final ConnectController controller;
+  final BillBook? book;
+
+  @override
+  State<DirectPayPanel> createState() => _DirectPayPanelState();
+}
+
+class _DirectPayPanelState extends State<DirectPayPanel> {
+  final List<(TextEditingController, TextEditingController)> _rows = [];
+  String? _refusal;
+
+  @override
+  void initState() {
+    super.initState();
+    _addRow();
+  }
+
+  void _addRow() => setState(
+    () => _rows.add((TextEditingController(), TextEditingController())),
+  );
+
+  /// True while a request is being sealed and sent; a second tap is
+  /// ignored, so a double tap sends one request.
+  bool _sending = false;
+
+  Future<void> _submit() async {
+    if (_sending) return;
+    final (specs, why) = paymentSpecs([
+      for (final (a, z) in _rows) (a.text, z.text),
+    ]);
+    if (why != null) {
+      setState(() => _refusal = why);
+      return;
+    }
+    setState(() => _sending = true);
+    try {
+      final book = widget.book;
+      final refusal = book == null
+          ? await widget.controller.requestPayment(specs!)
+          : await book.requestDirectPay(widget.controller, specs!);
+      if (!mounted) return;
+      setState(() {
+        _refusal = refusal;
+        // A request that went out empties the form, so a second tap
+        // cannot send the same payment again; a refused one keeps it for
+        // correction.
+        if (refusal == null) _clearRows();
+      });
+    } on Exception catch (e) {
+      if (mounted) setState(() => _refusal = failureWords(e));
+    } finally {
+      if (mounted) setState(() => _sending = false);
+    }
+  }
+
+  /// Back to one empty row. Removed rows' controllers are disposed after
+  /// the frame that stops using them.
+  void _clearRows() {
+    final gone = _rows.sublist(1);
+    _rows.removeRange(1, _rows.length);
+    _rows.first.$1.clear();
+    _rows.first.$2.clear();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      for (final (a, z) in gone) {
+        a.dispose();
+        z.dispose();
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    for (final (a, z) in _rows) {
+      a.dispose();
+      z.dispose();
+    }
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const Text('Pay addresses directly (not recorded on a bill)'),
+        for (final (i, (a, z)) in _rows.indexed)
+          Row(
+            children: [
+              Expanded(
+                flex: 3,
+                child: TextField(
+                  key: Key('address$i'),
+                  // Codes and addresses: kept out of the keyboard's learning and history.
+                  enableIMEPersonalizedLearning: false,
+                  autocorrect: false,
+                  enableSuggestions: false,
+                  controller: a,
+                  decoration: const InputDecoration(
+                    labelText: 'Shielded address',
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: TextField(
+                  enableIMEPersonalizedLearning: false,
+                  key: Key('amount$i'),
+                  controller: z,
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
+                  decoration: const InputDecoration(labelText: 'ZEC'),
+                ),
+              ),
+            ],
+          ),
+        TextButton(
+          key: const Key('addPayee'),
+          onPressed: _addRow,
+          child: const Text('Add payee'),
+        ),
+        if (_refusal != null)
+          Text(
+            _refusal!,
+            key: const Key('refusal'),
+            style: TextStyle(color: Theme.of(context).colorScheme.error),
+          ),
+        FilledButton(
+          key: const Key('request'),
+          onPressed: _submit,
+          child: const Text('Request payment from wallet'),
+        ),
+      ],
+    );
+  }
+}
+
+/// One request as a single row, the way a wallet lists its activity: an
+/// icon, a status word over who is paid, and the amount over the date. The
+/// full status, request code, the wallet's reason, the txid and "Try again"
+/// open on a tap ([RequestDetails]).
+class RequestTile extends StatelessWidget {
+  const RequestTile({
+    super.key,
+    required this.request,
+    required this.controller,
+  });
+  final TrackedRequest request;
+  final ConnectController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    final r = request;
+    final scheme = Theme.of(context).colorScheme;
+    final (word, icon, bad) = requestStatusWord(r.state);
+    final total = r.totalZat;
+    final muted = TextStyle(color: scheme.onSurfaceVariant, fontSize: 12);
+    return InkWell(
+      key: Key('request-${hexOf(r.id)}'),
+      onTap: () => showModalBottomSheet<void>(
+        context: context,
+        isScrollControlled: true,
+        showDragHandle: true,
+        builder: (_) => ListenableBuilder(
+          listenable: controller,
+          builder: (_, _) => RequestDetails(request: r, controller: controller),
+        ),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
+        child: Row(
+          children: [
+            Icon(icon, size: 22, color: bad ? scheme.error : scheme.primary),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(word, key: Key('state-${r.state.name}')),
+                  if (requestPayeeLine(r) case final who?)
+                    Text(
+                      who,
+                      style: muted,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                ],
+              ),
+            ),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                if (total != null) Text(zecText(total)),
+                if (r.sentAt case final at?)
+                  Text(requestDateText(at), style: muted),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The status word on a request's row, its icon, and whether it is shown
+/// as a failure.
+(String, IconData, bool) requestStatusWord(RequestPhase p) => switch (p) {
+  RequestPhase.sending => ('Sending', Icons.schedule, false),
+  RequestPhase.sendFailed => ('Not sent', Icons.error_outline, true),
+  RequestPhase.waiting => ('Waiting', Icons.hourglass_empty, false),
+  RequestPhase.broadcast => ('Sent', Icons.north_east, false),
+  RequestPhase.declined => ('Declined', Icons.block, true),
+  RequestPhase.notBuilt => ('Not built', Icons.close, true),
+  RequestPhase.expired => ('Expired', Icons.timer_off_outlined, true),
+  RequestPhase.neverReceived => ('Not received', Icons.help_outline, true),
+  RequestPhase.unanswered => ('No answer', Icons.help_outline, true),
+  RequestPhase.builtUnsent => ('Check wallet', Icons.warning_amber, true),
+};
+
+/// The full status sentence, shown in a request's details.
+String requestStatusSentence(RequestPhase p) => switch (p) {
+  RequestPhase.sending => 'Sending to wallet…',
+  RequestPhase.sendFailed => 'Not sent — could not reach the mailbox.',
+  RequestPhase.waiting => 'Waiting for the wallet to approve.',
+  RequestPhase.broadcast => 'Sent by the wallet.',
+  RequestPhase.declined => 'Declined in the wallet.',
+  RequestPhase.notBuilt => 'The wallet did not build it. Nothing was sent.',
+  RequestPhase.expired =>
+    'The wallet\'s transaction expired unsent. Nothing was paid.',
+  RequestPhase.neverReceived =>
+    'The wallet never received it and will not pay it.',
+  RequestPhase.unanswered =>
+    'The wallet was disconnected before it answered. Check the wallet\'s '
+        'history before paying again: it may have sent it.',
+  RequestPhase.builtUnsent =>
+    'The wallet built it but may not have sent it. Check the wallet '
+        'before asking again.',
+};
+
+/// Who a request pays, short: the first payee's label or address, "+N"
+/// for the rest; a swap's asset and chain. Null for a restored request.
+String? requestPayeeLine(TrackedRequest r) {
+  if (r.swap case final s?) return '${s.asset} on ${s.chain}';
+  if (r.payments.isEmpty) return null;
+  final first = r.payments.first;
+  final label = first.label;
+  final name = label != null && label.isNotEmpty
+      ? label
+      : shortForm(first.address);
+  final more = r.payments.length - 1;
+  return more == 0 ? name : '$name +$more';
+}
+
+/// A request's local send time as "Nov 28, 04:49".
+String requestDateText(DateTime at) =>
+    DateFormat('MMM d, HH:mm').format(at.toLocal());
+
+/// Everything about one request: each payment, the full status, the
+/// request code with its caveat, the wallet's reason, the txid, and "Try
+/// again" for a request the mailbox never took.
+class RequestDetails extends StatelessWidget {
+  const RequestDetails({
+    super.key,
+    required this.request,
+    required this.controller,
+  });
+  final TrackedRequest request;
+  final ConnectController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    final r = request;
+    return SafeArea(
+      // Scrolls when large text makes the details taller than the sheet.
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            for (final PaymentSpec p in r.payments)
+              Text('${zecText(p.amountZat)} → ${p.address}'),
+            if (r.swap case final s?)
+              Text(
+                '${zecText(s.zat)} → ${s.asset} on ${s.chain}, '
+                '${s.recipient}',
+              ),
+            const SizedBox(height: 8),
+            Text(
+              requestStatusSentence(r.state),
+              key: Key('detail-${r.state.name}'),
+            ),
+            if (r.state == RequestPhase.waiting ||
+                r.state == RequestPhase.builtUnsent) ...[
+              const SizedBox(height: 8),
+              OpenWalletButton(controller: controller),
+            ],
+            if (r.code case final code?) ...[
+              const SizedBox(height: 8),
+              Text(requestCodeWords(code), key: Key('code-${hexOf(r.id)}')),
+              const Text(requestCodeCaveat),
+            ],
+            if (r.reason.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              Text(r.reason, key: const Key('reason')),
+            ],
+            if (r.txid != null) ...[
+              const SizedBox(height: 8),
+              SelectableText(
+                'txid ${hexOf(r.txid!)}',
+                key: const Key('txid'),
+                style: const TextStyle(fontFamily: 'monospace', fontSize: 11),
+              ),
+            ],
+            if (r.state == RequestPhase.sendFailed)
+              TextButton(
+                key: const Key('retry'),
+                onPressed: () => controller.retry(r),
+                child: const Text('Try again'),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}

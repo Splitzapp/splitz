@@ -1,0 +1,29 @@
+[package]
+name = "splitz-ffi"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.88"
+description = "The splitz protocol and its wallet plumbing, across a foreign function boundary."
+license = "MIT OR Apache-2.0"
+# Held back from crates.io for the same reason the other two are.
+publish = false
+# The crate is its sources; the tests are lanes of the repository, as for
+# splitz-host.
+include = ["src/**"]
+
+[lib]
+crate-type = ["cdylib", "staticlib", "lib"]
+name = "splitz_ffi"
+
+[[bin]]
+name = "uniffi-bindgen"
+path = "src/bin/uniffi-bindgen.rs"
+
+[dependencies]
+splitz-core = { path = "../splitz-core", version = "1.0.0" }
+splitz-host = { path = "../splitz-host", version = "0.1.0" }
+serde_json = { version = "1", features = ["preserve_order"] }
+uniffi = { version = "=0.31.0", features = ["cli", "scaffolding-ffi-buffer-fns"] }
+
+[dev-dependencies]
+splitz-host = { path = "../splitz-host", version = "0.1.0" }

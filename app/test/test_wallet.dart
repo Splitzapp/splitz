@@ -1,0 +1,251 @@
+// The wallet side of zeconnect, driven through the same binding and the
+// real mailbox. Stands in for a wallet that adopts the protocol; it builds no
+// transaction and its answers are whatever the test tells it to say.
+import 'dart:typed_data';
+
+import 'package:splitz_app/src/connect/mailbox.dart';
+import 'package:splitz_app/src/ffi/zeconnect_ffi.dart';
+
+class TestWallet {
+  TestWallet({
+    required this.multi,
+    required this.now,
+    this.nu63 = true,
+    this.queries = false,
+    this.maxPayments = 0,
+    this.network = Network.test,
+    this.swaps = false,
+    this.name = 'Test Wallet',
+  });
+
+  /// The `walletName` this wallet declares (CONNECT §6.1).
+  final String name;
+
+  /// Declares `swaps` (CONNECT §6.1, §6.6).
+  final bool swaps;
+
+  /// The network this wallet declares (CONNECT §6.1).
+  final Network network;
+
+  /// Declares `maxPayments` (CONNECT §6.1) with this many payments per
+  /// request when 2 or more; 0 declares no limit.
+  final int maxPayments;
+
+  final bool nu63;
+
+  /// Declares `queries` (CONNECT §6.1): answers §6.4 and §6.5.
+  final bool queries;
+
+  final bool multi;
+  final int Function() now;
+  late final Mailbox _mailbox;
+  Session? session;
+
+  /// Pairs from the app's offer text. [appPoll] lets the app take its turn
+  /// between messages. Returns the wallet's confirmation code.
+  Future<String> pair(String offerText, Future<void> Function() appPoll) async {
+    final p = WalletPairing.fromOfferText(
+      offerText,
+      now(),
+      WalletHello(
+        walletName: name,
+        network: network,
+        multiRecipient: multi,
+        nu63: nu63,
+        queries: queries,
+        maxPayments: maxPayments,
+        swaps: swaps,
+      ),
+    );
+    final scanned = p.offer();
+    _mailbox = Mailbox(scanned.route);
+    final m0 = await _mailbox.get(scanned.msg0Id);
+    if (m0 == null) throw StateError('no message 0 at the mailbox');
+    final m1 = p.onMsg0(Fetched(id: scanned.msg0Id, frame: m0), now());
+    await _mailbox.put(m1.id, m1.frame);
+    for (var i = 0; i < 100; i++) {
+      await appPoll();
+      final m2 = await _mailbox.get(scanned.msg2Id);
+      if (m2 != null) {
+        final paired = p.onMsg2(Fetched(id: scanned.msg2Id, frame: m2), now());
+        session = p.session();
+        return paired.confirmationCode;
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+    }
+    throw StateError('no message 2');
+  }
+
+  Future<Event> nextEvent() async {
+    final s = session!;
+    final until = DateTime.now().add(const Duration(seconds: 30));
+    while (DateTime.now().isBefore(until)) {
+      for (final id in s.pollIds(4).ids) {
+        final f = await _mailbox.get(id);
+        if (f == null) continue;
+        final ev = s.receive(Fetched(id: id, frame: f));
+        if (ev is EventRekeyed && ev.reply != null) {
+          await _mailbox.put(ev.reply!.id, ev.reply!.frame);
+        }
+        return ev;
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+    }
+    throw StateError('no event');
+  }
+
+  /// One pass over the ids the wallet polls; null when nothing is waiting.
+  Future<Event?> tryEvent() async {
+    final s = session!;
+    for (final id in s.pollIds(4).ids) {
+      final f = await _mailbox.get(id);
+      if (f != null) return s.receive(Fetched(id: id, frame: f));
+    }
+    return null;
+  }
+
+  /// Takes the next frame from the mailbox without handing it to the
+  /// session, as a frame lost in transit: true when there was one.
+  Future<bool> dropNext() async {
+    for (var i = 0; i < 100; i++) {
+      for (final id in session!.pollIds(4).ids) {
+        if (await _mailbox.get(id) != null) {
+          // Gone from the mailbox unread (CONNECT §3: only a DELETE removes it).
+          await _mailbox.delete(id);
+          return true;
+        }
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+    }
+    return false;
+  }
+
+  /// Offers a rekey from the wallet side.
+  Future<void> startRekey() async {
+    final out = session!.startRekey(now());
+    await _mailbox.put(out.id, out.frame);
+  }
+
+  /// The request code (CONNECT §6.2.1) this side shows on its approval
+  /// screen for the request [requestId] it received.
+  String requestCode(Uint8List requestId) =>
+      session!.requestCode(RequestId(requestId: requestId)).code;
+
+  Future<EventPaymentRequest> nextRequest() async {
+    final ev = await nextEvent();
+    if (ev is! EventPaymentRequest) throw StateError('expected a request, got $ev');
+    return ev;
+  }
+
+  /// Seals the result and stores it at the mailbox; with [deliver] false
+  /// the frame is sealed and never stored, as one the directory lost.
+  Future<void> answer(
+    Uint8List requestId,
+    ResultStatus status, {
+    Uint8List? txid,
+    String reason = '',
+    bool deliver = true,
+  }) async {
+    final out = session!.sendResult(PaymentResult(
+      requestId: requestId,
+      status: status,
+      txid: txid ?? Uint8List(32),
+      reason: reason,
+    ));
+    if (deliver) await _mailbox.put(out.id, out.frame);
+  }
+
+  Future<EventSwapPaymentRequest> nextSwapRequest() async {
+    final ev = await nextEvent();
+    if (ev is! EventSwapPaymentRequest) throw StateError('expected a swap request, got $ev');
+    return ev;
+  }
+
+  /// Answers a swap payment request (CONNECT §6.6); the binding refuses an
+  /// answer that breaks its rules.
+  Future<void> answerSwap(
+    Uint8List requestId,
+    ResultStatus status, {
+    Uint8List? txid,
+    String provider = '',
+    String depositAddress = '',
+    String depositMemo = '',
+    String reference = '',
+    String reason = '',
+  }) async {
+    final out = session!.sendSwapResult(SwapPaymentResult(
+      requestId: requestId,
+      status: status,
+      txid: txid ?? Uint8List(32),
+      provider: provider,
+      depositAddress: depositAddress,
+      depositMemo: depositMemo,
+      reference: reference,
+      reason: reason,
+    ));
+    await _mailbox.put(out.id, out.frame);
+  }
+
+  Future<EventRequestStatusQuery> nextRequestStatusQuery() async {
+    final ev = await nextEvent();
+    if (ev is! EventRequestStatusQuery) {
+      throw StateError('expected a request status query, got $ev');
+    }
+    return ev;
+  }
+
+  Future<EventTxStatusQuery> nextTxStatusQuery() async {
+    final ev = await nextEvent();
+    if (ev is! EventTxStatusQuery) {
+      throw StateError('expected a transaction status query, got $ev');
+    }
+    return ev;
+  }
+
+  /// Answers [q] from what the test says the wallet's record holds; the
+  /// binding refuses an answer that breaks CONNECT §6.4's table.
+  Future<void> answerRequestStatus(
+    EventRequestStatusQuery q,
+    RequestState state, {
+    Uint8List? txid,
+    int height = 0,
+  }) async {
+    final out = session!.answerRequestStatus(RequestStatusAnswer(
+      queryId: q.queryId,
+      requestId: q.requestId,
+      state: state,
+      txid: txid ?? Uint8List(32),
+      height: height,
+    ));
+    await _mailbox.put(out.id, out.frame);
+  }
+
+  /// Answers [q], one entry per queried txid in its order, each from
+  /// [entry] (state, height, received zatoshi).
+  Future<void> answerTxStatus(
+    EventTxStatusQuery q,
+    (TxState, int, int) Function(Uint8List txid) entry,
+  ) async {
+    final out = session!.answerTxStatus(TxStatusAnswer(
+      queryId: q.queryId,
+      entries: [
+        for (final t in q.txids)
+          () {
+            final (state, height, received) = entry(t);
+            return TxStatus(
+              txid: t,
+              state: state,
+              height: height,
+              receivedZat: received,
+            );
+          }(),
+      ],
+    ));
+    await _mailbox.put(out.id, out.frame);
+  }
+
+  Future<void> revoke() async {
+    final out = session!.revoke();
+    await _mailbox.put(out.id, out.frame);
+  }
+}

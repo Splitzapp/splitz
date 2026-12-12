@@ -1,0 +1,20 @@
+# Dart
+.dart_tool/
+build/
+pubspec.lock
+
+# Rust
+target/
+
+# Packaged native artefacts: tools/package/ios.sh and android.sh rebuild them
+# from the crate, so they are output and never a source.
+dist/
+__pycache__/
+*.pyc
+
+# macOS
+.DS_Store
+
+# regtest: a build tree and a config generated from the wallet's own seed
+tools/regtest/prover/target/
+tools/regtest/zebrad.toml

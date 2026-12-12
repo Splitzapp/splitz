@@ -1,0 +1,185 @@
+/// Same-device pairing (zeconnect CONNECT §2.1): the wallets this app hands
+/// its offer to, and the platform call that hands it over. Android starts
+/// an explicit intent to the wallet's package; iOS opens the wallet's
+/// Universal Link with the offer in the fragment, as a Universal Link only.
+library;
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
+
+/// The intent action and extra of CONNECT §2.1.
+const pairAction = 'zeconnect.action.PAIR';
+const offerExtra = 'zeconnect.extra.OFFER';
+
+/// A wallet this app offers same-device pairing to. Shipped with the app,
+/// never learned from the network, an offer or the device.
+class WalletEntry {
+  const WalletEntry({
+    required this.name,
+    required this.androidPackage,
+    required this.iosLinkPrefix,
+    required this.iosLinkConfirmed,
+    this.androidCertSha256 = const [],
+  });
+
+  /// Shown as "Open in [name]".
+  final String name;
+
+  /// The wallet's Android application id.
+  final String androidPackage;
+
+  /// `https://<host><path>` the wallet claims for its handoff link.
+  final String iosLinkPrefix;
+
+  /// Whether the wallet's released app handles [iosLinkPrefix] and its host
+  /// serves the apple-app-site-association that claims it. The iOS button
+  /// is shown only when true.
+  final bool iosLinkConfirmed;
+
+  /// SHA-256 digests, 64 lower-case hex digits each, of the signing
+  /// certificates the wallet's released Android app is signed with. The
+  /// offer is handed only to a package signed with one of them; with none,
+  /// no Android button is shown and no offer is handed over.
+  final List<String> androidCertSha256;
+}
+
+/// Vizor: application id `com.keplr.vizor` (android/app/build.gradle.kts
+/// `applicationId`), bundle id `com.keplr.vizor` (Runner
+/// PRODUCT_BUNDLE_IDENTIFIER). link.vizor.cash serves an AASA claiming every
+/// path for that app; the released Vizor does not handle /zeconnect/pair.
+/// Its Android signing-certificate digest is not yet known here, so Android
+/// hands it no offer (`androidCertSha256` empty).
+const vizor = WalletEntry(
+  name: 'Vizor',
+  androidPackage: 'com.keplr.vizor',
+  iosLinkPrefix: 'https://link.vizor.cash/zeconnect/pair',
+  iosLinkConfirmed: false,
+);
+
+const walletRegistry = <WalletEntry>[vizor];
+
+final _linkPrefix = RegExp(
+    r'^https://[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*(/[A-Za-z0-9._~-]+)+$');
+
+/// Whether [prefix] has the §2.1 form: https, lower-case host, no port,
+/// userinfo, query or fragment, a non-empty path of unreserved characters.
+bool isLinkPrefix(String prefix) => _linkPrefix.hasMatch(prefix);
+
+/// The Universal Link for [offerText]: the prefix, `#`, and the offer text
+/// unencoded (every offer character is allowed in a fragment).
+String handoffLink(WalletEntry w, String offerText) {
+  if (!isLinkPrefix(w.iosLinkPrefix)) {
+    throw ArgumentError.value(w.iosLinkPrefix, 'iosLinkPrefix');
+  }
+  if (!offerText.startsWith('zeconnect1:')) {
+    throw ArgumentError.value('(offer)', 'offerText', 'not an offer text');
+  }
+  return '${w.iosLinkPrefix}#$offerText';
+}
+
+enum HandoffPlatform { android, ios, none }
+
+enum HandoffResult { opened, notInstalled, untrusted, failed }
+
+/// Hands an offer to a wallet through the platform.
+class WalletHandoff {
+  WalletHandoff({
+    required this.platform,
+    this.registry = walletRegistry,
+    MethodChannel channel = const MethodChannel(channelName),
+  }) : _channel = channel;
+
+  factory WalletHandoff.forThisDevice() => WalletHandoff(
+        platform: kIsWeb
+            ? HandoffPlatform.none
+            : switch (defaultTargetPlatform) {
+                TargetPlatform.android => HandoffPlatform.android,
+                TargetPlatform.iOS => HandoffPlatform.ios,
+                _ => HandoffPlatform.none,
+              },
+      );
+
+  static const channelName = 'app.splitz/wallet_handoff';
+
+  final HandoffPlatform platform;
+  final List<WalletEntry> registry;
+  final MethodChannel _channel;
+
+  /// The wallets a button is shown for on this platform.
+  List<WalletEntry> get wallets => switch (platform) {
+        HandoffPlatform.android => [
+            for (final w in registry)
+              if (w.androidCertSha256.isNotEmpty) w
+          ],
+        HandoffPlatform.ios => [
+            for (final w in registry)
+              if (w.iosLinkConfirmed) w
+          ],
+        HandoffPlatform.none => const [],
+      };
+
+  /// The registry wallet named [name] when this platform can bring it to
+  /// the front ([launch]): Android only, by its application id. iOS has no
+  /// way to open a wallet without an offer, so it has none.
+  WalletEntry? launchable(String? name) {
+    if (platform != HandoffPlatform.android || name == null) return null;
+    for (final w in registry) {
+      if (w.name == name) return w;
+    }
+    return null;
+  }
+
+  /// Brings [w] to the front with its own launch activity: no offer, no
+  /// data. `notInstalled` when its package has none on this device.
+  Future<HandoffResult> launch(WalletEntry w) async {
+    if (platform != HandoffPlatform.android) return HandoffResult.failed;
+    final Object? r;
+    try {
+      r = await _channel
+          .invokeMethod<String>('launchAndroid', {'package': w.androidPackage});
+    } on PlatformException {
+      return HandoffResult.failed;
+    } on MissingPluginException {
+      return HandoffResult.failed;
+    }
+    return switch (r) {
+      'opened' => HandoffResult.opened,
+      'notInstalled' => HandoffResult.notInstalled,
+      _ => HandoffResult.failed,
+    };
+  }
+
+  /// Hands [offerText] to [w]. `notInstalled` when nothing on the device
+  /// takes the explicit intent, or iOS opened no app for the link;
+  /// `untrusted` when the Android package is signed with none of
+  /// [WalletEntry.androidCertSha256], or the entry names none: the offer is
+  /// then not handed over.
+  Future<HandoffResult> open(WalletEntry w, String offerText) async {
+    if (platform == HandoffPlatform.android && w.androidCertSha256.isEmpty) {
+      return HandoffResult.untrusted;
+    }
+    final Object? r;
+    try {
+      r = switch (platform) {
+        HandoffPlatform.android => await _channel.invokeMethod<String>('openAndroid', {
+            'package': w.androidPackage,
+            'offer': offerText,
+            'certs': w.androidCertSha256,
+          }),
+        HandoffPlatform.ios => await _channel.invokeMethod<String>(
+            'openLink', {'link': handoffLink(w, offerText)}),
+        HandoffPlatform.none => null,
+      };
+    } on PlatformException {
+      return HandoffResult.failed;
+    } on MissingPluginException {
+      return HandoffResult.failed;
+    }
+    return switch (r) {
+      'opened' => HandoffResult.opened,
+      'notInstalled' => HandoffResult.notInstalled,
+      'untrusted' => HandoffResult.untrusted,
+      _ => HandoffResult.failed,
+    };
+  }
+}

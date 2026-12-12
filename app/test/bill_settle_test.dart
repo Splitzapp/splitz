@@ -1,0 +1,693 @@
+// Settling a bill through the real core and the real mailbox, the test
+// playing the wallet (test_wallet.dart). What I owe, as splitz_host computes
+// it, goes to the wallet as one request; the wallet's answer decides whether
+// the bill records a payment.
+//
+//   flutter test test/bill_settle_test.dart \
+//     --dart-define=SPLITZ_LIBRARY=$PWD/../../zeconnect/ffi/target/debug/libzeconnect_ffi.dylib \
+//     --dart-define=SPLITZ_MAILBOX_BIN=$PWD/../../zeconnect/mailbox/target/debug/zeconnect-mailbox
+import 'dart:typed_data';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:splitz_app/src/bills/bill_book.dart';
+import 'package:splitz_app/src/connect/controller.dart';
+import 'package:splitz_app/src/connect/mailbox.dart';
+import 'package:splitz_app/src/connect/native.dart';
+import 'package:splitz_app/src/ffi/zeconnect_ffi.dart';
+import 'package:splitz_app/src/bills/prices.dart';
+import 'package:splitz_app/ui/settle.dart' show clearWords;
+import 'package:splitz_core/host.dart' as splitz;
+import 'package:splitz_core/splitz_core.dart' as protocol;
+import 'package:splitz_host/splitz_host.dart';
+
+import 'bill_book_test.dart' show AddedPerson;
+import 'fake_prices.dart';
+import 'fixtures.dart';
+import 'test_wallet.dart';
+import 'local_mailbox.dart';
+
+const port = int.fromEnvironment('SPLITZ_BILLS_PORT', defaultValue: 18802);
+
+void main() {
+  late LocalMailbox server;
+  var now = 1800000000;
+
+  setUpAll(() async {
+    loadConnectLibrary();
+    const bin = String.fromEnvironment('SPLITZ_MAILBOX_BIN');
+    server = await startLocalMailbox(bin, port);
+  });
+  tearDownAll(() => server.kill());
+
+  ConnectController controller(SessionStore store) => ConnectController(
+    route: server.route,
+    store: store,
+    mailbox: Mailbox(server.route),
+    clock: () => now,
+    pollEvery: const Duration(hours: 1),
+  );
+
+  /// One app install: its session store, bill storage and keychain.
+  late MemorySessionStore sessions;
+  late InMemoryBillStorage storage;
+  late InMemorySecretStore secrets;
+
+  Future<(ConnectController, BillBook)> open({LivePrices? prices}) async {
+    final c = controller(sessions);
+    final book = BillBook(storage: storage, secrets: secrets, prices: prices);
+    book.attach(c);
+    await book.load();
+    await c.open();
+    return (c, book);
+  }
+
+  Future<(ConnectController, BillBook, TestWallet)> paired({
+    bool multi = true,
+    bool nu63 = true,
+    InMemoryBillStorage? bills,
+    LivePrices? prices,
+  }) async {
+    sessions = MemorySessionStore();
+    storage = bills ?? InMemoryBillStorage();
+    secrets = InMemorySecretStore();
+    final (c, book) = await open(prices: prices);
+    await c.startPairing();
+    final w = TestWallet(multi: multi, nu63: nu63, now: () => now);
+    await w.pair(c.offerText!, () => c.poll());
+    await c.confirmCodes();
+    expect(c.phase, Phase.paired);
+    return (c, book, w);
+  }
+
+  /// A USD bill where I owe Bob (Orchard UA) and Cat (Sapling), priced at
+  /// the live price when [book] has one, else at a typed 1391.88.
+  Future<String> annOwesTwo(BillBook book) async {
+    final id = await book.createBill(
+      name: 'Dinner',
+      myName: 'Ann',
+      currency: 'USD',
+      people: [('Bob', orchardUa2), ('Cat', sapling4)],
+    );
+    if (book.view(id)!.rate == null) {
+      await book.setRate(billId: id, typed: '1391.88');
+    }
+    await book.addExpense(
+      billId: id,
+      paidBy: 'bob',
+      amount: '10',
+      among: {book.me, 'bob', 'cat'},
+    );
+    await book.addExpense(
+      billId: id,
+      paidBy: 'cat',
+      amount: '10',
+      among: {book.me, 'cat'},
+    );
+    return id;
+  }
+
+  Future<void> until(ConnectController c, bool Function() done) async {
+    for (var i = 0; i < 100 && !done(); i++) {
+      await c.poll();
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+    }
+    expect(done(), isTrue);
+  }
+
+  final txid = Uint8List.fromList(List.generate(32, (i) => 0xa0 + (i % 16)));
+
+  test(
+    'settle up sends both debts in one request; broadcast records them',
+    () async {
+      final (c, book, w) = await paired();
+      final id = await annOwesTwo(book);
+      final before = book.view(id)!;
+      final owed = {
+        for (final p in before.owed!.request.payments) p.address: p.zatoshi,
+      };
+      expect(owed.length, 2);
+      expect(owed.values.every((z) => z > 0), isTrue);
+
+      expect(await book.settleUp(id, c, reviewedUri: before.owed!.uri), isNull);
+      expect(book.view(id)!.closed, isTrue, reason: 'settling closes the bill');
+      expect(book.statusOf(id, c), SendStatus.waiting);
+      expect(
+        await book.settleUp(id, c),
+        contains('not resolved'),
+        reason: 'no second send while one is out',
+      );
+
+      final req = await w.nextRequest();
+      expect({for (final p in req.payments) p.address: p.amountZat}, owed);
+      expect(req.payments.length, 2, reason: 'one request, every creditor');
+      expect(
+        book.view(id)!.payments,
+        isEmpty,
+        reason: 'nothing recorded on send',
+      );
+
+      await w.answer(req.requestId, ResultStatus.broadcast, txid: txid);
+      await until(c, () => book.view(id)!.pending == null);
+
+      final after = book.view(id)!;
+      expect(book.statusOf(id, c), SendStatus.none);
+      expect(after.toPay, isEmpty);
+      expect(after.owed!.settlements, isEmpty);
+      // In the bill's currency, what the request carried for each debt
+      // (which person takes §3's remainder cent depends on this install's
+      // random id), and the zatoshi it carried at 139188 (§9.2).
+      final carried = before.owed!.carriedTo;
+      expect(carried.keys.toSet(), {'bob', 'cat'});
+      // What vizor_settle_test checks on the device: each payment as the
+      // settle screen's line showed it before the send.
+      expect({for (final p in after.payments) p.to: (p.amount, p.zatoshi)},
+          {for (final l in before.toPay) l.id: (l.minor, l.zat)});
+      expect(
+        {for (final a in after.awaiting) a.to: a.paid},
+        carried,
+      );
+      expect(
+        {
+          for (final p in after.payments)
+            p.to: (p.amount, p.zatoshi, p.paidAtRate!.minorUnitsPerZec, p.reference),
+        },
+        {
+          'bob': (carried['bob'], owed[orchardUa2], 139188, hexOf(txid)),
+          'cat': (carried['cat'], owed[sapling4], 139188, hexOf(txid)),
+        },
+      );
+      // §10.5: a payment record is a claim until the payee confirms it, so the
+      // balances have not moved.
+      expect(after.bill.confirmedPayments, isEmpty);
+      expect(
+        [for (final b in after.balances) b.minor],
+        [for (final b in before.balances) b.minor],
+      );
+      expect(await book.settleUp(id, c), 'You owe nothing on this bill.');
+
+      // The same answer delivered again records nothing more.
+      await book.onResult(
+        PaymentResult(
+          requestId: req.requestId,
+          status: ResultStatus.broadcast,
+          txid: txid,
+          reason: '',
+        ),
+      );
+      expect(book.view(id)!.payments.length, 2);
+
+      // A restart reads the same.
+      final (_, again) = await open();
+      expect(again.view(id)!.payments.length, 2);
+      expect(again.view(id)!.toPay, isEmpty);
+    },
+  );
+
+  test(
+    'paid to two added people through the wallet, confirmed by the creator '
+    'as each of them, the bill reaches zero',
+    () async {
+      final (c, book, w) = await paired();
+      final id = await annOwesTwo(book);
+      expect(await book.settleUp(id, c), isNull);
+      final req = await w.nextRequest();
+      await w.answer(req.requestId, ResultStatus.broadcast, txid: txid);
+      await until(c, () => book.view(id)!.pending == null);
+
+      var v = book.view(id)!;
+      expect(v.iCreated, isTrue);
+      expect({for (final l in v.toConfirm) l.payment.to: l.confirmer}, {
+        'bob': 'bob',
+        'cat': 'cat',
+      });
+      expect(v.toConfirm.every(v.vouching), isTrue);
+      expect(protocol.netBalances(v.bill).values.any((n) => n != 0), isTrue);
+      for (final line in v.toConfirm) {
+        await book.confirmReceived(
+          billId: id,
+          paymentId: line.payment.id,
+          reviewedDigest: line.digest,
+          confirmer: line.confirmer,
+        );
+      }
+      v = book.view(id)!;
+      expect(v.toConfirm, isEmpty);
+      expect(v.bill.confirmedPayments.length, 2);
+      // splitz_core's numbers, not the app's.
+      expect(protocol.netBalances(v.bill), {book.me: 0, 'bob': 0, 'cat': 0});
+      expect(protocol.settleBill(v.bill).settlements, isEmpty);
+      expect(v.awaiting, isEmpty);
+      expect(v.owed!.settlements, isEmpty);
+      expect(await book.settleUp(id, c), 'You owe nothing on this bill.');
+    },
+  );
+
+  test('a not-built answer leaves the debt open and payable again', () async {
+    final (c, book, w) = await paired();
+    final id = await annOwesTwo(book);
+    expect(await book.settleUp(id, c), isNull);
+    final req = await w.nextRequest();
+    await w.answer(req.requestId, ResultStatus.notBuilt, reason: 'no funds');
+    await until(c, () => book.view(id)!.pending == null);
+    final v = book.view(id)!;
+    expect(v.payments, isEmpty);
+    expect(v.toPay.length, 2);
+    expect(book.statusOf(id, c), SendStatus.none);
+    expect(await book.settleUp(id, c), isNull);
+    expect((await w.nextRequest()).payments.length, 2);
+  });
+
+  test('a declined answer leaves the debt open and payable again', () async {
+    final (c, book, w) = await paired();
+    final id = await annOwesTwo(book);
+    final uri = book.view(id)!.owed!.uri;
+    expect(await book.settleUp(id, c), isNull);
+    final req = await w.nextRequest();
+    await w.answer(req.requestId, ResultStatus.declined, reason: 'no');
+    await until(c, () => book.view(id)!.pending == null);
+    final v = book.view(id)!;
+    expect(v.payments, isEmpty);
+    expect(v.awaiting, isEmpty);
+    expect(v.toPay.length, 2);
+    expect(v.owed!.uri, uri);
+    expect(book.statusOf(id, c), SendStatus.none);
+    // honest: the same debt goes again
+    expect(await book.settleUp(id, c), isNull);
+    expect((await w.nextRequest()).payments.length, 2);
+  });
+
+  test(
+    'built, not sent keeps the send pending: the wallet may still send it',
+    () async {
+      final (c, book, w) = await paired();
+      final id = await annOwesTwo(book);
+      expect(await book.settleUp(id, c), isNull);
+      final req = await w.nextRequest();
+      await w.answer(req.requestId, ResultStatus.builtUnsent, reason: 'broadcast timed out');
+      await until(c, () => book.statusOf(id, c) == SendStatus.builtUnsent);
+      var v = book.view(id)!;
+      expect(v.pending, isNotNull, reason: 'the note stays (§14.3)');
+      expect(v.payments, isEmpty, reason: 'nothing recorded');
+      expect(
+        await book.settleUp(id, c),
+        contains('not resolved'),
+        reason: 'no second send of a debt that may already be paid',
+      );
+      expect(await w.tryEvent(), isNull);
+      await expectLater(
+        book.clearInterrupted(id, c),
+        throwsA(isA<BillRefusal>()),
+        reason: 'built, not sent is not the wallet saying nothing was built',
+      );
+      expect(book.clearable(id), isFalse);
+      await expectLater(
+        book.setRate(billId: id, typed: '1400'),
+        throwsA(isA<BillRefusal>()),
+      );
+
+      // The answer is kept across a restart.
+      c.dispose();
+      final (c2, book2) = await open();
+      expect(book2.statusOf(id, c2), SendStatus.builtUnsent);
+      expect(book2.view(id)!.pending, isNotNull);
+
+      // The wallet's history shows it went out: recorded under that id.
+      await book2.recordInterrupted(id, hexOf(txid), c2);
+      v = book2.view(id)!;
+      expect(v.pending, isNull);
+      expect(book2.statusOf(id, c2), SendStatus.none);
+      expect(v.payments.map((p) => p.reference).toSet(), {hexOf(txid)});
+      expect(v.toPay, isEmpty);
+    },
+  );
+
+  test(
+    'a request out when the app stops gets its answer after a restart',
+    () async {
+      final (c, book, w) = await paired();
+      final id = await annOwesTwo(book);
+      expect(await book.settleUp(id, c), isNull);
+      final req = await w.nextRequest();
+      c.dispose();
+
+      final (c2, book2) = await open();
+      expect(book2.statusOf(id, c2), SendStatus.waiting);
+      await w.answer(req.requestId, ResultStatus.broadcast, txid: txid);
+      await until(c2, () => book2.view(id)!.pending == null);
+      expect(book2.view(id)!.payments.length, 2);
+      expect(book2.view(id)!.toPay, isEmpty);
+    },
+  );
+
+  test(
+    'a wallet that pays one person per request is sent one payment, not a '
+    'combined request',
+    () async {
+      final (c, book, w) = await paired(multi: false);
+      final id = await annOwesTwo(book);
+      expect(await book.settleUp(id, c), isNull);
+      final req = await w.nextRequest();
+      expect(req.payments.length, 1);
+      expect(book.view(id)!.pending!.carried.length, 1);
+      expect(await w.tryEvent(), isNull, reason: 'the second waits for the first');
+      c.dispose();
+    },
+  );
+
+  test(
+    'an Orchard payee for a wallet without nu63 is left out as bad_address; '
+    'the Sapling payee is paid, and Bob once his address can be paid',
+    () async {
+      final (c, book, w) = await paired(nu63: false);
+      final id = await annOwesTwo(book);
+      var v = book.view(id)!;
+      expect(v.unpayable, [('Bob', unpayableWords['bad_address'])]);
+      expect(v.toPay.map((l) => l.to), ['Cat']);
+      expect(await book.settleUp(id, c, reviewedUri: v.owed!.uri), isNull);
+      var req = await w.nextRequest();
+      expect(req.payments.map((p) => p.address).toList(), [sapling4]);
+      expect(req.payments.single.label, 'Cat');
+      await w.answer(req.requestId, ResultStatus.broadcast, txid: txid);
+      await until(c, () => book.view(id)!.pending == null);
+      v = book.view(id)!;
+      expect(v.payments.map((p) => p.to), ['cat']);
+      expect(v.unpayable, [('Bob', unpayableWords['bad_address'])],
+          reason: 'Bob is still owed');
+      // the bill was closed by the settle-up; the address can still be changed
+      await book.setAddress(billId: id, id: 'bob', address: sapling4);
+      v = book.view(id)!;
+      expect(v.unpayable, isEmpty);
+      expect(await book.settleUp(id, c, reviewedUri: v.owed!.uri), isNull);
+      req = await w.nextRequest();
+      expect(req.payments.map((p) => (p.address, p.label)).toList(),
+          [(sapling4, 'Bob')]);
+    },
+  );
+
+  test('check_payee: transparent, TEX and (without nu63) Orchard payees are '
+      'left out as bad_address; an honest Sapling payee is paid', () async {
+    final (c, book, w) = await paired(nu63: false);
+    final id = await book.createBill(
+      name: 'Rules',
+      myName: 'Ann',
+      currency: 'USD',
+      people: [
+        ('Tia', sapling5),
+        ('Tex', sapling6),
+        ('Ora', orchardUa2),
+        ('Sam', sapling4),
+      ],
+    );
+    // A transparent and a TEX payTo arrive as a peer may write them; this
+    // device refuses both where they are typed.
+    await BillStore(storage).merge(id, [
+      splitz.joinBill(host: AddedPerson('tia'), name: 'Tia', payTo: transparent7),
+      splitz.joinBill(host: AddedPerson('tex'), name: 'Tex', payTo: tex9),
+    ]);
+    await book.refresh();
+    expect([book.view(id)!.bill.participant('tia')!.payTo, book.view(id)!.bill.participant('tex')!.payTo],
+        [transparent7, tex9]);
+    await book.setRate(billId: id, typed: '1391.88');
+    await book.addExpense(
+      billId: id,
+      paidBy: 'tia',
+      amount: '1',
+      among: {book.me},
+    );
+    for (final who in ['tex', 'ora', 'sam']) {
+      await book.addExpense(
+        billId: id,
+        paidBy: who,
+        amount: '1',
+        among: {book.me},
+      );
+    }
+    final v = book.view(id)!;
+    expect(
+      {for (final (n, why) in v.unpayable) n: why},
+      {
+        'Tia': unpayableWords['bad_address'],
+        'Tex': unpayableWords['bad_address'],
+        'Ora': unpayableWords['bad_address'],
+      },
+    );
+    expect(v.toPay.map((l) => l.to), ['Sam']);
+    expect(await book.settleUp(id, c, reviewedUri: v.owed!.uri), isNull);
+    final req = await w.nextRequest();
+    expect(req.payments.map((p) => (p.address, p.label)).toList(),
+        [(sapling4, 'Sam')]);
+  });
+
+  test('with nu63 an Orchard payee is paid; the rule follows the paired '
+      'wallet', () async {
+    final (c, book, w) = await paired(nu63: true);
+    final id = await annOwesTwo(book);
+    final v = book.view(id)!;
+    expect(v.unpayable, isEmpty);
+    expect(v.toPay.length, 2);
+    // Unpaired, every address the protocol admits is read (no wallet rule).
+    await c.disconnect();
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    expect(book.view(id)!.unpayable, isEmpty);
+    expect(w.session, isNotNull);
+  });
+
+  test('every payment carries its payee\'s name as its label, as the wallet '
+      'receives it', () async {
+    final (c, book, w) = await paired();
+    final id = await annOwesTwo(book);
+    expect(await book.settleUp(id, c), isNull);
+    final req = await w.nextRequest();
+    expect({for (final p in req.payments) p.address: p.label}, {
+      orchardUa2: 'Bob',
+      sapling4: 'Cat',
+    });
+  });
+
+  test('a name with a bidi override, control characters and many bytes '
+      'reaches the wallet cleaned and cut at a character boundary', () async {
+    final (c, book, w) = await paired();
+    // 'Bob' + RLO + 'evil' + PDF + a tab, then 60 two-byte letters.
+    final name = 'Bob\u202Eevil\u202C\t${'é' * 60}';
+    final id = await book.createBill(
+      name: 'Names',
+      myName: 'Ann',
+      currency: 'USD',
+      people: [(name, sapling4)],
+    );
+    await book.setRate(billId: id, typed: '1391.88');
+    final bob = book.view(id)!.bill.participants.firstWhere((p) => p.id != book.me).id;
+    await book.addExpense(billId: id, paidBy: bob, amount: '1', among: {book.me});
+    expect(await book.settleUp(id, c), isNull);
+    final req = await w.nextRequest();
+    // 'Bobevil' is 7 bytes; 44 'é' (88 bytes) fill it to 95; a 45th would
+    // make 97, past the 96 the core allows.
+    expect(req.payments.single.label, 'Bobevil${'é' * 44}');
+  });
+
+  test(
+    'a send interrupted by a disconnect is resolved by the person',
+    () async {
+      final (c, book, w) = await paired();
+      final id = await annOwesTwo(book);
+      expect(await book.settleUp(id, c), isNull);
+      await w.nextRequest();
+      await c.disconnect();
+      expect(book.statusOf(id, c), SendStatus.interrupted);
+      expect(
+        await book.settleUp(id, c),
+        anyOf(contains('Pair'), contains('not resolved')),
+      );
+
+      await expectLater(
+        book.recordInterrupted(id, 'not a txid', c),
+        throwsA(isA<BillRefusal>()),
+      );
+      expect(book.view(id)!.payments, isEmpty);
+      // The wallet's history shows it went out: recorded under that id.
+      await book.recordInterrupted(id, hexOf(txid).toUpperCase(), c);
+      final v = book.view(id)!;
+      expect(v.pending, isNull);
+      expect(v.payments.map((p) => p.reference).toSet(), {hexOf(txid)});
+      expect(v.toPay, isEmpty);
+    },
+  );
+
+  test(
+    'a forged unsigned record under the send\'s id does not stop the real '
+    'one being recorded (§10.7)',
+    () async {
+      final (c, book, w) = await paired();
+      final id = await annOwesTwo(book);
+      expect(await book.settleUp(id, c), isNull);
+      await w.nextRequest();
+      await c.disconnect();
+      expect(book.statusOf(id, c), SendStatus.interrupted);
+      final owed = {for (final l in book.view(id)!.toPay) l.id: l.minor};
+      // Anybody who saw the txid plants an unsigned record as Ann under the
+      // id her record of each payee will take.
+      await BillStore(storage).merge(id, [
+        for (final to in ['bob', 'cat'])
+          splitz.recordPayment(
+            host: AddedPerson(book.me),
+            paymentId: '${hexOf(txid)}:$to',
+            to: to,
+            amount: 1,
+            method: 'cash',
+          ),
+      ]);
+      await book.refresh();
+      expect(book.view(id)!.payments, isEmpty, reason: 'the verified bill sets both aside');
+      await book.recordInterrupted(id, hexOf(txid), c);
+      final v = book.view(id)!;
+      expect(v.pending, isNull);
+      expect(v.toPay, isEmpty);
+      expect({for (final p in v.payments) p.to: p.amount}, owed);
+    },
+  );
+
+  test(
+    'an interrupted send is not cleared on the person\'s word alone',
+    () async {
+      final (c, book, w) = await paired();
+      final id = await annOwesTwo(book);
+      expect(await book.settleUp(id, c), isNull);
+      await w.nextRequest();
+      // while the wallet may still answer, the note cannot be cleared
+      await expectLater(
+        book.clearInterrupted(id, c),
+        throwsA(
+          isA<BillRefusal>().having((e) => e.words, 'words', contains('not answered')),
+        ),
+      );
+      await expectLater(
+        book.recordInterrupted(id, hexOf(txid), c),
+        throwsA(isA<BillRefusal>()),
+      );
+      expect(book.view(id)!.payments, isEmpty);
+      expect(book.view(id)!.pending, isNotNull);
+      await c.disconnect();
+      expect(book.statusOf(id, c), SendStatus.interrupted);
+      expect(book.clearable(id), isFalse);
+      await expectLater(
+        book.clearInterrupted(id, c),
+        throwsA(
+          isA<BillRefusal>().having(
+            (e) => e.words,
+            'words',
+            contains('Only the wallet'),
+          ),
+        ),
+      );
+      expect(book.view(id)!.pending, isNotNull);
+      expect(await book.settleUp(id, c), isNotNull);
+      // The way out: the transaction the wallet shows.
+      await book.recordInterrupted(id, hexOf(txid), c);
+      expect(book.view(id)!.pending, isNull);
+      expect(book.view(id)!.toPay, isEmpty);
+    },
+  );
+
+  test(
+    'a not-built answer whose note could not be removed is named as not built and clears',
+    () async {
+      final bills = _DeleteFailsOnce('pendingsend/');
+      final (c, book, w) = await paired(bills: bills);
+      final id = await annOwesTwo(book);
+      expect(await book.settleUp(id, c), isNull);
+      final req = await w.nextRequest();
+      bills.armed = true;
+      await w.answer(req.requestId, ResultStatus.notBuilt, reason: 'no funds');
+      await until(c, () => book.clearable(id));
+      expect(book.clearAnswer(id), WalletAnswer.notBuilt);
+      expect(clearWords(book.clearAnswer(id)!), 'The wallet did not build it: clear it');
+      await book.clearInterrupted(id, c);
+      expect(book.view(id)!.pending, isNull);
+      expect(book.clearAnswer(id), isNull);
+    },
+  );
+
+  test('each answer that clears a note has its own words; built, unsent has none', () {
+    final words = [for (final a in WalletAnswer.values) clearWords(a)];
+    expect(clearWords(WalletAnswer.builtUnsent), isNull);
+    final cleared = [for (final a in WalletAnswer.values) if (a.noteMayGo) clearWords(a)];
+    expect(cleared, everyElement(isNotNull));
+    expect(cleared.toSet().length, cleared.length);
+    expect(words.where((w) => w == null).length, 1);
+  });
+
+  test(
+    'a declined answer whose note could not be removed clears on the person\'s tap',
+    () async {
+      final bills = _DeleteFailsOnce('pendingsend/');
+      final (c, book, w) = await paired(bills: bills);
+      final id = await annOwesTwo(book);
+      expect(await book.settleUp(id, c), isNull);
+      final req = await w.nextRequest();
+      bills.armed = true;
+      await w.answer(req.requestId, ResultStatus.declined, reason: 'no');
+      await until(c, () => c.requests.single.state == RequestPhase.declined);
+      expect(c.error, contains('Could not record'));
+      expect(book.view(id)!.pending, isNotNull);
+      expect(book.clearable(id), isTrue);
+      expect(book.clearAnswer(id), WalletAnswer.declined);
+      expect(book.statusOf(id, c), SendStatus.interrupted);
+      await book.clearInterrupted(id, c);
+      expect(book.view(id)!.pending, isNull);
+      expect(book.view(id)!.payments, isEmpty);
+      expect(book.statusOf(id, c), SendStatus.none);
+      expect(await book.settleUp(id, c), isNull);
+      expect((await w.nextRequest()).payments.length, 2);
+    },
+  );
+
+  test('settling makes no price request; the rate came from the refresh', () async {
+    final markets = CapturedPrices();
+    final prices = LivePrices(get: markets.get);
+    await prices.refresh();
+    final (c, book, w) = await paired(prices: prices);
+    final id = await annOwesTwo(book);
+    expect(book.view(id)!.rate!.minorUnitsPerZec, 139188);
+    expect(book.view(id)!.rate!.source, 'coinbase+binance');
+    expect(await book.settleUp(id, c), isNull);
+    final req = await w.nextRequest();
+    expect(req.payments.length, 2);
+    expect(markets.asked.length, 2);
+  });
+
+  test('a request that changed since it was shown is refused', () async {
+    final (c, book, w) = await paired();
+    final id = await annOwesTwo(book);
+    final shown = book.view(id)!.owed!.uri;
+    await book.addExpense(
+      billId: id,
+      paidBy: 'bob',
+      amount: '0.10',
+      among: {book.me},
+    );
+    expect(await book.settleUp(id, c, reviewedUri: shown), contains('changed'));
+    final v = book.view(id)!;
+    expect(v.pending, isNull);
+    expect(v.closed, isFalse, reason: 'a refused settle-up closes nothing');
+    expect(await w.tryEvent(), isNull);
+    // honest: the request as it now stands goes
+    expect(await book.settleUp(id, c, reviewedUri: v.owed!.uri), isNull);
+    expect((await w.nextRequest()).payments.length, 2);
+  });
+}
+
+/// Bill storage whose next delete under [prefix] fails once [armed].
+class _DeleteFailsOnce extends InMemoryBillStorage {
+  _DeleteFailsOnce(this.prefix);
+  final String prefix;
+  bool armed = false;
+
+  @override
+  Future<void> delete(String key) async {
+    if (armed && key.startsWith(prefix)) {
+      armed = false;
+      throw BillStorageUnreadable(key, 'disk full');
+    }
+    await super.delete(key);
+  }
+}

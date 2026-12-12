@@ -1,0 +1,16 @@
+# cargo-audit reads Cargo.lock; cargo-deny reads the resolved graph. Each
+# ignore below carries the reason recorded for it in deny.toml, except
+# RUSTSEC-2026-0387, which has no entry there because deny never sees it.
+[advisories]
+ignore = [
+    # crypto-bigint 0.5.5 <- elliptic-curve 0.13.8 <- p256/p384/p521/ecdsa:
+    # Cargo.lock entries outside the resolved graph
+    # (`cargo tree -i crypto-bigint@0.5.5 --target all -e all` prints nothing),
+    # so nothing compiled links them.
+    "RUSTSEC-2026-0387",
+    # rsa: Tor client verifies with public keys only; no patched release (deny.toml).
+    "RUSTSEC-2023-0071",
+    # bundled SQLite: needs attacker-written files in the app's private directory; held by arti 0.48.0 (deny.toml).
+    "RUSTSEC-2026-0459",
+]
+informational_warnings = ["unmaintained"]

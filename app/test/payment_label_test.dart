@@ -1,0 +1,65 @@
+// paymentLabel against CONNECT §6.2 rule 8: 1..=96 bytes of UTF-8, no Cc
+// character, no bidi embedding, override or isolate. Each output is also
+// handed to the real core in bill_settle_test.dart, which refuses a label
+// that breaks the rule.
+import 'dart:convert';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:splitz_app/src/bills/bill_book.dart';
+
+int bytes(String s) => utf8.encode(s).length;
+
+void main() {
+  test('honest names pass unchanged', () {
+    for (final n in ['Bob', 'Zoë 李', 'Ana-María O\'Neil', '😀 party']) {
+      expect(paymentLabel(n), n);
+    }
+  });
+
+  test('a bidi override, embedding or isolate is removed', () {
+    for (final c in [0x202a, 0x202b, 0x202c, 0x202d, 0x202e, 0x2066, 0x2067, 0x2068, 0x2069]) {
+      expect(paymentLabel('Bob${String.fromCharCode(c)}evil'), 'Bobevil',
+          reason: 'U+${c.toRadixString(16)}');
+    }
+    // neighbours that are not in the ranges stay
+    expect(paymentLabel('a\u2029b\u206Ac'), 'a\u2029b\u206Ac');
+  });
+
+  test('C0 and C1 control characters are removed; U+00A0 stays', () {
+    expect(paymentLabel('a\u0000b\tc\nd\u001Fe\u007Ff\u0080g\u009Fh'), 'abcdefgh');
+    expect(paymentLabel('a\u00A0b'), 'a\u00A0b');
+  });
+
+  test('an unpaired surrogate is removed, a pair is kept', () {
+    expect(paymentLabel('a\uD800b'), 'ab');
+    expect(paymentLabel('a\uDC00b'), 'ab');
+    expect(paymentLabel('a\u{1F600}b'), 'a\u{1F600}b');
+  });
+
+  test('cut to 96 bytes at a character boundary', () {
+    expect(maxLabelBytes, 96);
+    final ninetySix = 'é' * 48;
+    expect(bytes(ninetySix), 96);
+    expect(paymentLabel(ninetySix), ninetySix);
+    expect(paymentLabel('${'é' * 48}x'), ninetySix);
+    // 1 + 2×48 = 97: the last é does not fit
+    final odd = paymentLabel('a${'é' * 48}')!;
+    expect(odd, 'a${'é' * 47}');
+    expect(bytes(odd), 95);
+    // three-byte and four-byte characters
+    expect(bytes(paymentLabel('李' * 40)!), 96);
+    expect(paymentLabel('李' * 40), '李' * 32);
+    expect(paymentLabel('😀' * 25), '😀' * 24);
+    expect(bytes(paymentLabel('a${'😀' * 24}')!), 93);
+    for (final n in ['a' * 200, 'é' * 100, '李' * 100, '😀' * 100]) {
+      final l = paymentLabel(n)!;
+      expect(bytes(l), lessThanOrEqualTo(96));
+      expect(utf8.decode(utf8.encode(l)), l, reason: 'whole characters only');
+    }
+  });
+
+  test('a name with nothing left is no label', () {
+    expect(paymentLabel(''), isNull);
+    expect(paymentLabel('\u202E\u0007'), isNull);
+  });
+}

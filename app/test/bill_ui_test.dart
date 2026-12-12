@@ -1,0 +1,600 @@
+// The bill screens on the host: create a bill in a currency, price it, record
+// expenses, read the balances and what I owe, and confirm a payment made to
+// me, as BillBook renders them. No wallet is paired. The payer's and the
+// payee's screens are held to §14.2 by splitz_host's own checks.
+import 'dart:typed_data';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:splitz_app/src/bills/bill_book.dart';
+import 'package:splitz_app/src/connect/controller.dart';
+import 'package:splitz_app/src/ffi/zeconnect_ffi.dart' show MailboxRoute;
+import 'package:splitz_app/ui/bills.dart';
+import 'package:splitz_core/host.dart' as splitz;
+import 'package:splitz_host/splitz_host.dart';
+
+import 'bill_book_test.dart' show AddedPerson, bobIsOwed, seeded, txA;
+import 'fixtures.dart';
+
+String textOf(WidgetTester t, Key k) => (t.widget(find.byKey(k)) as Text).data!;
+
+/// Every string a Text on screen shows.
+List<String> visibleText(WidgetTester t) => [
+  for (final w in t.widgetList<Text>(find.byType(Text)))
+    if (w.data != null) w.data!,
+];
+
+ConnectController unpaired() =>
+    ConnectController(route: MailboxRoute(relay: 'http://127.0.0.1:1', ohttpRelay: 'http://127.0.0.1:1/', keysHash: Uint8List(32)), store: MemorySessionStore());
+
+Future<void> settle(WidgetTester t) async {
+  for (var i = 0; i < 20; i++) {
+    await t.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 20)),
+    );
+    await t.pump();
+  }
+  await t.pumpAndSettle();
+}
+
+/// A screen tall enough that every row of a bill is built.
+void tall(WidgetTester t) {
+  t.view.physicalSize = const Size(1200, 6000);
+  t.view.devicePixelRatio = 1;
+  addTearDown(t.view.reset);
+}
+
+void main() {
+  testWidgets('create a USD bill, price it, add expenses, see what I owe', (
+    t,
+  ) async {
+    tall(t);
+    final book = BillBook(
+      storage: InMemoryBillStorage(),
+      secrets: await t.runAsync(seeded) as SecretStore,
+    );
+    await t.runAsync(book.load);
+    await t.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: BillsPanel(book: book, controller: unpaired()),
+        ),
+      ),
+    );
+
+    await t.tap(find.byKey(const Key('newBill')));
+    await t.pumpAndSettle();
+    // The test platform's locale is en_US.
+    expect(
+      (t.widget(find.byKey(const Key('billCurrency'))) as TextField)
+          .controller!
+          .text,
+      'USD',
+    );
+    await t.enterText(find.byKey(const Key('billName')), 'Dinner');
+    await t.enterText(find.byKey(const Key('myName')), 'Ann');
+    await t.enterText(find.byKey(const Key('personName0')), 'Bob');
+    await t.enterText(find.byKey(const Key('personAddress0')), orchardUa2);
+    await t.tap(find.byKey(const Key('addPerson')));
+    await t.pump();
+    await t.enterText(find.byKey(const Key('personName1')), 'Cat');
+    await t.enterText(find.byKey(const Key('personAddress1')), sapling4);
+    await t.tap(find.byKey(const Key('createBill')));
+    await settle(t);
+    expect(find.text('Dinner'), findsOneWidget);
+
+    await t.tap(find.text('Dinner'));
+    await t.pumpAndSettle();
+    expect(textOf(t, const Key('billHeadline')), 'No expenses yet');
+    expect(textOf(t, const Key('billSummary')), '3 people · 0.00 USD total');
+    await t.tap(find.byKey(const Key('openSettle')));
+    await t.pumpAndSettle();
+
+    // No live price was read: the bill asks its creator for a rate.
+    expect(find.byKey(const Key('rateMissing')), findsOneWidget);
+    expect(find.byKey(const Key('useLiveRate')), findsNothing);
+    await t.enterText(find.byKey(const Key('rateInput')), '1391.88');
+    await t.tap(find.byKey(const Key('setRate')));
+    await settle(t);
+    expect(find.byKey(const Key('rateMissing')), findsNothing);
+    expect(textOf(t, const Key('rate')), 'Rate: 1 ZEC = 1391.88 USD');
+    await t.pageBack();
+    await t.pumpAndSettle();
+
+    Future<void> expense(String who, String amount, {String? leaveOut}) async {
+      if (find.byKey(const Key('openAddExpense')).evaluate().isNotEmpty) {
+        await t.tap(find.byKey(const Key('openAddExpense')));
+        await t.pumpAndSettle();
+      }
+      await t.tap(find.byKey(Key('paidBy-$who')));
+      await t.pumpAndSettle();
+      await t.enterText(find.byKey(const Key('expenseAmount')), amount);
+      if (leaveOut != null) {
+        await t.tap(find.byKey(Key('among-$leaveOut')));
+        await t.pump();
+      }
+      await t.tap(find.byKey(const Key('addExpense')));
+      await settle(t);
+    }
+
+    // A figure with three decimals is refused on screen; nothing is written.
+    await expense('bob', '0.001');
+    expect(
+      textOf(t, const Key('billRefusal')),
+      contains('not an amount in USD'),
+    );
+    expect(book.view(book.bills.single.id)!.bill.expenses, isEmpty);
+
+    await expense('bob', '10');
+    await expense('cat', '10', leaveOut: 'bob');
+    final me = book.me;
+    final v = book.view(book.bills.single.id)!;
+    expect(v.bill.expenses.length, 2);
+    // The refused figure kept the form; the next two went back to the bill.
+    expect(textOf(t, const Key('expense0')), 'Expense');
+    expect(textOf(t, const Key('expensePaidBy0')), 'Bob paid');
+    expect(textOf(t, const Key('expenseAmount0')), '10.00 USD');
+    expect(textOf(t, const Key('billHeadline')), 'You owe 8.33 USD');
+    expect(textOf(t, const Key('billSummary')), '3 people · 20.00 USD total');
+    await t.tap(find.byKey(const Key('openSettle')));
+    await t.pumpAndSettle();
+
+    // Figures as splitz_core computes them for this identity (bill_book_test).
+    expect(textOf(t, Key('balance-$me')), 'Ann owes 8.33 USD');
+    expect(textOf(t, const Key('balance-bob')), 'Bob is owed 6.66 USD');
+    expect(textOf(t, const Key('balance-cat')), 'Cat is owed 1.67 USD');
+    expect(
+      {textOf(t, const Key('toPay0')), textOf(t, const Key('toPay1'))},
+      {
+        '0.0047849 ZEC to ${shortForm(orchardUa2)}',
+        '0.00119982 ZEC to ${shortForm(sapling4)}',
+      },
+    );
+    expect(textOf(t, const Key('pricedAt')), 'Priced at 1 ZEC = 1391.88 USD');
+    expect(
+      textOf(t, const Key('rateWarning0')),
+      'No live price to compare the rate with.',
+    );
+
+    // §14.2 against what the screen shows, by splitz_host's own check.
+    const words = {...unpayableWords, replacedAddressWords: replacedWords};
+    final shown = visibleText(t);
+    expect(
+      checkPayerReview(
+        obligation: v.owed!,
+        folded: v.folded,
+        visibleText: shown,
+        reasonWords: words,
+      ),
+      isEmpty,
+    );
+    // Control: the same screen without its rate line fails that check.
+    expect(
+      checkPayerReview(
+        obligation: v.owed!,
+        folded: v.folded,
+        visibleText: [
+          for (final s in shown)
+            if (!s.startsWith('Priced at') && !s.startsWith('Rate:')) s,
+        ],
+        reasonWords: words,
+      ).map((f) => f.rule),
+      [ReviewRule.rate],
+    );
+
+    // A replaced address is said on the review, and the check still passes.
+    await t.runAsync(
+      () => book.setAddress(billId: v.id, id: 'bob', address: orchardUa3),
+    );
+    await settle(t);
+    expect(
+      textOf(t, const Key('replaced0')),
+      'Bob\'s $replacedWords since the bill was opened.',
+    );
+    final after = book.view(v.id)!;
+    expect(
+      checkPayerReview(
+        obligation: after.owed!,
+        folded: after.folded,
+        visibleText: visibleText(t),
+        reasonWords: words,
+      ),
+      isEmpty,
+    );
+
+    // No wallet paired: the button says so and does nothing.
+    final button = t.widget<FilledButton>(find.byKey(const Key('settleUp')));
+    expect(button.onPressed, isNull);
+    expect(find.text('Pair a wallet to settle up'), findsOneWidget);
+  });
+
+  testWidgets('a payee sees the record\'s ZEC, rate and transaction, then confirms', (
+    t,
+  ) async {
+    tall(t);
+    final (book, id, _) = (await t.runAsync(bobIsOwed))!;
+    await t.pumpWidget(
+      MaterialApp(
+        home: SettleScreen(book: book, controller: unpaired(), billId: id),
+      ),
+    );
+    await t.pumpAndSettle();
+
+    final lines = book.view(id)!.toConfirm;
+    final i = lines.indexWhere((l) => l.payment.to == book.me);
+    final payment = lines[i].payment;
+    expect(textOf(t, Key('confirmWho$i')), 'Ann recorded paying you 5.00 USD.');
+    expect(find.byKey(Key('confirmFor$i')), findsNothing);
+    expect(textOf(t, Key('confirmZec$i')), 'ZEC sent: 0.00359227 ZEC');
+    expect(
+      textOf(t, Key('confirmRate$i')),
+      'Priced at: 1 ZEC = 1391.88 USD',
+    );
+    expect(textOf(t, Key('confirmTx$i')), 'Transaction: $txA');
+    final shown = visibleText(t);
+    expect(
+      checkPayeeReview(
+        payment: payment,
+        visibleText: shown,
+        absentWords: notStatedWords,
+      ),
+      isEmpty,
+    );
+    // Control: without the transaction line the check finds it missing.
+    expect(
+      checkPayeeReview(
+        payment: payment,
+        visibleText: [
+          for (final s in shown)
+            if (!s.startsWith('Transaction:') && !s.contains(txA)) s,
+        ],
+        absentWords: notStatedWords,
+      ).map((f) => f.rule),
+      [ReviewRule.payeeReference],
+    );
+
+    expect(find.text('I received it'), findsOneWidget);
+    await t.tap(find.byKey(Key('confirm$i')));
+    await settle(t);
+    expect(find.text('I received it'), findsNothing);
+    expect(textOf(t, const Key('balance-ann')), 'Ann: even');
+    expect(book.view(id)!.bill.confirmedPayments, {payment.id});
+  });
+
+  testWidgets(
+    'the creator confirms for somebody added by hand, and the screen says so',
+    (t) async {
+      tall(t);
+      final (book, id, _) = (await t.runAsync(bobIsOwed))!;
+      await t.pumpWidget(
+        MaterialApp(
+          home: SettleScreen(book: book, controller: unpaired(), billId: id),
+        ),
+      );
+      await t.pumpAndSettle();
+      final lines = book.view(id)!.toConfirm;
+      final i = lines.indexWhere((l) => l.payment.to == 'ann');
+      final payment = lines[i].payment;
+      expect(textOf(t, Key('confirmWho$i')), 'Cat recorded paying Ann 1.00 USD.');
+      expect(
+        textOf(t, Key('confirmFor$i')),
+        allOf(contains('confirming for Ann'), contains('vouch')),
+      );
+      expect(find.text('Confirm for Ann'), findsOneWidget);
+      expect(find.text('Confirm only once Ann tells you it arrived.'), findsOneWidget);
+      expect(
+        checkPayeeReview(
+          payment: payment,
+          visibleText: visibleText(t),
+          absentWords: notStatedWords,
+        ),
+        isEmpty,
+      );
+      await t.tap(find.byKey(Key('confirm$i')));
+      await settle(t);
+      expect(find.text('Confirm for Ann'), findsNothing);
+      expect(book.view(id)!.bill.confirmedPayments, {payment.id});
+    },
+  );
+
+  testWidgets('"Ann paid you" in cash, recorded and then confirmed on screen', (
+    t,
+  ) async {
+    tall(t);
+    final book = BillBook(
+      storage: InMemoryBillStorage(),
+      secrets: await t.runAsync(seeded) as SecretStore,
+    );
+    await t.runAsync(book.load);
+    final id = (await t.runAsync(
+      () => book.createBill(
+        name: 'Taxi',
+        myName: 'Bob',
+        currency: 'USD',
+        people: [('Ann', orchardUa2)],
+      ),
+    ))!;
+    await t.runAsync(() => book.setRate(billId: id, typed: '1391.88'));
+    await t.runAsync(
+      () => book.addExpense(
+        billId: id,
+        paidBy: book.me,
+        amount: '10',
+        among: {book.me, 'ann'},
+      ),
+    );
+    await t.pumpWidget(
+      MaterialApp(
+        home: SettleScreen(book: book, controller: unpaired(), billId: id),
+      ),
+    );
+    await t.pumpAndSettle();
+    expect(textOf(t, const Key('balance-ann')), 'Ann owes 5.00 USD');
+    await t.tap(find.byKey(const Key('openReceived')));
+    await t.pumpAndSettle();
+    expect(find.text('Close bill and record it'), findsOneWidget);
+
+    await t.tap(find.byKey(const Key('receivedHow-cash')));
+    await t.pumpAndSettle();
+    expect(find.byKey(const Key('receivedTxid')), findsNothing);
+    await t.enterText(find.byKey(const Key('receivedAmount')), '5');
+    await t.tap(find.byKey(const Key('recordReceived')));
+    await settle(t);
+    expect(find.byKey(const Key('billRefusal')), findsNothing);
+    expect(textOf(t, const Key('confirmWho0')), 'Ann recorded paying you 5.00 USD in cash.');
+    expect(find.byKey(const Key('confirmCash0')), findsOneWidget);
+    expect(textOf(t, const Key('payment0')), 'Ann paid Bob 5.00 USD in cash, unconfirmed');
+    expect(textOf(t, const Key('balance-ann')), 'Ann owes 5.00 USD');
+    expect(
+      checkPayeeReview(
+        payment: book.view(id)!.toConfirm.single.payment,
+        visibleText: visibleText(t),
+        absentWords: notStatedWords,
+      ),
+      isEmpty,
+    );
+
+    await t.tap(find.byKey(const Key('confirm0')));
+    await settle(t);
+    expect(textOf(t, const Key('balance-ann')), 'Ann: even');
+    expect(textOf(t, Key('balance-${book.me}')), 'Bob: even');
+    expect(find.byKey(const Key('plan0')), findsNothing);
+  });
+
+  testWidgets('a refused "paid you" keeps its form; the next good one returns to Settle up', (
+    t,
+  ) async {
+    tall(t);
+    final book = BillBook(
+      storage: InMemoryBillStorage(),
+      secrets: await t.runAsync(seeded) as SecretStore,
+    );
+    await t.runAsync(book.load);
+    final id = (await t.runAsync(
+      () => book.createBill(
+        name: 'Taxi',
+        myName: 'Bob',
+        currency: 'USD',
+        people: [('Ann', orchardUa2)],
+      ),
+    ))!;
+    await t.runAsync(() => book.setRate(billId: id, typed: '1391.88'));
+    await t.runAsync(
+      () => book.addExpense(
+        billId: id,
+        paidBy: book.me,
+        amount: '10',
+        among: {book.me, 'ann'},
+      ),
+    );
+    await t.pumpWidget(
+      MaterialApp(
+        home: SettleScreen(book: book, controller: unpaired(), billId: id),
+      ),
+    );
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const Key('openReceived')));
+    await t.pumpAndSettle();
+
+    // Three decimals in USD: refused, nothing written, the form stays.
+    await t.tap(find.byKey(const Key('receivedHow-cash')));
+    await t.pumpAndSettle();
+    await t.enterText(find.byKey(const Key('receivedAmount')), '0.001');
+    await t.tap(find.byKey(const Key('recordReceived')));
+    await settle(t);
+    expect(textOf(t, const Key('billRefusal')), contains('not an amount in USD'));
+    expect(find.byKey(const Key('recordReceived')), findsOneWidget);
+    expect(book.view(id)!.payments, isEmpty);
+
+    // An empty amount: refused the same way.
+    await t.enterText(find.byKey(const Key('receivedAmount')), '');
+    await t.tap(find.byKey(const Key('recordReceived')));
+    await settle(t);
+    expect(find.byKey(const Key('recordReceived')), findsOneWidget);
+    expect(book.view(id)!.payments, isEmpty);
+
+    // A good amount after the refusals: written, and back on Settle up.
+    await t.enterText(find.byKey(const Key('receivedAmount')), '5');
+    await t.tap(find.byKey(const Key('recordReceived')));
+    await settle(t);
+    expect(find.byKey(const Key('recordReceived')), findsNothing);
+    expect(textOf(t, const Key('settleHeadline')), isNotEmpty);
+    expect(textOf(t, const Key('payment0')), 'Ann paid Bob 5.00 USD in cash, unconfirmed');
+    expect(book.view(id)!.payments.length, 1);
+  });
+
+  testWidgets('a refused expense keeps its form; the next good one returns to the bill', (
+    t,
+  ) async {
+    tall(t);
+    final book = BillBook(
+      storage: InMemoryBillStorage(),
+      secrets: await t.runAsync(seeded) as SecretStore,
+    );
+    await t.runAsync(book.load);
+    final id = (await t.runAsync(
+      () => book.createBill(
+        name: 'Taxi',
+        myName: 'Bob',
+        currency: 'USD',
+        people: [('Ann', orchardUa2)],
+      ),
+    ))!;
+    await t.pumpWidget(
+      MaterialApp(
+        home: BillScreen(book: book, controller: unpaired(), billId: id),
+      ),
+    );
+    await t.pumpAndSettle();
+    expect(find.text('Nothing on it yet.'), findsOneWidget);
+    await t.tap(find.byKey(const Key('openAddExpense')));
+    await t.pumpAndSettle();
+
+    // Nobody to split among: refused, the form stays.
+    await t.enterText(find.byKey(const Key('expenseAmount')), '12');
+    await t.tap(find.byKey(Key('among-${book.me}')));
+    await t.pump();
+    await t.tap(find.byKey(const Key('among-ann')));
+    await t.pump();
+    await t.tap(find.byKey(const Key('addExpense')));
+    await settle(t);
+    expect(find.byKey(const Key('billRefusal')), findsOneWidget);
+    expect(find.byKey(const Key('addExpense')), findsOneWidget);
+    expect(book.view(id)!.bill.expenses, isEmpty);
+
+    // Ann alone shares it, paid by Ann: written, and back on the bill.
+    await t.tap(find.byKey(const Key('among-ann')));
+    await t.pump();
+    await t.tap(find.byKey(const Key('paidBy-ann')));
+    await t.enterText(find.byKey(const Key('expenseDescription')), 'Fuel');
+    await t.pump();
+    await t.tap(find.byKey(const Key('addExpense')));
+    await settle(t);
+    expect(find.byKey(const Key('addExpense')), findsNothing);
+    expect(textOf(t, const Key('expense0')), 'Fuel');
+    expect(textOf(t, const Key('expensePaidBy0')), 'Ann paid');
+    expect(textOf(t, const Key('expenseAmount0')), '12.00 USD');
+    // Ann paid a share only Ann had: nobody owes anybody.
+    expect(textOf(t, const Key('billHeadline')), 'All settled');
+    expect(textOf(t, const Key('billSummary')), '2 people · 12.00 USD total');
+  });
+
+  testWidgets('two people with one name are told apart on the settle screen, '
+      'and in balances; a unique name stays plain', (t) async {
+    tall(t);
+    final book = BillBook(storage: InMemoryBillStorage(), secrets: await t.runAsync(seeded) as SecretStore);
+    late String id;
+    await t.runAsync(() async {
+      await book.load();
+      id = await book.createBill(
+          name: 'D', myName: 'Ann', currency: 'USD',
+          people: [('Bob', orchardUa2), ('Bob', sapling4), ('Cat', sapling5)]);
+      await book.setRate(billId: id, typed: '1391.88');
+      await book.addExpense(billId: id, paidBy: 'bob', amount: '10', among: {book.me, 'bob'});
+      await book.addExpense(billId: id, paidBy: 'bob-2', amount: '30', among: {book.me, 'bob-2'});
+      await book.addExpense(billId: id, paidBy: 'cat', amount: '4', among: {book.me, 'cat'});
+    });
+    final v = book.view(id)!;
+    final bobs = v.toPay.where((l) => l.id.startsWith('bob')).map((l) => l.to).toSet();
+    expect(bobs, hasLength(2), reason: 'two Bobs, two names');
+    expect(bobs.every((n) => n.startsWith('Bob (')), isTrue);
+    expect(v.nameOf('cat'), 'Cat');
+    expect(v.balances.where((b) => b.id.startsWith('bob')).map((b) => b.name).toSet(), bobs);
+    expect(v.nameOf(book.me), 'Ann');
+    await t.pumpWidget(MaterialApp(home: SettleScreen(book: book, controller: unpaired(), billId: id)));
+    await settle(t);
+    expect(find.text('You → Bob'), findsNothing);
+    for (final n in bobs) {
+      expect(find.text('You → $n'), findsOneWidget);
+    }
+    expect(find.text('You → Cat'), findsOneWidget);
+  });
+
+  group('a payment beyond what the bill\'s debts explain is said (SPEC §6.3)', () {
+    const words = {...unpayableWords, replacedAddressWords: replacedWords};
+
+    Future<void> showSettle(WidgetTester t, BillBook book, String id) async {
+      await t.pumpWidget(MaterialApp(home: SettleScreen(book: book, controller: unpaired(), billId: id)));
+      await settle(t);
+    }
+
+    List<ReviewRule> findings(WidgetTester t, BillView v, {bool withWords = true}) => [
+          for (final f in checkPayerReview(
+            obligation: v.owed!,
+            folded: v.folded,
+            visibleText: visibleText(t),
+            reasonWords: words,
+            unexplainedWords: withWords ? unexplainedWords : 'not on the screen',
+          ))
+            f.rule,
+        ];
+
+    testWidgets('an overpayment: no debt explains it, and no refund is named', (t) async {
+      tall(t);
+      final book = BillBook(storage: InMemoryBillStorage(), secrets: await t.runAsync(seeded) as SecretStore);
+      late String id;
+      await t.runAsync(() async {
+        await book.load();
+        id = await book.createBill(name: 'Taxi', myName: 'Bob', currency: 'USD', people: [('Ann', orchardUa2)]);
+        await book.setRate(billId: id, typed: '1391.88');
+        await book.addExpense(billId: id, paidBy: book.me, amount: '10', among: {book.me, 'ann'});
+        // Ann owed 5.00 and handed over 8.00: Bob owes her 3.00 back.
+        await book.recordReceived(billId: id, from: 'ann', amount: '8', how: PaidHow.cash);
+        final p = book.view(id)!.toConfirm.single;
+        await book.confirmReceived(
+            billId: id, paymentId: p.payment.id, reviewedDigest: p.digest, confirmer: p.confirmer);
+      });
+      final v = book.view(id)!;
+      expect(v.unexplained.map((u) => (u.to, u.minor, u.refundsBy.join(','))), [('Ann', 300, '')]);
+      await showSettle(t, book, id);
+      expect(textOf(t, const Key('unexplained0')), '3.00 USD of what you pay Ann is $unexplainedWords.');
+      expect(findings(t, v), isEmpty);
+      // Control: the host's check, looking for other words, finds the fact missing.
+      expect(findings(t, v, withWords: false), [ReviewRule.unexplained]);
+    });
+
+    testWidgets('a refund a peer put on the payer is named, with who wrote it', (t) async {
+      tall(t);
+      final storage = InMemoryBillStorage();
+      final book = BillBook(storage: storage, secrets: await t.runAsync(seeded) as SecretStore);
+      late String id;
+      await t.runAsync(() async {
+        await book.load();
+        id = await book.createBill(
+            name: 'D', myName: 'Ann', currency: 'USD', people: [('Bob', orchardUa2), ('Cat', sapling4)]);
+        await book.setRate(billId: id, typed: '1391.88');
+        // Bob, added by hand, writes a refund of 30.00 as paid by Ann
+        // (SPEC §4 admits a negative total, §10.4 anybody may write it).
+        await BillStore(storage).merge(id, [
+          splitz.addExpense(
+            host: AddedPerson('bob'),
+            expenseId: 'refund',
+            paidBy: book.me,
+            amount: -3000,
+            split: {'type': 'equal', 'among': [book.me, 'bob', 'cat']},
+          ),
+        ]);
+        await book.refresh();
+      });
+      final v = book.view(id)!;
+      expect(v.unexplained.map((u) => (u.to, u.minor, u.refundsBy.join(','))),
+          [('Bob', 1000, 'Bob'), ('Cat', 1000, 'Bob')]);
+      await showSettle(t, book, id);
+      expect(textOf(t, const Key('unexplained0')),
+          '10.00 USD of what you pay Bob is $unexplainedWords: a refund written by Bob moves it onto you.');
+      expect(textOf(t, const Key('unexplained1')),
+          '10.00 USD of what you pay Cat is $unexplainedWords: a refund written by Bob moves it onto you.');
+      expect(findings(t, v), isEmpty);
+      expect(findings(t, v, withWords: false), [ReviewRule.unexplained, ReviewRule.unexplained]);
+    });
+
+    testWidgets('an ordinary debt says nothing of the kind', (t) async {
+      tall(t);
+      final (book, id, _) = (await t.runAsync(bobIsOwed))!;
+      expect(book.view(id)!.unexplained, isEmpty);
+      await showSettle(t, book, id);
+      expect(find.byKey(const Key('unexplained0')), findsNothing);
+      expect(find.textContaining(unexplainedWords), findsNothing);
+    });
+  });
+}

@@ -1,0 +1,6 @@
+#include? "Pods/Target Support Files/Pods-Runner/Pods-Runner.debug.xcconfig"
+#include "Generated.xcconfig"
+
+// splitz_native (zeconnect and Tor), built by tool/native.sh. -force_load keeps
+// every exported symbol; Dart reaches them with DynamicLibrary.process().
+OTHER_LDFLAGS = $(inherited) -force_load $(PROJECT_DIR)/rust/$(PLATFORM_NAME)/libsplitz_native.a

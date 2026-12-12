@@ -1,0 +1,80 @@
+name: contract
+
+# The swap client against the live 1Click API, and the price sources against
+# the live CoinGecko, Coinbase and Binance answers, once a day and on demand.
+#
+# Everything in ci.yml runs offline, against the provider's schema and answers
+# pinned in protocol/tools/contracts/. This is what notices when the provider moves:
+# the schema is fetched and compared with the pinned copy, and the client's
+# own request is sent with `dry: true` — nothing else changed — so it moves
+# nothing and issues no deposit address. A red run means re-pin with
+# protocol/tools/contracts/oneclick.py and fix what the contract tests then say.
+
+on:
+  schedule:
+    - cron: "17 4 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  DART_VERSION: 3.11.4
+
+jobs:
+  oneclick:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # Dart from Google's archive, checked against its published SHA-256.
+      - timeout-minutes: 10
+        run: |
+          curl -sSfL --connect-timeout 30 --speed-limit 1 --speed-time 300 --retry 5 --retry-all-errors --retry-delay 10 -o "$RUNNER_TEMP/dart.zip" "https://storage.googleapis.com/dart-archive/channels/stable/release/$DART_VERSION/sdk/dartsdk-linux-x64-release.zip"
+          echo "52d62f05b007ccb7117cf41c19beda1c87c144b27ea600b16b4c9c8ea8fc8fd4  $RUNNER_TEMP/dart.zip" | sha256sum -c
+          unzip -q "$RUNNER_TEMP/dart.zip" -d "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/dart-sdk/bin" >> "$GITHUB_PATH"
+      # The schema is YAML; Ruby's standard library reads it (oneclick.py).
+      - run: ruby --version
+      - working-directory: protocol
+        run: python3 tools/contracts/oneclick.py --check
+      - run: dart pub get
+        working-directory: protocol/splitz_host
+      - run: dart run tool/oneclick_live.dart check
+        working-directory: protocol/splitz_host
+
+  # The price source against the live CoinGecko answer: the same reading the
+  # host packages do, applied to what the service says now. A red run means
+  # re-capture protocol/tools/contracts/fixtures/coingecko_price.json, regenerate the
+  # cases with protocol/tools/contracts/coingecko.py, and fix what the tests then say.
+  #
+  # Not blocking: the keyless API refuses some callers outright, GitHub's
+  # runners among them, and no default price chain reads CoinGecko. The job
+  # still reports whether the reader agrees with what the service answers.
+  coingecko:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - working-directory: protocol
+        run: python3 tools/contracts/coingecko.py --check
+
+  # The two fallback price sources, the same way. A red run means re-capture
+  # with `--capture`, which also regenerates the cases, and fix what the tests
+  # then say.
+  coinbase:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - working-directory: protocol
+        run: python3 tools/contracts/coinbase.py --check
+
+  binance:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - working-directory: protocol
+        run: python3 tools/contracts/binance.py --check

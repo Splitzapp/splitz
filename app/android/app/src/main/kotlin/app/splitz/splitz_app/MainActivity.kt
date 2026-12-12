@@ -1,0 +1,173 @@
+package app.splitz.splitz_app
+
+import android.content.ActivityNotFoundException
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Intent
+import android.content.pm.ApplicationInfo
+import android.content.pm.PackageManager
+import android.os.Build
+import android.os.Bundle
+import android.os.PersistableBundle
+import android.view.WindowManager
+import io.flutter.embedding.android.FlutterActivity
+import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.plugin.common.MethodChannel
+import java.security.MessageDigest
+
+/**
+ * Same-device pairing (zeconnect CONNECT §2.1): starts the wallet's
+ * activity for `zeconnect.action.PAIR` with the wallet's package set, the
+ * offer in the `zeconnect.extra.OFFER` extra, and nothing else. The package
+ * comes from the registry Dart ships; an intent without one is never sent.
+ */
+class MainActivity : FlutterActivity() {
+    /**
+     * FLAG_SECURE: no screenshot, screen recording or recents thumbnail shows
+     * a bill, amount or address. Set in profile and release builds. A
+     * debug build (Flutter debug mode, which pays on testnet: main.dart
+     * payNetwork) leaves it off, so `adb screencap` and the emulator's
+     * display can show the app; with it on, both show only black. The mode
+     * is the Flutter embedding's, not the APK's debuggable flag: a profile
+     * APK is debuggable (FlutterPlugin.kt profile `initWith(debug)`).
+     */
+    override fun onCreate(savedInstanceState: Bundle?) {
+        if (!io.flutter.BuildConfig.DEBUG) {
+            window.setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE)
+        }
+        super.onCreate(savedInstanceState)
+    }
+
+    override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
+        super.configureFlutterEngine(flutterEngine)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, CHANNEL)
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "openAndroid" -> {
+                        val pkg = call.argument<String>("package")
+                        val offer = call.argument<String>("offer")
+                        val certs = call.argument<List<String>>("certs")
+                        if (pkg.isNullOrEmpty() || offer.isNullOrEmpty() || certs.isNullOrEmpty()) {
+                            result.error("bad_args", "package, offer and certs are required", null)
+                        } else {
+                            result.success(openWallet(pkg, offer, certs))
+                        }
+                    }
+                    "launchAndroid" -> {
+                        val pkg = call.argument<String>("package")
+                        if (pkg.isNullOrEmpty()) {
+                            result.error("bad_args", "package is required", null)
+                        } else {
+                            result.success(launchWallet(pkg))
+                        }
+                    }
+                    else -> result.notImplemented()
+                }
+            }
+        // `backupExcluded`: whether this app is out of backup, as the
+        // manifest's android:allowBackup="false" leaves FLAG_ALLOW_BACKUP
+        // off. The same for every path; read only.
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, STORAGE_CHANNEL)
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "backupExcluded" ->
+                        result.success(applicationInfo.flags and ApplicationInfo.FLAG_ALLOW_BACKUP == 0)
+                    else -> result.notImplemented()
+                }
+            }
+        // `copySensitive`: copies `text` with EXTRA_IS_SENSITIVE, so Android
+        // 13 and later keep it out of the clipboard preview and keyboard
+        // suggestions. `seconds` is iOS's expiry; Android has none.
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, CLIPBOARD_CHANNEL)
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "copySensitive" -> {
+                        val text = call.argument<String>("text")
+                        if (text == null) {
+                            result.error("bad_args", "text is required", null)
+                        } else {
+                            val clip = ClipData.newPlainText("", text)
+                            clip.description.extras = PersistableBundle().apply {
+                                putBoolean(IS_SENSITIVE, true)
+                            }
+                            (getSystemService(CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(clip)
+                            result.success(null)
+                        }
+                    }
+                    else -> result.notImplemented()
+                }
+            }
+    }
+
+    /**
+     * "opened"; "notInstalled" when no activity of [pkg] takes the action;
+     * "untrusted" when [pkg] is signed with none of [certs] (SHA-256 of the
+     * signing certificate, lower-case hex), and the offer is not sent.
+     */
+    private fun openWallet(pkg: String, offer: String, certs: List<String>): String {
+        val intent = Intent(PAIR_ACTION).setPackage(pkg).putExtra(OFFER_EXTRA, offer)
+        if (intent.resolveActivity(packageManager) == null) return "notInstalled"
+        if (!signedWithOneOf(pkg, certs)) return "untrusted"
+        return try {
+            startActivity(intent)
+            "opened"
+        } catch (_: ActivityNotFoundException) {
+            "notInstalled"
+        }
+    }
+
+    /** Whether [pkg] is signed with a certificate whose SHA-256 is in [certs]. */
+    private fun signedWithOneOf(pkg: String, certs: List<String>): Boolean {
+        val wanted = certs.mapNotNull { hexBytes(it) }
+        if (wanted.isEmpty()) return false
+        return try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                wanted.any { packageManager.hasSigningCertificate(pkg, it, PackageManager.CERT_INPUT_SHA256) }
+            } else {
+                @Suppress("DEPRECATION")
+                val sigs = packageManager.getPackageInfo(pkg, PackageManager.GET_SIGNATURES).signatures
+                    ?: return false
+                // Before API 28 an app with several signers is accepted only
+                // when every signer is one of [certs].
+                val sha = MessageDigest.getInstance("SHA-256")
+                sigs.isNotEmpty() && sigs.all { s ->
+                    val d = sha.digest(s.toByteArray())
+                    wanted.any { it.contentEquals(d) }
+                }
+            }
+        } catch (_: PackageManager.NameNotFoundException) {
+            false
+        }
+    }
+
+    /** The 32 bytes of 64 lower-case hex digits, or null. */
+    private fun hexBytes(hex: String): ByteArray? {
+        if (!Regex("^[0-9a-f]{64}$").matches(hex)) return null
+        return ByteArray(32) { i -> hex.substring(2 * i, 2 * i + 2).toInt(16).toByte() }
+    }
+
+    /**
+     * Brings [pkg] to the front through its launcher activity, with no data:
+     * "opened", or "notInstalled" when [pkg] has none on this device.
+     */
+    private fun launchWallet(pkg: String): String {
+        val intent = packageManager.getLaunchIntentForPackage(pkg) ?: return "notInstalled"
+        return try {
+            startActivity(intent)
+            "opened"
+        } catch (_: ActivityNotFoundException) {
+            "notInstalled"
+        }
+    }
+
+    companion object {
+        private const val CHANNEL = "app.splitz/wallet_handoff"
+        private const val STORAGE_CHANNEL = "app.splitz/storage"
+        private const val CLIPBOARD_CHANNEL = "app.splitz/clipboard"
+        // ClipDescription.EXTRA_IS_SENSITIVE (API 33, android.jar); written
+        // out so the clip carries it on every API level.
+        private const val IS_SENSITIVE = "android.content.extra.IS_SENSITIVE"
+        private const val PAIR_ACTION = "zeconnect.action.PAIR"
+        private const val OFFER_EXTRA = "zeconnect.extra.OFFER"
+    }
+}

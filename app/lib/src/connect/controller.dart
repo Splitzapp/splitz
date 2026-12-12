@@ -1,0 +1,1436 @@
+/// App-side connect flow: pair with a wallet, send payment requests, read
+/// results. Screens render this state; they never touch the session.
+library;
+
+import 'dart:async';
+import 'dart:convert';
+import 'dart:math';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+
+import '../ffi/zeconnect_ffi.dart';
+import 'mailbox.dart';
+import 'wallet_handoff.dart';
+
+/// A mailbox frame kept in storage: a fetched frame not yet reflected in the
+/// session (inbox), or a sealed frame not yet stored at the mailbox (outbox).
+/// [request] names the payment request an outbox frame carries.
+class StoredFrame {
+  StoredFrame(this.id, this.frame, {this.request});
+  final Uint8List id;
+  final Uint8List frame;
+  final Uint8List? request;
+}
+
+/// Everything that must survive the app being killed, saved as one record.
+/// A frame leaves the inbox in the same write that stores the session which
+/// consumed it, and enters the outbox in the same write that stores the
+/// session which sealed it, so the three never disagree after a kill.
+class StoredSession {
+  StoredSession(this.session,
+      {List<StoredFrame>? inbox,
+      List<StoredFrame>? outbox,
+      this.sessionId,
+      this.app,
+      List<Uint8List>? deletes})
+      : inbox = inbox ?? [],
+        outbox = outbox ?? [],
+        deletes = deletes ?? [];
+  final Uint8List session;
+  final List<StoredFrame> inbox;
+  final List<StoredFrame> outbox;
+
+  /// The app's name for this pairing: 32 hex digits drawn at random when the
+  /// codes were confirmed, deleted with the session. Null in a record saved
+  /// before pairings were named. Requests sent in this session are tied to
+  /// it, so none is asked about over a later pairing (CONNECT §6.4).
+  final String? sessionId;
+
+  /// The [WalletEntry.name] of the wallet on this device that this
+  /// pairing's offer was handed to (CONNECT §2.1), when that wallet's hello
+  /// gave the same name. Null for a pairing made by scanning, whose wallet
+  /// may be on another device.
+  final String? app;
+
+  /// Mailbox ids whose frames are stored here (in [inbox] or already
+  /// consumed) and still to be deleted from the directory (CONNECT §3).
+  final List<Uint8List> deletes;
+
+  static const _version = 3;
+  static final _sessionIdShape = RegExp(r'^[0-9a-f]{32}$');
+
+  String encode() => jsonEncode({
+        'v': _version,
+        'session': base64Encode(session),
+        'inbox': [for (final f in inbox) _frame(f)],
+        'outbox': [for (final f in outbox) _frame(f)],
+        if (sessionId != null) 'sid': sessionId,
+        if (app != null) 'app': app,
+        'deletes': [for (final id in deletes) base64Encode(id)],
+      });
+
+  static Map<String, Object> _frame(StoredFrame f) => {
+        'id': base64Encode(f.id),
+        'frame': base64Encode(f.frame),
+        if (f.request != null) 'request': base64Encode(f.request!),
+      };
+
+  /// Reads [encode]'s output, or a bare base64 session (version 1: session
+  /// bytes only). Base64 never contains '{', so the two cannot be confused.
+  static StoredSession decode(String v) {
+    if (!v.startsWith('{')) return StoredSession(base64Decode(v));
+    final m = jsonDecode(v) as Map<String, dynamic>;
+    // Version 2 is version 3 without `deletes`.
+    if (m['v'] != _version && m['v'] != 2) {
+      throw FormatException('stored session version ${m['v']}');
+    }
+    List<StoredFrame> frames(String k) => [
+          for (final f in (m[k] as List).cast<Map<String, dynamic>>())
+            StoredFrame(
+              base64Decode(f['id'] as String),
+              base64Decode(f['frame'] as String),
+              request: f['request'] == null ? null : base64Decode(f['request'] as String),
+            ),
+        ];
+    final sid = m['sid'];
+    if (sid != null && (sid is! String || !_sessionIdShape.hasMatch(sid))) {
+      throw const FormatException('stored session id');
+    }
+    final app = m['app'];
+    if (app != null && (app is! String || app.isEmpty || app.length > 64)) {
+      throw const FormatException('stored wallet app');
+    }
+    final del = m['deletes'];
+    if (m['v'] == _version && del is! List) {
+      throw const FormatException('stored deletes');
+    }
+    return StoredSession(base64Decode(m['session'] as String),
+        inbox: frames('inbox'),
+        outbox: frames('outbox'),
+        sessionId: sid as String?,
+        app: app as String?,
+        deletes: [
+          for (final d in (del as List?) ?? const []) base64Decode(d as String),
+        ]);
+  }
+}
+
+/// Where the session state lives; it holds every session secret. [save]
+/// replaces the whole record in one write: after a kill, [load] returns the
+/// previous record or the new one, never a mix of the two.
+abstract class SessionStore {
+  Future<StoredSession?> load();
+  Future<void> save(StoredSession state);
+  Future<void> delete();
+}
+
+/// Keychain (iOS, this device only: never in a backup or iCloud Keychain,
+/// so an older session state is never restored and reused) /
+/// Keystore-wrapped storage (Android). The record is one item under one key,
+/// so each save is a single item write.
+class SecureSessionStore implements SessionStore {
+  SecureSessionStore([FlutterSecureStorage? storage])
+      : _s = storage ??
+            const FlutterSecureStorage(
+              iOptions: IOSOptions(
+                accessibility: KeychainAccessibility.first_unlock_this_device,
+              ),
+              // A failed read is reported, not answered by wiping every item
+              // (as KeychainSecrets).
+              aOptions: AndroidOptions(resetOnError: false),
+            );
+  final FlutterSecureStorage _s;
+  static const _key = 'zeconnect.session.v1';
+
+  @override
+  Future<StoredSession?> load() async {
+    final v = await _s.read(key: _key);
+    return v == null ? null : StoredSession.decode(v);
+  }
+
+  @override
+  Future<void> save(StoredSession state) =>
+      _s.write(key: _key, value: state.encode());
+
+  @override
+  Future<void> delete() => _s.delete(key: _key);
+}
+
+/// Holds the encoded record, so tests run the same encoding as the secure
+/// store.
+class MemorySessionStore implements SessionStore {
+  String? encoded;
+  @override
+  Future<StoredSession?> load() async =>
+      encoded == null ? null : StoredSession.decode(encoded!);
+  @override
+  Future<void> save(StoredSession state) async => encoded = state.encode();
+  @override
+  Future<void> delete() async => encoded = null;
+
+  /// The stored session bytes, or null.
+  Uint8List? get bytes =>
+      encoded == null ? null : StoredSession.decode(encoded!).session;
+}
+
+enum Phase { unpaired, offering, confirming, paired }
+
+/// Every request ends in one of three wallet answers; until then it is being
+/// sent, failed to send (retryable), or waiting.
+enum RequestPhase {
+  sending,
+  sendFailed,
+  waiting,
+  broadcast,
+  declined,
+  notBuilt,
+
+  /// Built and signed, not known to have reached the network: may still land
+  /// (CONNECT §6.3 status 3).
+  builtUnsent,
+
+  /// The wallet's transaction expired unmined; it can no longer land
+  /// (CONNECT §6.4 state 5).
+  expired,
+
+  /// The wallet holds no record of the request and will refuse it if it
+  /// arrives (CONNECT §6.4 state 6).
+  neverReceived,
+
+  /// Sent, and the pairing it went out over ended before the wallet
+  /// answered: no answer can arrive. The wallet may still have paid it.
+  unanswered,
+}
+
+/// One payment request as the app tracks it. Its frame, until stored at the
+/// mailbox, is in the controller's outbox.
+class TrackedRequest {
+  TrackedRequest(this.id, this.payments, {this.swap});
+  final Uint8List id;
+
+  /// Empty for a request restored from storage: the session keeps only ids.
+  final List<PaymentSpec> payments;
+
+  /// The swap payment this request asks for (CONNECT §6.6); null for a
+  /// payment request, and for a request restored from storage.
+  final SwapPaymentSpec? swap;
+
+  RequestPhase state = RequestPhase.sending;
+  Uint8List? txid;
+  String reason = '';
+
+  /// The request code (CONNECT §6.2.1) for this request; a wallet may show
+  /// it on its approval screen (MAY: not every wallet does). Null when the
+  /// session cannot compute one: it was restored from state written before
+  /// request codes existed.
+  String? code;
+
+  /// When this app sealed the request; null for one restored from storage
+  /// or first seen in a wallet answer, whose time the session does not
+  /// keep.
+  DateTime? sentAt;
+
+  /// What the request asks the wallet to send, in zatoshi: the sum of its
+  /// payments, or the swap `zat`. Null for a request restored from
+  /// storage, which keeps no payments.
+  int? get totalZat {
+    if (swap case final s?) return s.zat;
+    if (payments.isEmpty) return null;
+    return payments.fold<int>(0, (sum, p) => sum + p.amountZat);
+  }
+}
+
+/// What the app says beside a request whose code is [code] (CONNECT
+/// §6.2.1).
+String requestCodeWords(String code) =>
+    'If your wallet shows a code for this request, it is $code.';
+
+/// What a matching code does not show (CONNECT §6.2.1: not the payees,
+/// amounts or labels).
+const requestCodeCaveat =
+    'The code only matches the two screens; check the amounts in your wallet.';
+
+/// The most payments one request to [w] may carry: 1 for a wallet without
+/// `multiRecipient` (CONNECT §6.2 rule 4), its `max_payments` when it
+/// declared one (§6.1, rule 10), and null when it declared no limit or none
+/// is paired. A settle-up with more payments is paid in several requests
+/// (APP §4.1).
+int? paymentsPerRequest(WalletHello? w) => w == null
+    ? null
+    : !w.multiRecipient
+    ? 1
+    : w.maxPayments >= 2
+    ? w.maxPayments
+    : null;
+
+/// A fresh pairing name: 16 random bytes as 32 hex digits.
+String newSessionId() {
+  final r = Random.secure();
+  return hexOf(Uint8List.fromList(List.generate(16, (_) => r.nextInt(256))));
+}
+
+String hexOf(Uint8List b) =>
+    b.map((x) => x.toRadixString(16).padLeft(2, '0')).join();
+
+/// Words for a refusal, shown to the person.
+/// Shown when a release build refuses a wallet on the regtest network.
+const regtestRefusedWords =
+    'This wallet is on a test network (regtest). Pair a wallet on Zcash '
+    'mainnet or testnet.';
+
+String describeConnectError(Object e) => switch (e) {
+      ConnectErrorExceptionNotShielded() =>
+        'Only shielded addresses (Orchard or Sapling) can be paid.',
+      ConnectErrorExceptionWrongNetwork() =>
+        'That address is for a different Zcash network than the wallet.',
+      ConnectErrorExceptionMultiRecipientUnsupported() =>
+        'This wallet cannot pay several people in one transaction.',
+      ConnectErrorExceptionOrchardNeedsNu63() =>
+        'This wallet has not said it pays Orchard addresses into Ironwood. '
+            'Ask for a Sapling address instead.',
+      ConnectErrorExceptionAmount(:final detail) => 'Amount refused: $detail.',
+      ConnectErrorExceptionExpired() => 'The pairing code expired.',
+      ConnectErrorExceptionMalformed(:final detail) => 'Refused: $detail.',
+      ConnectErrorExceptionRevoked() => 'The wallet disconnected.',
+      ConnectErrorExceptionLabel(:final detail) => 'A payee\'s name was refused: $detail.',
+      ConnectErrorExceptionQueriesUnsupported() =>
+        'This wallet does not answer status questions.',
+      ConnectErrorExceptionUnknownRequest() =>
+        'That request was not sent over this pairing, so this wallet cannot '
+            'be asked about it.',
+      ConnectErrorExceptionUnknownQuery() =>
+        'The wallet answered a question that is no longer open.',
+      ConnectErrorExceptionTooManyPayments(:final max) =>
+        'This wallet takes at most $max payments in one request.',
+      ConnectErrorExceptionSwapsUnsupported() =>
+        'This wallet does not pay people in other currencies.',
+      ConnectErrorExceptionSwap(:final detail) => 'Swap refused: $detail.',
+      ConnectErrorExceptionCrypto() =>
+        'A message that did not open under this pairing\'s keys was ignored.',
+      ConnectErrorExceptionBadKey() =>
+        'The mailbox did not offer the key this app expects. Update the app.',
+      ConnectErrorExceptionCommitMismatch() =>
+        'The pairing code did not match its key. Start the pairing again.',
+      ConnectErrorExceptionTooLarge() => 'A message was too large and was refused.',
+      ConnectErrorExceptionState(:final detail) => 'Not possible now: $detail.',
+      ConnectErrorExceptionWrongDirection() =>
+        'Only the wallet side of a pairing does that.',
+      MailboxException(:final what, :final cause) =>
+        'Could not reach the mailbox. Try again. ($what: $cause)',
+      _ => 'Something went wrong: $e',
+    };
+
+class ConnectController extends ChangeNotifier {
+  ConnectController({
+    required this.route,
+    MailboxRoute? offerRoute,
+    required this.store,
+    Mailbox? mailbox,
+    int Function()? clock,
+    this.pollEvery = const Duration(seconds: 2),
+    this.allowRegtest = true,
+    WalletHandoff? handoff,
+  })  : handoff = handoff ?? WalletHandoff(platform: HandoffPlatform.none),
+        offerRoute = offerRoute ?? route,
+        _mailbox = mailbox ?? Mailbox(route),
+        _clock = clock ?? (() => DateTime.now().millisecondsSinceEpoch ~/ 1000);
+
+  /// How this app reaches the mailbox: directory, Oblivious HTTP relay and
+  /// gateway key hash (CONNECT §2, §3.1).
+  final MailboxRoute route;
+
+  /// The route the pairing offer names for the wallet; [route] unless a
+  /// development setup reaches the same mailbox by another address.
+  final MailboxRoute offerRoute;
+
+  /// Whether a wallet on the regtest network may pair. A release build
+  /// passes false: regtest is a development network (CONNECT §6.1), and a
+  /// wallet declaring it is refused before any code is shown.
+  final bool allowRegtest;
+  final SessionStore store;
+
+  /// Opens a wallet on this device: hands it an offer ([OpenInWallet]) or
+  /// brings it to the front with a request waiting ([openWallet]).
+  final WalletHandoff handoff;
+  final Mailbox _mailbox;
+  final int Function() _clock;
+  final Duration pollEvery;
+
+  Phase phase = Phase.unpaired;
+  String? offerText;
+  int? offerExpiry;
+  String? confirmationCode;
+  WalletHello? wallet;
+  String? error;
+  final List<TrackedRequest> requests = [];
+
+  /// True once [restore] has read what was saved: before then [phase] is
+  /// unpaired and [requests] is empty because nothing has been read yet,
+  /// not because no wallet is paired or nothing is pending.
+  bool opened = false;
+
+  /// Set when [restore] starts; it reads the store once.
+  Future<void>? _restoring;
+
+  /// Told of every payment result before the session that consumed it is
+  /// saved. A result is therefore delivered at least once: a kill after this
+  /// returns and before the save hands the same result over again on the
+  /// next start, so the handler must be idempotent.
+  Future<void> Function(PaymentResult result)? onResult;
+
+  /// Told of every swap payment result (CONNECT §6.6) at least once, as
+  /// [onResult].
+  Future<void> Function(SwapPaymentResult result)? onSwapResult;
+
+  /// Told of every request status answer (CONNECT §6.4), with the
+  /// [sessionId] of the pairing it arrived over, before the session that
+  /// consumed it is saved: at least once, as [onResult].
+  Future<void> Function(RequestStatusAnswer answer, String sessionId)?
+      onRequestStatus;
+
+  /// Told of every transaction status answer (CONNECT §6.5), as
+  /// [onRequestStatus].
+  Future<void> Function(TxStatusAnswer answer, String sessionId)? onTxStatus;
+
+  /// This pairing's name ([StoredSession.sessionId]); null while unpaired.
+  String? sessionId;
+
+  /// [StoredSession.app] of the paired session; null while unpaired.
+  String? walletApp;
+
+  /// The wallet the current offer was handed to on this device, if any.
+  String? _offerHandedTo;
+
+  /// Records that the current offer was handed to [w] on this device. Only
+  /// while offering; a later hand-off replaces it.
+  void noteHandoff(WalletEntry w) {
+    if (phase == Phase.offering) _offerHandedTo = w.name;
+  }
+
+  /// The paired wallet, when it is on this device and this platform can
+  /// bring it to the front ([WalletHandoff.launchable]); null otherwise.
+  WalletEntry? get openableWallet =>
+      phase == Phase.paired ? handoff.launchable(walletApp) : null;
+
+  /// Brings [openableWallet] to the front, where its approval screen shows
+  /// the request waiting. `failed` when there is none.
+  Future<HandoffResult> openWallet() async {
+    final w = openableWallet;
+    if (w == null) return HandoffResult.failed;
+    return handoff.launch(w);
+  }
+
+  /// Whether the paired wallet declared `queries` (CONNECT §6.1): only then
+  /// does the app send a status query.
+  bool get answersQueries =>
+      phase == Phase.paired && _session != null && (wallet?.queries ?? false);
+
+  AppPairing? _pairing;
+  Session? _session;
+  Session? _unconfirmed;
+  Timer? _timer;
+  bool _polling = false;
+
+  /// Clock time of the last poll over every id the session can still open,
+  /// null until this run's first session poll.
+  int? _lastWidePoll;
+
+  /// Frames fetched that the stored session has not yet consumed.
+  final List<StoredFrame> _inbox = [];
+
+  /// Mailbox ids of frames stored here and not yet deleted at the directory.
+  final List<Uint8List> _deletes = [];
+
+  /// Frames sealed by the stored session that the mailbox has not yet
+  /// accepted, oldest first: payment requests, rekey offers and accepts.
+  final List<StoredFrame> _outbox = [];
+
+  /// Outbox frames held by a completed save. Only these are sent: a frame
+  /// sent before the session that sealed it is saved would, after a crash,
+  /// have its message key and mailbox id used again by the restored state.
+  final Set<StoredFrame> _durable = Set.identity();
+
+  /// Saves begun, finished or not. A rollback ([_kept], [_consume]) is
+  /// refused once a save has begun since the state it would leave: that
+  /// save may already hold the state, and the store would be ahead.
+  int _saves = 0;
+
+  /// Outbox frames whose caller is still keeping the request ([_kept]);
+  /// while any is here, nothing is saved or sent from the outbox.
+  final Set<StoredFrame> _keeping = Set.identity();
+
+  /// Saves run in call order, each with the state as it was when called.
+  Future<void> _saving = Future.value();
+
+  /// No app-side cap below the money range; the wallet's own limits apply.
+  static const appHello = AppHello(appName: 'Splitz', maxZat: 2100000000000000);
+
+  /// Reads the saved session from the store, with no mailbox call: the
+  /// phase, wallet and pending requests are known before the network is
+  /// reachable. Runs once; later calls wait on the first.
+  Future<void> restore() => _restoring ??= _restore();
+
+  Future<void> _restore() async {
+    try {
+      final st = await store.load();
+      if (st != null) {
+        final s = Session.fromBytes(SessionBytes(bytes: st.session));
+        final info = s.info();
+        if (!info.revoked &&
+            !allowRegtest &&
+            info.wallet.network == Network.regtest) {
+          error = regtestRefusedWords;
+        } else if (info.revoked) {
+          _revokeLeft = st.outbox;
+        } else {
+          _session = s;
+          sessionId = st.sessionId;
+          walletApp = st.app;
+          wallet = info.wallet;
+          phase = Phase.paired;
+          _inbox.addAll(st.inbox);
+          _deletes.addAll(st.deletes);
+          _outbox.addAll(st.outbox);
+          _durable.addAll(st.outbox);
+          // A pending request already shown from a kept record ([showPast])
+          // takes the session's state; any other is added with no payments.
+          for (final id in info.pendingRequests) {
+            var r = _tracked(id);
+            if (r == null) {
+              r = TrackedRequest(id, const []);
+              requests.add(r);
+            }
+            r
+              ..state = _unsent(id) == null
+                  ? RequestPhase.waiting
+                  : RequestPhase.sendFailed
+              ..code = requestCodeOf(id);
+          }
+        }
+      }
+    } on ConnectErrorException catch (e) {
+      error = describeConnectError(e);
+    } on FormatException catch (e) {
+      error = describeConnectError(e);
+    } on Exception catch (e) {
+      error = 'The saved pairing could not be read: $e';
+    } on TypeError {
+      error = 'The saved pairing could not be read.';
+    }
+    opened = true;
+    notifyListeners();
+  }
+
+  /// The Revoke frames of a disconnected session that were saved and not
+  /// yet sent: read by [restore], or kept by a send that failed, and sent by
+  /// [open] or [startPairing].
+  List<StoredFrame>? _revokeLeft;
+
+  /// Restores a saved session ([restore]), finishes what was in flight when
+  /// the app stopped, and fetches what arrived while closed.
+  Future<void> open() async {
+    await restore();
+    final left = _revokeLeft;
+    _revokeLeft = null;
+    if (left != null && phase != Phase.paired) await _sendRevoke(left);
+    if (phase == Phase.paired) {
+      if (sessionId == null) {
+        // A record saved before pairings were named: this pairing gets a
+        // name now, which no link written earlier carries.
+        sessionId = newSessionId();
+        await _persist();
+      }
+      await poll();
+      _startTimer();
+    }
+  }
+
+  void _startTimer() {
+    _timer?.cancel();
+    _timer = Timer.periodic(pollEvery, (_) => poll());
+  }
+
+  void _fail(Object e) {
+    error = describeConnectError(e);
+    notifyListeners();
+  }
+
+  /// Writes [state] (null deletes) after every earlier save.
+  Future<void> _write(StoredSession? state) {
+    final next =
+        _saving.then((_) => state == null ? store.delete() : store.save(state));
+    _saving = next.then((_) {}, onError: (_) {});
+    return next;
+  }
+
+  /// Saves the paired session with the inbox and outbox as they are now, or
+  /// deletes the record when no session is paired.
+  Future<void> _persist() async {
+    final s = _session;
+    final outbox = List.of(_outbox);
+    _saves++;
+    await _write(s == null
+        ? null
+        : StoredSession(s.toBytes().bytes,
+            inbox: List.of(_inbox),
+            outbox: outbox,
+            sessionId: sessionId,
+            app: walletApp,
+            deletes: List.of(_deletes)));
+    if (s != null) _durable.addAll(outbox);
+  }
+
+  // ------------------------------------------------------------- pairing
+
+  /// True while [startPairing] waits on the mailbox.
+  bool _starting = false;
+
+  /// Starts a pairing from the unpaired state. A call while one is starting,
+  /// or after one is offered, does nothing. The saved session is read first
+  /// ([restore]): with a wallet already paired, nothing starts.
+  Future<void> startPairing() async {
+    if (_starting || phase != Phase.unpaired) return;
+    _starting = true;
+    AppPairing? p;
+    try {
+      await restore();
+      if (phase != Phase.unpaired) return;
+      final left = _revokeLeft;
+      _revokeLeft = null;
+      if (left != null) await _sendRevoke(left);
+      error = null;
+      _offerHandedTo = null;
+      p = AppPairing.create(offerRoute, appHello, _clock(), 300);
+      final m0 = p.msg0();
+      await _mailbox.put(m0.id, m0.frame);
+      final offer = p.offer();
+      _pairing = p;
+      p = null;
+      offerText = offer.text;
+      offerExpiry = offer.expiry;
+      phase = Phase.offering;
+      notifyListeners();
+      _startTimer();
+    } on Object catch (e) {
+      p?.close(); // created, never offered
+      _fail(e);
+    } finally {
+      _starting = false;
+    }
+  }
+
+  void cancelPairing() {
+    _timer?.cancel();
+    _pairing?.close();
+    _pairing = null;
+    offerText = null;
+    offerExpiry = null;
+    phase = Phase.unpaired;
+    notifyListeners();
+  }
+
+  Future<void> _pollPairing() async {
+    final p = _pairing;
+    if (p == null) return;
+    if (_clock() > (offerExpiry ?? 0)) {
+      cancelPairing();
+      _fail(const ConnectErrorExceptionExpired());
+      return;
+    }
+    final id = p.offer().msg1Id;
+    final frame = await _mailbox.get(id);
+    if (frame == null || _pairing != p) return; // cancelled meanwhile
+    final AppPaired paired;
+    try {
+      paired = p.onMsg1(Fetched(id: id, frame: frame), _clock());
+    } on ConnectErrorException catch (e) {
+      // The pairing stays usable; a forged frame does not end it.
+      _fail(e);
+      return;
+    }
+    _timer?.cancel();
+    _pairing = null;
+    // Best effort: the pairing lives in memory, so a failed delete is not
+    // retried; the directory drops the frame after its retention.
+    unawaited(_mailbox.delete(id).catchError((Object _) {}));
+    if (!allowRegtest && paired.wallet.network == Network.regtest) {
+      // Message 2 is never sent, so the wallet never completes the pairing.
+      _reset();
+      error = regtestRefusedWords;
+      notifyListeners();
+      return;
+    }
+    _unconfirmed = p.session();
+    _msg2Sent = false;
+    wallet = paired.wallet;
+    confirmationCode = paired.confirmationCode;
+    phase = Phase.confirming;
+    notifyListeners();
+    await _putWithRetry(paired.msg2);
+  }
+
+  /// Whether message 2 is at the mailbox. The wallet shows its code only
+  /// after reading it, so the codes can be compared only once it is.
+  bool _msg2Sent = false;
+
+  /// True while the confirmed session is being saved: neither confirming
+  /// again nor rejecting is taken, so a revoke never follows a save of the
+  /// state it was sealed from.
+  bool _confirming = false;
+
+  /// True while confirming, once the wallet can show its code.
+  bool get canConfirm => _unconfirmed != null && _msg2Sent && !_confirming;
+
+  /// True while confirming, until a confirmation is being saved.
+  bool get canReject => _unconfirmed != null && !_confirming;
+
+  /// Message 2 has no later chance to be resent; it is retried a few times.
+  /// When every try fails the pairing ends: the wallet never shows a code,
+  /// so there is nothing to confirm.
+  Future<void> _putWithRetry(Outgoing out) async {
+    final s = _unconfirmed;
+    for (var attempt = 0;; attempt++) {
+      try {
+        await _mailbox.put(out.id, out.frame);
+        if (_unconfirmed == s) {
+          _msg2Sent = true;
+          notifyListeners();
+        }
+        return;
+      } on MailboxException catch (e) {
+        if (_unconfirmed != s) return; // rejected or cancelled meanwhile
+        if (attempt >= 4) {
+          _reset();
+          _fail(e);
+          return;
+        }
+        await Future<void>.delayed(const Duration(seconds: 1));
+      }
+    }
+  }
+
+  /// The person saw the same code on both screens.
+  Future<void> confirmCodes() async {
+    final s = _unconfirmed;
+    if (s == null || !_msg2Sent || _confirming) return;
+    final sid = newSessionId();
+    final handed = _offerHandedTo;
+    final app = handed != null && wallet?.walletName == handed ? handed : null;
+    _confirming = true;
+    notifyListeners();
+    try {
+      await _write(StoredSession(s.toBytes().bytes, sessionId: sid, app: app));
+    } finally {
+      _confirming = false;
+    }
+    sessionId = sid;
+    walletApp = app;
+    _offerHandedTo = null;
+    _session = s;
+    _unconfirmed = null;
+    phase = Phase.paired;
+    notifyListeners();
+    _startTimer();
+  }
+
+  /// The codes differ: someone else may be in the middle. Revoke and forget.
+  Future<void> rejectCodes() async {
+    if (_confirming) return;
+    final s = _unconfirmed;
+    _unconfirmed = null;
+    if (s != null) {
+      try {
+        final out = s.revoke();
+        await _mailbox.put(out.id, out.frame);
+      } on Object {
+        // The session keys are gone either way.
+      }
+    }
+    _reset();
+  }
+
+  void _reset() {
+    _timer?.cancel();
+    _session = null;
+    sessionId = null;
+    walletApp = null;
+    _offerHandedTo = null;
+    _unconfirmed = null;
+    _msg2Sent = false;
+    wallet = null;
+    confirmationCode = null;
+    offerText = null;
+    offerExpiry = null;
+    requests.clear();
+    _inbox.clear();
+    _outbox.clear();
+    _durable.clear();
+    _deletes.clear();
+    phase = Phase.unpaired;
+    notifyListeners();
+  }
+
+  // ------------------------------------------------------------- payments
+
+  /// Sends one request paying every payee in one transaction. A refusal by
+  /// the core (unshielded address, undeclared multi-recipient, more payments
+  /// than the wallet's `max_payments`, amount) leaves nothing sent and comes
+  /// back as words.
+  ///
+  /// [onSealed] is given the request's id before its frame can be sent, and
+  /// the frame waits for it, so a caller can keep the request before it can
+  /// reach the wallet ([_kept]). It is not called when the request is
+  /// refused.
+  Future<String?> requestPayment(
+    List<PaymentSpec> payments, {
+    FutureOr<void> Function(Uint8List requestId)? onSealed,
+  }) async {
+    final s = _session;
+    if (s == null) return 'No wallet is paired.';
+    final before = s.toBytes().bytes;
+    final RequestSent sent;
+    try {
+      sent = s.requestPayment(payments);
+    } on ConnectErrorException catch (e) {
+      return describeConnectError(e);
+    }
+    // Sealed and queued with no await between, so every save that follows
+    // carries both the advanced session and its frame.
+    final f = StoredFrame(sent.outgoing.id, sent.outgoing.frame,
+        request: sent.requestId);
+    _outbox.add(f);
+    final withdrawn = await _kept(s, before, f, onSealed);
+    if (withdrawn != null) return withdrawn;
+    final r = TrackedRequest(sent.requestId, payments)
+      ..code = requestCodeOf(sent.requestId)
+      ..sentAt = DateTime.fromMillisecondsSinceEpoch(_clock() * 1000);
+    requests.insert(0, r);
+    notifyListeners();
+    // A failed save leaves the frame queued and unsent; [retry] saves again.
+    await _send(r);
+    return null;
+  }
+
+  /// Asks the wallet to pay [swap] through a swap of its own choosing
+  /// (CONNECT §6.6): exactly `zat` sent, the recipient paid in `asset` on
+  /// `chain`. Only to a wallet that declared `swaps`; the core refuses it
+  /// otherwise. As [requestPayment]: [onSealed] has the request id before
+  /// its frame can be sent, and a refusal comes back as words.
+  Future<String?> requestSwapPayment(
+    SwapPaymentSpec swap, {
+    FutureOr<void> Function(Uint8List requestId)? onSealed,
+  }) async {
+    final s = _session;
+    if (s == null) return 'No wallet is paired.';
+    final before = s.toBytes().bytes;
+    final RequestSent sent;
+    try {
+      sent = s.requestSwapPayment(swap);
+    } on ConnectErrorException catch (e) {
+      return describeConnectError(e);
+    }
+    final f = StoredFrame(sent.outgoing.id, sent.outgoing.frame,
+        request: sent.requestId);
+    _outbox.add(f);
+    // The caller ties the request to what it pays before any frame leaves.
+    final withdrawn = await _kept(s, before, f, onSealed);
+    if (withdrawn != null) return withdrawn;
+    final r = TrackedRequest(sent.requestId, const [], swap: swap)
+      ..code = requestCodeOf(sent.requestId)
+      ..sentAt = DateTime.fromMillisecondsSinceEpoch(_clock() * 1000);
+    requests.insert(0, r);
+    notifyListeners();
+    await _send(r);
+    return null;
+  }
+
+  /// Runs [onSealed] for the request just sealed into [f], from the session
+  /// [s] whose state before the seal was [before]. When [onSealed] throws
+  /// and since the seal nothing has used the session and no save has
+  /// begun (so [f] is neither sent nor stored), the request is withdrawn: the session goes back to [before] and
+  /// [f] leaves the outbox, so no frame for it exists and its id is sealed
+  /// again by the next frame (CONNECT §5.2). Returns the words for a
+  /// withdrawn request. Otherwise the request goes on, with [error] set.
+  /// A session ended or replaced while [onSealed] ran (disconnect, the
+  /// wallet's revoke) took [f] with it unsent, since nothing is flushed
+  /// while a request is kept: that request is withdrawn too. Ended is
+  /// judged by [f] having left the outbox, the one thing [_reset] does that
+  /// nothing else does while [f] is kept; a handler's undo rebuilds
+  /// [_session] from the same state and leaves [f] queued, to be sent.
+  Future<String?> _kept(Session s, Uint8List before, StoredFrame f,
+      FutureOr<void> Function(Uint8List requestId)? onSealed) async {
+    if (onSealed == null) return null;
+    final after = s.toBytes().bytes;
+    final saves = _saves;
+    _keeping.add(f);
+    const ended = 'The wallet was disconnected before the request was sent.';
+    try {
+      await onSealed(f.request!);
+      return _outbox.contains(f) ? null : ended;
+    } on Object catch (e) {
+      if (!_outbox.contains(f)) return ended;
+      if (_session == s &&
+          listEquals(s.toBytes().bytes, after) &&
+          _outbox.contains(f) &&
+          _saves == saves) {
+        _session = Session.fromBytes(SessionBytes(bytes: before));
+        _outbox.remove(f);
+        return 'Could not save the request, so it was not sent: $e';
+      }
+      error = 'Could not save the request: $e';
+      notifyListeners();
+      return null;
+    } finally {
+      _keeping.remove(f);
+    }
+  }
+
+  /// Whether the paired wallet takes swap payment requests (CONNECT §6.6).
+  bool get takesSwaps => phase == Phase.paired && (wallet?.swaps ?? false);
+
+  Future<void> retry(TrackedRequest r) => _send(r);
+
+  /// Asks the wallet what its record says became of [requestId] (CONNECT
+  /// §6.4). Only to a wallet that declared `queries`; the core refuses it
+  /// otherwise. Returns words for a refusal, or null once the query is
+  /// sealed and queued; its answer reaches [onRequestStatus].
+  /// The request code (CONNECT §6.2.1) of [requestId] in the paired
+  /// session: four characters the wallet shows on its approval screen for
+  /// the same request. Null while unpaired, and for a session restored from
+  /// state written before request codes existed, which the core refuses
+  /// (`ConnectErrorExceptionState`).
+  String? requestCodeOf(Uint8List requestId) {
+    final s = _session;
+    if (s == null) return null;
+    try {
+      return s.requestCode(RequestId(requestId: requestId)).code;
+    } on ConnectErrorException {
+      return null;
+    }
+  }
+
+  /// Whether the paired session sent [requestId]: false for one sealed from
+  /// a state that was not saved before the app stopped, which never left
+  /// (CONNECT §3). Null when no wallet is paired or the session cannot say.
+  bool? sentRequest(Uint8List requestId) {
+    final s = _session;
+    if (s == null || phase != Phase.paired) return null;
+    try {
+      return s.sentRequest(RequestId(requestId: requestId));
+    } on Object {
+      return null;
+    }
+  }
+
+  Future<String?> queryRequestStatus(Uint8List requestId) =>
+      _query((s) => s.queryRequestStatus(RequestId(requestId: requestId)));
+
+  /// Asks where [txids] (32 bytes each, explorer byte order; 1..=90,
+  /// distinct) stand in the wallet's history (CONNECT §6.5). As
+  /// [queryRequestStatus]; the answer reaches [onTxStatus].
+  Future<String?> queryTxStatus(List<Uint8List> txids) =>
+      _query((s) => s.queryTxStatus(TxIds(txids: txids)));
+
+  Future<String?> _query(QuerySent Function(Session s) seal) async {
+    final s = _session;
+    if (s == null || phase != Phase.paired) return 'No wallet is paired.';
+    if (!answersQueries) return describeConnectError(const ConnectErrorExceptionQueriesUnsupported());
+    final QuerySent q;
+    try {
+      q = seal(s);
+    } on ConnectErrorException catch (e) {
+      return describeConnectError(e);
+    }
+    // Sealed and queued with no await between, as a payment request is.
+    _outbox.add(StoredFrame(q.outgoing.id, q.outgoing.frame));
+    if (_session == s) await _flushOutbox();
+    notifyListeners();
+    return null;
+  }
+
+  StoredFrame? _unsent(Uint8List requestId) {
+    final key = hexOf(requestId);
+    return _outbox
+        .where((f) => f.request != null && hexOf(f.request!) == key)
+        .firstOrNull;
+  }
+
+  TrackedRequest? _tracked(Uint8List requestId) {
+    final key = hexOf(requestId);
+    return requests.where((x) => hexOf(x.id) == key).firstOrNull;
+  }
+
+  /// The request [requestId] as this app tracks it, or null.
+  TrackedRequest? tracked(Uint8List requestId) => _tracked(requestId);
+
+  /// Stops showing [requestId], a request withdrawn before any frame for it
+  /// left ([_kept]) and shown from its keeper's record ([showPast]). One
+  /// with a frame still queued is left as it is.
+  void withdrawShown(Uint8List requestId) {
+    if (_unsent(requestId) != null) return;
+    final before = requests.length;
+    requests.removeWhere((x) => listEquals(x.id, requestId));
+    if (requests.length != before) notifyListeners();
+  }
+
+  /// Shows requests kept from earlier runs (BillBook's direct payments).
+  /// One already tracked with its payments is left as it is. One tracked
+  /// without them (restored pending from the session, or first seen in a
+  /// wallet answer) keeps its state, txid and reason and takes the kept
+  /// payments and time. Any other is added as kept. Newest first; requests
+  /// with no time keep their order after the rest.
+  void showPast(Iterable<TrackedRequest> past) {
+    for (final p in past) {
+      final i = requests.indexWhere((x) => listEquals(x.id, p.id));
+      if (i < 0) {
+        requests.add(p);
+        continue;
+      }
+      final now = requests[i];
+      if (now.payments.isNotEmpty || now.swap != null) continue;
+      requests[i] = TrackedRequest(p.id, p.payments)
+        ..state = now.state
+        ..txid = now.txid
+        ..reason = now.reason
+        ..code = now.code ?? p.code
+        ..sentAt = p.sentAt;
+    }
+    final order = {for (final (i, r) in requests.indexed) r: i};
+    requests.sort((a, b) {
+      final (x, y) = (a.sentAt, b.sentAt);
+      if (x != null && y != null && x != y) return y.compareTo(x);
+      if ((x == null) != (y == null)) return x == null ? 1 : -1;
+      return order[a]!.compareTo(order[b]!);
+    });
+    notifyListeners();
+  }
+
+  Future<void> _send(TrackedRequest r) async {
+    final f = _unsent(r.id);
+    if (f == null) return;
+    r.state = RequestPhase.sending;
+    notifyListeners();
+    await _flushOutbox();
+    if (_outbox.contains(f)) r.state = RequestPhase.sendFailed;
+    notifyListeners();
+  }
+
+  /// Stores one outbox frame at the mailbox and drops it from the outbox.
+  /// A 409 counts as stored: ids are never reused, so it is an earlier
+  /// attempt of this same frame having landed. Returns false when the
+  /// mailbox could not be reached; the frame stays queued.
+  Future<bool> _put(StoredFrame f) async {
+    final r = f.request == null ? null : _tracked(f.request!);
+    try {
+      await _mailbox.put(f.id, f.frame);
+    } on MailboxException {
+      if (r != null) r.state = RequestPhase.sendFailed;
+      return false;
+    }
+    if (r != null &&
+        (r.state == RequestPhase.sending || r.state == RequestPhase.sendFailed)) {
+      r.state = RequestPhase.waiting;
+    }
+    if (_outbox.remove(f) && _session != null) await _persist();
+    return true;
+  }
+
+  /// Sends the outbox in order, stopping at the first frame the mailbox does
+  /// not take. Frames no completed save holds are saved first; when that
+  /// save fails nothing is sent. Nothing is saved or sent while a request is
+  /// being kept ([_keeping]); its own send flushes after.
+  Future<void> _flushOutbox() async {
+    if (_session == null || _keeping.isNotEmpty) return;
+    if (_outbox.any((f) => !_durable.contains(f))) {
+      try {
+        await _persist();
+      } on Exception {
+        return;
+      }
+    }
+    for (final f in List.of(_outbox)) {
+      if (!_outbox.contains(f)) continue;
+      if (!_durable.contains(f)) return;
+      if (!await _put(f)) return;
+    }
+  }
+
+  /// Sends Revoke and deletes the session keys here.
+  ///
+  /// The revoked session is saved with its Revoke frame before the frame
+  /// is sent (CONNECT §3), and the record is deleted once it is sent; a
+  /// Revoke not sent stays saved and is sent by the next [open].
+  Future<void> disconnect() async {
+    final s = _session;
+    final sid = sessionId;
+    Outgoing? out;
+    if (s != null) {
+      try {
+        out = s.revoke();
+      } on Object {
+        // Keys are deleted locally regardless.
+      }
+    }
+    _reset();
+    if (s == null || out == null) {
+      await _persist();
+      return;
+    }
+    final f = StoredFrame(out.id, out.frame);
+    await _write(StoredSession(s.toBytes().bytes, outbox: [f], sessionId: sid));
+    await _sendRevoke([f]);
+  }
+
+  /// Sends the saved Revoke frames of a disconnected session, then deletes
+  /// the record; frames not sent stay saved and are sent again by the next
+  /// [startPairing] in this run or the next [open].
+  Future<void> _sendRevoke(List<StoredFrame> frames) async {
+    try {
+      for (final f in frames) {
+        await _mailbox.put(f.id, f.frame);
+      }
+    } on Object {
+      _revokeLeft = frames;
+      return;
+    }
+    // A pairing begun meanwhile writes its own record over this one.
+    if (_session == null && _unconfirmed == null) await _write(null);
+  }
+
+  // ------------------------------------------------------------- polling
+
+  /// The [error] a failed poll set; a later poll that reaches the mailbox
+  /// clears it, and leaves any other error in place.
+  String? _mailboxError;
+
+  Future<void> poll() async {
+    if (_polling) return;
+    _polling = true;
+    try {
+      final reaches = phase == Phase.offering || phase == Phase.paired;
+      if (phase == Phase.offering) {
+        await _pollPairing();
+      } else if (phase == Phase.paired) {
+        await _pollSession();
+      }
+      if (reaches && error != null && error == _mailboxError) {
+        error = null;
+        notifyListeners();
+      }
+      if (reaches) _mailboxError = null;
+    } on MailboxException catch (e) {
+      _fail(e);
+      _mailboxError = error;
+    } on ConnectErrorException catch (e) {
+      _fail(e);
+    } on Exception catch (e) {
+      // a save that failed: what was fetched stays in the saved inbox
+      error = 'Could not save: $e';
+      notifyListeners();
+    } finally {
+      _polling = false;
+    }
+  }
+
+  /// Order: deletes left from before are retried, frames fetched before a
+  /// stop are consumed, then new frames are fetched — each saved to the
+  /// inbox, with its id on the delete list, before it is deleted at the
+  /// directory and before the session sees it (CONNECT §3) — then the
+  /// outbox (with any replies just queued) is sent.
+  Future<void> _pollSession() async {
+    final s = _session;
+    if (s == null) return;
+    await _flushDeletes();
+    while (_inbox.isNotEmpty) {
+      if (!await _consume(s, _inbox.first, restored: true)) return;
+    }
+    final now = _clock();
+    final window = _pollWindow(now);
+    final ids = s.pollIds(window).ids;
+    final fetch = _Fetches(_mailbox, ids, getsInFlight, () => _session == s && !_disposed);
+    try {
+      for (var i = 0; i < ids.length; i++) {
+        final id = ids[i];
+        if (_session != s || _disposed) return;
+        final frame = await fetch.answer(i);
+        if (frame == null || _session != s) continue;
+        final f = StoredFrame(id, frame);
+        _inbox.add(f);
+        _deletes.add(id);
+        await _persist();
+        await _flushDeletes();
+        if (_session != s) return;
+        if (!await _consume(s, f, restored: false)) return;
+      }
+    } finally {
+      fetch.stop();
+    }
+    if (_disposed) return;
+    // Only a wide poll that read every id counts; one that failed or was
+    // cut short leaves the next poll wide.
+    if (window == widePollWindow && _session == s) _lastWidePoll = now;
+    if (_session == s) {
+      // The first ask stamps when the epoch (or a resent offer) started; it
+      // is saved, so a relaunch before the next save does not restart the
+      // clock (CONNECT §5.3).
+      final before = s.toBytes().bytes;
+      if (s.rekeyDue(_clock())) {
+        final out = s.startRekey(_clock());
+        _outbox.add(StoredFrame(out.id, out.frame));
+        await _persist();
+      } else if (!listEquals(before, s.toBytes().bytes)) {
+        await _persist();
+      }
+    }
+    if (_session == s) await _flushOutbox();
+    notifyListeners();
+  }
+
+  /// The ids a poll reads: the next [shortPollWindow], or once per run and
+  /// every [widePollEvery] seconds after, every id the session can still
+  /// open (`poll_ids` caps the window at MAX_SKIP + 1, core/src/session.rs).
+  /// A frame lost at the directory (a restart of its store, or retention,
+  /// CONNECT §3) leaves the next id empty; four lost in a row put every later
+  /// frame past a short poll, and only the wide one reaches them.
+  int _pollWindow(int now) {
+    final last = _lastWidePoll;
+    // A clock set back counts as the interval passed.
+    if (last != null && now >= last && now - last < widePollEvery) return shortPollWindow;
+    return widePollWindow;
+  }
+
+  /// Ids a regular poll reads.
+  static const int shortPollWindow = 4;
+
+  /// A window above `poll_ids`'s cap, so the session returns all it can open.
+  static const int widePollWindow = 1 << 16;
+
+  /// Seconds between wide polls in one run.
+  static const int widePollEvery = 1800;
+
+  /// GETs of one poll out at once. Each is a round trip through the
+  /// Oblivious HTTP relay; in sequence, a wide poll of `MAX_SKIP` + 1 ids
+  /// costs that many round trips before a frame past the first empty id is
+  /// read again.
+  static const int getsInFlight = 8;
+
+  /// Deletes each frame on the delete list at the directory. One that fails
+  /// stays listed and is tried again on the next poll; the frame it names is
+  /// already stored here, and the directory drops it after its retention.
+  Future<void> _flushDeletes() async {
+    final before = _deletes.length;
+    for (final id in List.of(_deletes)) {
+      try {
+        await _mailbox.delete(id);
+      } on MailboxException {
+        break;
+      }
+      _deletes.remove(id);
+    }
+    if (_deletes.length != before) await _persist();
+  }
+
+  /// Hands one inbox frame to the session and saves the result, with the
+  /// frame removed and any reply queued, in one write. A frame the session
+  /// refuses is dropped: a refused frame leaves the session unchanged, and
+  /// a frame already consumed no longer decrypts. Returns false when the
+  /// session ended, or when a handler failed and the frame was kept for the
+  /// next poll.
+  Future<bool> _consume(Session s, StoredFrame f, {required bool restored}) async {
+    Event? ev;
+    final before = s.toBytes().bytes;
+    try {
+      ev = s.receive(Fetched(id: f.id, frame: f.frame));
+    } on ConnectErrorExceptionCrypto {
+      // A restored frame that no longer decrypts was consumed before the
+      // stop; only a fresh one is worth telling the person about.
+      if (!restored) error = describeConnectError(const ConnectErrorExceptionCrypto());
+    } on ConnectErrorException catch (e) {
+      error = describeConnectError(e);
+    }
+    _inbox.remove(f);
+    final after = s.toBytes().bytes;
+    final saves = _saves;
+    /// A handler that failed: the answer is not consumed. When nothing was
+    /// sealed while the handler ran, the session goes back to its state
+    /// before this frame, which stays first in the inbox for the next poll.
+    /// Otherwise going back would reuse a sealed frame's key, or leave a
+    /// save begun meanwhile holding the frame as consumed, and the answer
+    /// is consumed with the failure shown.
+    bool undo(Object e) {
+      error = 'Could not record the wallet\'s answer: $e';
+      if (_session != s ||
+          !listEquals(s.toBytes().bytes, after) ||
+          _saves != saves) {
+        return false;
+      }
+      _session = Session.fromBytes(SessionBytes(bytes: before));
+      _inbox.insert(0, f);
+      notifyListeners();
+      return true;
+    }
+
+    switch (ev) {
+      case EventRevoked():
+        _reset();
+        await _persist();
+        _fail(const ConnectErrorExceptionRevoked());
+        return false;
+      case EventRekeyed(:final reply?):
+        _outbox.add(StoredFrame(reply.id, reply.frame));
+      case EventPaymentResult(:final result):
+        _applyResult(result);
+        final handler = onResult;
+        if (handler != null) {
+          try {
+            await handler(result);
+          } on Object catch (e) {
+            if (undo(e)) return false;
+          }
+        }
+        final key = hexOf(result.requestId);
+        _outbox.removeWhere((x) => x.request != null && hexOf(x.request!) == key);
+      case EventSwapPaymentResult(:final result):
+        _applySwapResult(result);
+        final handler = onSwapResult;
+        if (handler != null) {
+          try {
+            await handler(result);
+          } on Object catch (e) {
+            if (undo(e)) return false;
+          }
+        }
+        final key = hexOf(result.requestId);
+        _outbox.removeWhere((x) => x.request != null && hexOf(x.request!) == key);
+      case EventRequestStatus(:final answer):
+        _applyRequestStatus(answer);
+        final handler = onRequestStatus;
+        final sid = sessionId;
+        if (handler != null && sid != null) {
+          try {
+            await handler(answer, sid);
+          } on Object catch (e) {
+            if (undo(e)) return false;
+          }
+        }
+      case EventTxStatus(:final answer):
+        final handler = onTxStatus;
+        final sid = sessionId;
+        if (handler != null && sid != null) {
+          try {
+            await handler(answer, sid);
+          } on Object catch (e) {
+            if (undo(e)) return false;
+          }
+        }
+      case EventRekeyed():
+      case EventRequestStatusQuery():
+      case EventTxStatusQuery():
+      case EventPaymentRequest():
+      case EventSwapPaymentRequest():
+      case EventIgnored():
+      case null:
+        break;
+    }
+    await _persist();
+    return true;
+  }
+
+  void _applySwapResult(SwapPaymentResult res) => _applyResult(PaymentResult(
+        requestId: res.requestId,
+        status: res.status,
+        txid: res.txid,
+        reason: res.reason,
+      ));
+
+  void _applyResult(PaymentResult res) {
+    var r = _tracked(res.requestId);
+    if (r == null) {
+      r = TrackedRequest(res.requestId, const [])
+        ..code = requestCodeOf(res.requestId);
+      requests.insert(0, r);
+    }
+    r.state = switch (res.status) {
+      ResultStatus.broadcast => RequestPhase.broadcast,
+      ResultStatus.declined => RequestPhase.declined,
+      ResultStatus.notBuilt => RequestPhase.notBuilt,
+      ResultStatus.builtUnsent => RequestPhase.builtUnsent,
+    };
+    r.txid = switch (res.status) {
+      ResultStatus.broadcast => res.txid,
+      ResultStatus.builtUnsent when res.txid.any((b) => b != 0) => res.txid,
+      _ => null,
+    };
+    r.reason = res.reason;
+  }
+
+  /// A request this pairing tracks takes the state the wallet's record
+  /// gives it (CONNECT §6.4). Requests from an earlier pairing are not
+  /// tracked here, so none of them is changed.
+  void _applyRequestStatus(RequestStatusAnswer a) {
+    final r = _tracked(a.requestId);
+    if (r == null) return;
+    final txid = a.txid.any((b) => b != 0) ? a.txid : null;
+    final (state, kept) = switch (a.state) {
+      RequestState.broadcast || RequestState.mined => (RequestPhase.broadcast, txid),
+      RequestState.declined => (RequestPhase.declined, null),
+      RequestState.notBuilt => (RequestPhase.notBuilt, null),
+      RequestState.builtUnsent => (RequestPhase.builtUnsent, txid),
+      RequestState.expired => (RequestPhase.expired, txid),
+      RequestState.unknown => (RequestPhase.neverReceived, null),
+    };
+    r
+      ..state = state
+      ..txid = kept;
+  }
+
+  /// Set by [dispose]: a poll still waiting on the mailbox fetches no further
+  /// id, and nothing is announced to listeners that are gone.
+  bool _disposed = false;
+
+  @override
+  void notifyListeners() {
+    if (!_disposed) super.notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    _timer?.cancel();
+    _mailbox.close();
+    super.dispose();
+  }
+}
+
+/// GETs of [ids], at most [inFlight] out at once, started in id order;
+/// [answer] gives the i-th answer, or its error, in any order of arrival.
+/// A GET starts only while [_go] holds and before [stop].
+class _Fetches {
+  _Fetches(this._mailbox, this._ids, int inFlight, this._go)
+      : _answers = List.generate(_ids.length, (_) => Completer<Uint8List?>()) {
+    for (final c in _answers) {
+      c.future.ignore(); // an answer never read is not an unhandled error
+    }
+    for (var k = 0; k < inFlight && k < _ids.length; k++) {
+      _start();
+    }
+  }
+
+  final Mailbox _mailbox;
+  final List<Uint8List> _ids;
+  final bool Function() _go;
+  final List<Completer<Uint8List?>> _answers;
+  var _next = 0;
+  var _stopped = false;
+
+  void _start() {
+    if (_stopped || _next >= _ids.length || !_go()) return;
+    final i = _next++;
+    _mailbox.get(_ids[i]).then(_answers[i].complete, onError: _answers[i].completeError).whenComplete(_start);
+  }
+
+  Future<Uint8List?> answer(int i) => _answers[i].future;
+
+  void stop() => _stopped = true;
+}

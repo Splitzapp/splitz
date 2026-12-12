@@ -1,0 +1,90 @@
+name: ci
+# Every job runs a subset of ./ci.sh's lanes (CI_LANES); ci.sh is the one
+# list of lanes. The repository is checked out at splitz/ and zeconnect beside
+# it at zeconnect/, where app/tool/native.sh and app/tool/test.sh look for it.
+# Only GitHub's own actions: the repository allows no others, so Dart and
+# Flutter are installed at pinned versions by the jobs themselves.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  RUST_VERSION: 1.98.1
+  DART_VERSION: 3.11.4
+  FLUTTER_VERSION: 3.41.6
+  CARGO_TERM_COLOR: never
+  # Downloads: a connection that stalls for 5 min is dropped and retried
+  # (cargo, git, curl); a slow one runs on. Steps that fetch have their own
+  # timeout-minutes; every job has one.
+  CARGO_NET_RETRY: 5
+  CARGO_HTTP_TIMEOUT: 300
+  GIT_HTTP_LOW_SPEED_LIMIT: 1
+  GIT_HTTP_LOW_SPEED_TIME: 300
+
+jobs:
+  protocol:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        lanes:
+          - '^protocol-dart$'
+          - '^protocol-host$'
+          - '^protocol-rust$'
+          - '^protocol-rust-minimum$'
+          - '^protocol-differential$'
+          - '^protocol-host-differential$'
+          - '^protocol-bindings-kotlin$'
+          - '^protocol-bindings-dart$'
+          - '^protocol-bindings-node$'
+          - '^protocol-(spec|oracle|docs|parity)$'
+          - '^protocol-web-target$'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: splitz
+      # Dart from Google's archive, checked against its published SHA-256.
+      - timeout-minutes: 10
+        run: |
+          curl -sSfL --connect-timeout 30 --speed-limit 1 --speed-time 300 --retry 5 --retry-all-errors --retry-delay 10 -o "$RUNNER_TEMP/dart.zip" "https://storage.googleapis.com/dart-archive/channels/stable/release/$DART_VERSION/sdk/dartsdk-linux-x64-release.zip"
+          echo "52d62f05b007ccb7117cf41c19beda1c87c144b27ea600b16b4c9c8ea8fc8fd4  $RUNNER_TEMP/dart.zip" | sha256sum -c
+          unzip -q "$RUNNER_TEMP/dart.zip" -d "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/dart-sdk/bin" >> "$GITHUB_PATH"
+      - timeout-minutes: 15
+        run: |
+          rustup toolchain install "$RUST_VERSION" --profile minimal --component clippy,rustfmt
+          rustup default "$RUST_VERSION"
+          rustup toolchain install 1.88 --profile minimal
+      - run: splitz/ci.sh
+        env:
+          CI_LANES: ${{ matrix.lanes }}
+
+  app:
+    runs-on: macos-15
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: splitz
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: zeconnect/zeconnect
+          path: zeconnect
+      - timeout-minutes: 10
+        run: rustup toolchain install "$RUST_VERSION" --profile minimal && rustup default "$RUST_VERSION"
+      - timeout-minutes: 15
+        run: |
+          for i in 1 2 3; do
+            git clone -q --depth 1 --branch "$FLUTTER_VERSION" https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter" && break
+            rm -rf "$RUNNER_TEMP/flutter"; [ "$i" = 3 ] && exit 1; sleep 15
+          done
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+      - run: splitz/ci.sh
+        env:
+          CI_LANES: '^app-'

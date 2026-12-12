@@ -1,0 +1,37 @@
+[package]
+name = "splitz_native"
+version = "0.1.0"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+description = "The Splitz app's one native library: zeconnect's binding and HTTPS over Tor."
+publish = false
+
+# One library for the app: zeconnect_ffi's scaffolding is linked in and
+# re-exported (src/lib.rs), so an iOS app links a single Rust staticlib.
+[lib]
+crate-type = ["cdylib", "staticlib", "lib"]
+name = "splitz_native"
+
+[dependencies]
+# Path relative to this file: the zeconnect checkout beside this repository.
+zeconnect_ffi = { path = "../../../zeconnect/ffi" }
+uniffi = { version = "=0.31.0", features = ["scaffolding-ffi-buffer-fns"] }
+
+# HTTPS over Tor: an embedded Arti client; rustls on the ring provider for
+# the end-to-end TLS to the server.
+arti-client = { version = "=0.48.0", default-features = false, features = ["tokio", "rustls", "compression", "static-sqlite"] }
+tor-rtcompat = { version = "=0.48.0", default-features = false, features = ["tokio", "rustls"] }
+tokio = { version = "1", default-features = false, features = ["rt-multi-thread", "time", "sync"] }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12", "logging"] }
+tokio-rustls = { version = "0.26", default-features = false, features = ["ring", "tls12", "logging"] }
+webpki-roots = "1"
+hyper = { version = "1", default-features = false, features = ["client", "http1"] }
+hyper-util = { version = "0.1", default-features = false, features = ["tokio"] }
+http-body-util = "0.1"
+
+[features]
+# Allows an http relay for a local mailbox; never in a release build.
+dev-relay = ["zeconnect_ffi/dev-relay"]
+
+# No `panic = "abort"` in any profile: uniffi's catch_unwind turns a panic
+# into an error only when panics unwind.

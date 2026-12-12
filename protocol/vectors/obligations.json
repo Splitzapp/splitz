@@ -1,0 +1,2208 @@
+{
+  "description": "One payer's obligation as a payment request. SPEC.md section 8.5.",
+  "count": 40,
+  "cases": [
+    {
+      "name": "one_recipient",
+      "billId": "tTxV6g2Sx7CcGd0rq8zO4Q",
+      "settlements": [
+        {
+          "from": "cai",
+          "to": "ana",
+          "amount": 7004
+        }
+      ],
+      "participants": [
+        {
+          "id": "ana",
+          "name": "Ana",
+          "payTo": "u13j3q8q8f9hx2nx0w9l52dqksy4png7fgm0lqjh8ahn9enyvz5z9xnwzdcdjmpf756s2y88rnyr9px4f4k9w03sl6fr4vwsqcvg8ggfjx"
+        },
+        {
+          "id": "cai",
+          "name": "Cai",
+          "payTo": "u187vrwl4ampyxd5m6aj38n4ndkmj8v6gs97hkt23aps3sn5k89a0gk2smluexgdprcrtm56ezc5c7tjwlrnnl79tjtrxmqd42c5mpyz7g"
+        }
+      ],
+      "rate": {
+        "currency": "MXN",
+        "minorUnitsPerZec": 950000,
+        "at": "2026-10-28T19:30:00.000Z"
+      },
+      "currency": "MXN",
+      "skipUnpayable": false,
+      "includeFiat": true,
+      "expect": {
+        "uri": "zcash:u13j3q8q8f9hx2nx0w9l52dqksy4png7fgm0lqjh8ahn9enyvz5z9xnwzdcdjmpf756s2y88rnyr9px4f4k9w03sl6fr4vwsqcvg8ggfjx?amount=0.00737264&fiat=MXN:7004&memo=c3BsaXR6OnRUeFY2ZzJTeDdDY0dkMHJxOHpPNFE&label=Ana",
+        "payments": [
+          {
+            "address": "u13j3q8q8f9hx2nx0w9l52dqksy4png7fgm0lqjh8ahn9enyvz5z9xnwzdcdjmpf756s2y88rnyr9px4f4k9w03sl6fr4vwsqcvg8ggfjx",
+            "zatoshi": 737264
+          }
+        ],
+        "unpayable": [],
+        "carriedMinorUnits": 7004,
+        "withheldMinorUnits": 0,
+        "isComplete": true
+      }
+    },
+    {
+      "name": "two_recipients_one_transaction",
+      "billId": "tTxV6g2Sx7CcGd0rq8zO4Q",
+      "settlements": [
+        {
+          "from": "cai",
+          "to": "ana",
+          "amount": 7004
+        },
+        {
+          "from": "cai",
+          "to": "ben",
+          "amount": 9246
+        }
+      ],
+      "participants": [
+        {
+          "id": "ana",
+          "name": "Ana",
+          "payTo": "u13j3q8q8f9hx2nx0w9l52dqksy4png7fgm0lqjh8ahn9enyvz5z9xnwzdcdjmpf756s2y88rnyr9px4f4k9w03sl6fr4vwsqcvg8ggfjx"
+        },
+        {
+          "id": "ben",
+          "name": "Ben",
+          "payTo": "u1nztelxna9h7w0vtpd2xjhxt4lpu8s9cmdl8n8vcr7actf2ny45nd07cy8cyuhuvw3axcp545y0ktq9cezuzx84jyhex8dk4tdvwhu4dl"
+        },
+        {
+          "id": "cai",
+          "name": "Cai",
+          "payTo": "u187vrwl4ampyxd5m6aj38n4ndkmj8v6gs97hkt23aps3sn5k89a0gk2smluexgdprcrtm56ezc5c7tjwlrnnl79tjtrxmqd42c5mpyz7g"
+        }
+      ],
+      "rate": {
+        "currency": "MXN",
+        "minorUnitsPerZec": 950000,
+        "at": "2026-10-28T19:30:00.000Z"
+      },
+      "currency": "MXN",
+      "skipUnpayable": false,
+      "includeFiat": true,
+      "expect": {
+        "uri": "zcash:?address=u13j3q8q8f9hx2nx0w9l52dqksy4png7fgm0lqjh8ahn9enyvz5z9xnwzdcdjmpf756s2y88rnyr9px4f4k9w03sl6fr4vwsqcvg8ggfjx&amount=0.00737264&fiat=MXN:7004&memo=c3BsaXR6OnRUeFY2ZzJTeDdDY0dkMHJxOHpPNFE&label=Ana&address.1=u1nztelxna9h7w0vtpd2xjhxt4lpu8s9cmdl8n8vcr7actf2ny45nd07cy8cyuhuvw3axcp545y0ktq9cezuzx84jyhex8dk4tdvwhu4dl&amount.1=0.00973264&fiat.1=MXN:9246&memo.1=c3BsaXR6OnRUeFY2ZzJTeDdDY0dkMHJxOHpPNFE&label.1=Ben",
+        "payments": [
+          {
+            "address": "u13j3q8q8f9hx2nx0w9l52dqksy4png7fgm0lqjh8ahn9enyvz5z9xnwzdcdjmpf756s2y88rnyr9px4f4k9w03sl6fr4vwsqcvg8ggfjx",
+            "zatoshi": 737264
+          },
+          {
+            "address": "u1nztelxna9h7w0vtpd2xjhxt4lpu8s9cmdl8n8vcr7actf2ny45nd07cy8cyuhuvw3axcp545y0ktq9cezuzx84jyhex8dk4tdvwhu4dl",
+            "zatoshi": 973264
+          }
+        ],
+        "unpayable": [],
+        "carriedMinorUnits": 16250,
+        "withheldMinorUnits": 0,
+        "isComplete": true
+      }
+    },
+    {
+      "name": "fiat_is_off_unless_asked_for",
+      "billId": "tTxV6g2Sx7CcGd0rq8zO4Q",
+      "settlements": [
+        {
+          "from": "cai",
+          "to": "ana",
+          "amount": 7004
+        }
+      ],
+      "participants": [
+        {
+          "id": "ana",
+          "name": "Ana",
+          "payTo": "u13j3q8q8f9hx2nx0w9l52dqksy4png7fgm0lqjh8ahn9enyvz5z9xnwzdcdjmpf756s2y88rnyr9px4f4k9w03sl6fr4vwsqcvg8ggfjx"
+        },
+        {
+          "id": "cai",
+          "name": "Cai",
+          "payTo": "u187vrwl4ampyxd5m6aj38n4ndkmj8v6gs97hkt23aps3sn5k89a0gk2smluexgdprcrtm56ezc5c7tjwlrnnl79tjtrxmqd42c5mpyz7g"
+        }
+      ],
+      "rate": {
+        "currency": "MXN",
+        "minorUnitsPerZec": 950000,
+        "at": "2026-10-28T19:30:00.000Z"
+      },
+      "currency": "MXN",
+      "skipUnpayable": false,
+      "includeFiat": false,
+      "expect": {
+        "uri": "zcash:u13j3q8q8f9hx2nx0w9l52dqksy4png7fgm0lqjh8ahn9enyvz5z9xnwzdcdjmpf756s2y88rnyr9px4f4k9w03sl6fr4vwsqcvg8ggfjx?amount=0.00737264&memo=c3BsaXR6OnRUeFY2ZzJTeDdDY0dkMHJxOHpPNFE&label=Ana",
+        "payments": [
+          {
+            "address": "u13j3q8q8f9hx2nx0w9l52dqksy4png7fgm0lqjh8ahn9enyvz5z9xnwzdcdjmpf756s2y88rnyr9px4f4k9w03sl6fr4vwsqcvg8ggfjx",
+            "zatoshi": 737264
+          }
+        ],
+        "unpayable": [],
+        "carriedMinorUnits": 7004,
+        "withheldMinorUnits": 0,
+        "isComplete": true
+      }
+    },
+    {
+      "name": "a_payout_preference_overrides_pay_to",
+      "billId": "tTxV6g2Sx7CcGd0rq8zO4Q",
+      "settlements": [
+        {
+          "from": "cai",
+          "to": "gus",
+          "amount": 7004
+        }
+      ],
+      "participants": [
+        {
+          "id": "gus",
+          "name": "Gus",
+          "payouts": [
+            {
+              "type": "zec",
+              "address": "u1qpatys4zruk99pg59gcscrt7y6akvl9vrhcfyhm9yxvxz7h87q6n8cgrzzpe9zru68uq39uhmlpp5uefxu0su5uqyqfe5zp3tycn0ecl"
+            }
+          ]
+        },
+        {
+          "id": "cai",
+          "name": "Cai",
+          "payTo": "u187vrwl4ampyxd5m6aj38n4ndkmj8v6gs97hkt23aps3sn5k89a0gk2smluexgdprcrtm56ezc5c7tjwlrnnl79tjtrxmqd42c5mpyz7g"
+        }
+      ],
+      "rate": {
+        "currency": "MXN",
+        "minorUnitsPerZec": 950000,
+        "at": "2026-10-28T19:30:00.000Z"
+      },
+      "currency": "MXN",
+      "skipUnpayable": false,
+      "includeFiat": true,
+      "expect": {
+        "uri": "zcash:u1qpatys4zruk99pg59gcscrt7y6akvl9vrhcfyhm9yxvxz7h87q6n8cgrzzpe9zru68uq39uhmlpp5uefxu0su5uqyqfe5zp3tycn0ecl?amount=0.00737264&fiat=MXN:7004&memo=c3BsaXR6OnRUeFY2ZzJTeDdDY0dkMHJxOHpPNFE&label=Gus",
+        "payments": [
+          {
+            "address": "u1qpatys4zruk99pg59gcscrt7y6akvl9vrhcfyhm9yxvxz7h87q6n8cgrzzpe9zru68uq39uhmlpp5uefxu0su5uqyqfe5zp3tycn0ecl",
+            "zatoshi": 737264
+          }
+        ],
+        "unpayable": [],
+        "carriedMinorUnits": 7004,
+        "withheldMinorUnits": 0,
+        "isComplete": true
+      }
+    },
+    {
+      "name": "a_recipient_with_no_address_refuses_the_whole_request",
+      "billId": "tTxV6g2Sx7CcGd0rq8zO4Q",
+      "settlements": [
+        {
+          "from": "cai",
+          "to": "ana",
+          "amount": 7004
+        },
+        {
+          "from": "cai",
+          "to": "dee",
+          "amount": 9246
+        }
+      ],
+      "participants": [
+        {
+          "id": "ana",
+          "name": "Ana",
+          "payTo": "u13j3q8q8f9hx2nx0w9l52dqksy4png7fgm0lqjh8ahn9enyvz5z9xnwzdcdjmpf756s2y88rnyr9px4f4k9w03sl6fr4vwsqcvg8ggfjx"
+        },
+        {
+          "id": "dee",
+          "name": "Dee"
+        },
+        {
+          "id": "cai",
+          "name": "Cai",
+          "payTo": "u187vrwl4ampyxd5m6aj38n4ndkmj8v6gs97hkt23aps3sn5k89a0gk2smluexgdprcrtm56ezc5c7tjwlrnnl79tjtrxmqd42c5mpyz7g"
+        }
+      ],
+      "rate": {
+        "currency": "MXN",
+        "minorUnitsPerZec": 950000,
+        "at": "2026-10-28T19:30:00.000Z"
+      },
+      "currency": "MXN",
+      "skipUnpayable": false,
+      "includeFiat": true,
+      "error": "zip321_no_address"
+    },
+    {
+      "name": "or_is_reported_alongside_the_uri",
+      "billId": "tTxV6g2Sx7CcGd0rq8zO4Q",
+      "settlements": [
+        {
+          "from": "cai",
+          "to": "ana",
+          "amount": 7004
+        },
+        {
+          "from": "cai",
+          "to": "dee",
+          "amount": 9246
+        }
+      ],
+      "participants": [
+        {
+          "id": "ana",
+          "name": "Ana",
+          "payTo": "u13j3q8q8f9hx2nx0w9l52dqksy4png7fgm0lqjh8ahn9enyvz5z9xnwzdcdjmpf756s2y88rnyr9px4f4k9w03sl6fr4vwsqcvg8ggfjx"
+        },
+        {
+          "id": "dee",
+          "name": "Dee"
+        },
+        {
+          "id": "cai",
+          "name": "Cai",
+          "payTo": "u187vrwl4ampyxd5m6aj38n4ndkmj8v6gs97hkt23aps3sn5k89a0gk2smluexgdprcrtm56ezc5c7tjwlrnnl79tjtrxmqd42c5mpyz7g"
+        }
+      ],
+      "rate": {
+        "currency": "MXN",
+        "minorUnitsPerZec": 950000,
+        "at": "2026-10-28T19:30:00.000Z"
+      },
+      "currency": "MXN",
+      "skipUnpayable": true,
+      "includeFiat": true,
+      "expect": {
+        "uri": "zcash:u13j3q8q8f9hx2nx0w9l52dqksy4png7fgm0lqjh8ahn9enyvz5z9xnwzdcdjmpf756s2y88rnyr9px4f4k9w03sl6fr4vwsqcvg8ggfjx?amount=0.00737264&fiat=MXN:7004&memo=c3BsaXR6OnRUeFY2ZzJTeDdDY0dkMHJxOHpPNFE&label=Ana",
+        "payments": [
+          {
+            "address": "u13j3q8q8f9hx2nx0w9l52dqksy4png7fgm0lqjh8ahn9enyvz5z9xnwzdcdjmpf756s2y88rnyr9px4f4k9w03sl6fr4vwsqcvg8ggfjx",
+            "zatoshi": 737264
+          }
+        ],
+        "unpayable": [
+          {
+            "id": "dee",
+            "reason": "no_address",
+            "minorUnits": 9246
+          }
+        ],
+        "carriedMinorUnits": 7004,
+        "withheldMinorUnits": 9246,
+        "isComplete": false
+      }
+    },
+    {
+      "name": "a_cash_payout_cannot_become_an_output",
+      "billId": "tTxV6g2Sx7CcGd0rq8zO4Q",
+      "settlements": [
+        {
+          "from": "cai",
+          "to": "ana",
+          "amount": 7004
+        },
+        {
+          "from": "cai",
+          "to": "eli",
+          "amount": 9246
+        }
+      ],
+      "participants": [
+        {
+          "id": "ana",
+          "name": "Ana",
+          "payTo": "u13j3q8q8f9hx2nx0w9l52dqksy4png7fgm0lqjh8ahn9enyvz5z9xnwzdcdjmpf756s2y88rnyr9px4f4k9w03sl6fr4vwsqcvg8ggfjx"
+        },
+        {
+          "id": "eli",
+          "name": "Eli",
+          "payTo": "u1ddnjsdcpm36r6aq79n3s68shjweksnmwtdltrh046s8m6xcws9ygyawalxx8n6hg6vegk0wh8zjnafxgh6msppjsljvyt0ynece3lvm0",
+          "payouts": [
+            {
+              "type": "cash"
+            }
+          ]
+        },
+        {
+          "id": "cai",
+          "name": "Cai",
+          "payTo": "u187vrwl4ampyxd5m6aj38n4ndkmj8v6gs97hkt23aps3sn5k89a0gk2smluexgdprcrtm56ezc5c7tjwlrnnl79tjtrxmqd42c5mpyz7g"
+        }
+      ],
+      "rate": {
+        "currency": "MXN",
+        "minorUnitsPerZec": 950000,
+        "at": "2026-10-28T19:30:00.000Z"
+      },
+      "currency": "MXN",
+      "skipUnpayable": true,
+      "includeFiat": true,
+      "expect": {
+        "uri": "zcash:u13j3q8q8f9hx2nx0w9l52dqksy4png7fgm0lqjh8ahn9enyvz5z9xnwzdcdjmpf756s2y88rnyr9px4f4k9w03sl6fr4vwsqcvg8ggfjx?amount=0.00737264&fiat=MXN:7004&memo=c3BsaXR6OnRUeFY2ZzJTeDdDY0dkMHJxOHpPNFE&label=Ana",
+        "payments": [
+          {
+            "address": "u13j3q8q8f9hx2nx0w9l52dqksy4png7fgm0lqjh8ahn9enyvz5z9xnwzdcdjmpf756s2y88rnyr9px4f4k9w03sl6fr4vwsqcvg8ggfjx",
+            "zatoshi": 737264
+          }
+        ],
+        "unpayable": [
+          {
+            "id": "eli",
+            "reason": "payout_not_zec",
+            "minorUnits": 9246
+          }
+        ],
+        "carriedMinorUnits": 7004,
+        "withheldMinorUnits": 9246,
+        "isComplete": false
+      }
+    },
+    {
+      "name": "a_swap_payout_cannot_either",
+      "billId": "tTxV6g2Sx7CcGd0rq8zO4Q",
+      "settlements": [
+        {
+          "from": "cai",
+          "to": "ana",
+          "amount": 7004
+        },
+        {
+          "from": "cai",
+          "to": "fay",
+          "amount": 9246
+        }
+      ],
+      "participants": [
+        {
+          "id": "ana",
+          "name": "Ana",
+          "payTo": "u13j3q8q8f9hx2nx0w9l52dqksy4png7fgm0lqjh8ahn9enyvz5z9xnwzdcdjmpf756s2y88rnyr9px4f4k9w03sl6fr4vwsqcvg8ggfjx"
+        },
+        {
+          "id": "fay",
+          "name": "Fay",
+          "payTo": "u1dqavtnjvu42hlsjw6sc2mxajqlyt03zg8l4luykz9fnchunq74nqxhfp58h5n5xfpyqhheax8thta8lfkjgp8wqwsavc0g4mgu4du02c",
+          "payouts": [
+            {
+              "type": "swap",
+              "asset": "USDC",
+              "chain": "near",
+              "address": "fay.near"
+            }
+          ]
+        },
+        {
+          "id": "cai",
+          "name": "Cai",
+          "payTo": "u187vrwl4ampyxd5m6aj38n4ndkmj8v6gs97hkt23aps3sn5k89a0gk2smluexgdprcrtm56ezc5c7tjwlrnnl79tjtrxmqd42c5mpyz7g"
+        }
+      ],
+      "rate": {
+        "currency": "MXN",
+        "minorUnitsPerZec": 950000,
+        "at": "2026-10-28T19:30:00.000Z"
+      },
+      "currency": "MXN",
+      "skipUnpayable": true,
+      "includeFiat": true,
+      "expect": {
+        "uri": "zcash:u13j3q8q8f9hx2nx0w9l52dqksy4png7fgm0lqjh8ahn9enyvz5z9xnwzdcdjmpf756s2y88rnyr9px4f4k9w03sl6fr4vwsqcvg8ggfjx?amount=0.00737264&fiat=MXN:7004&memo=c3BsaXR6OnRUeFY2ZzJTeDdDY0dkMHJxOHpPNFE&label=Ana",
+        "payments": [
+          {
+            "address": "u13j3q8q8f9hx2nx0w9l52dqksy4png7fgm0lqjh8ahn9enyvz5z9xnwzdcdjmpf756s2y88rnyr9px4f4k9w03sl6fr4vwsqcvg8ggfjx",
+            "zatoshi": 737264
+          }
+        ],
+        "unpayable": [
+          {
+            "id": "fay",
+            "reason": "payout_not_zec",
+            "minorUnits": 9246
+          }
+        ],
+        "carriedMinorUnits": 7004,
+        "withheldMinorUnits": 9246,
+        "isComplete": false
+      }
+    },
+    {
+      "name": "every_recipient_unpayable_carries_no_uri",
+      "billId": "tTxV6g2Sx7CcGd0rq8zO4Q",
+      "settlements": [
+        {
+          "from": "cai",
+          "to": "dee",
+          "amount": 7004
+        },
+        {
+          "from": "cai",
+          "to": "eli",
+          "amount": 9246
+        }
+      ],
+      "participants": [
+        {
+          "id": "dee",
+          "name": "Dee"
+        },
+        {
+          "id": "eli",
+          "name": "Eli",
+          "payTo": "u1ddnjsdcpm36r6aq79n3s68shjweksnmwtdltrh046s8m6xcws9ygyawalxx8n6hg6vegk0wh8zjnafxgh6msppjsljvyt0ynece3lvm0",
+          "payouts": [
+            {
+              "type": "cash"
+            }
+          ]
+        },
+        {
+          "id": "cai",
+          "name": "Cai",
+          "payTo": "u187vrwl4ampyxd5m6aj38n4ndkmj8v6gs97hkt23aps3sn5k89a0gk2smluexgdprcrtm56ezc5c7tjwlrnnl79tjtrxmqd42c5mpyz7g"
+        }
+      ],
+      "rate": {
+        "currency": "MXN",
+        "minorUnitsPerZec": 950000,
+        "at": "2026-10-28T19:30:00.000Z"
+      },
+      "currency": "MXN",
+      "skipUnpayable": true,
+      "includeFiat": true,
+      "expect": {
+        "uri": null,
+        "payments": [],
+        "unpayable": [
+          {
+            "id": "dee",
+            "reason": "no_address",
+            "minorUnits": 7004
+          },
+          {
+            "id": "eli",
+            "reason": "payout_not_zec",
+            "minorUnits": 9246
+          }
+        ],
+        "carriedMinorUnits": 0,
+        "withheldMinorUnits": 16250,
+        "isComplete": false
+      }
+    },
+    {
+      "name": "an_empty_pay_to_is_not_an_address",
+      "billId": "tTxV6g2Sx7CcGd0rq8zO4Q",
+      "settlements": [
+        {
+          "from": "cai",
+          "to": "ana",
+          "amount": 7004
+        },
+        {
+          "from": "cai",
+          "to": "dee",
+          "amount": 9246
+        }
+      ],
+      "participants": [
+        {
+          "id": "ana",
+          "name": "Ana",
+          "payTo": "u13j3q8q8f9hx2nx0w9l52dqksy4png7fgm0lqjh8ahn9enyvz5z9xnwzdcdjmpf756s2y88rnyr9px4f4k9w03sl6fr4vwsqcvg8ggfjx"
+        },
+        {
+          "id": "dee",
+          "name": "Dee",
+          "payTo": ""
+        },
+        {
+          "id": "cai",
+          "name": "Cai",
+          "payTo": "u187vrwl4ampyxd5m6aj38n4ndkmj8v6gs97hkt23aps3sn5k89a0gk2smluexgdprcrtm56ezc5c7tjwlrnnl79tjtrxmqd42c5mpyz7g"
+        }
+      ],
+      "rate": {
+        "currency": "MXN",
+        "minorUnitsPerZec": 950000,
+        "at": "2026-10-28T19:30:00.000Z"
+      },
+      "currency": "MXN",
+      "skipUnpayable": true,
+      "includeFiat": true,
+      "expect": {
+        "uri": "zcash:u13j3q8q8f9hx2nx0w9l52dqksy4png7fgm0lqjh8ahn9enyvz5z9xnwzdcdjmpf756s2y88rnyr9px4f4k9w03sl6fr4vwsqcvg8ggfjx?amount=0.00737264&fiat=MXN:7004&memo=c3BsaXR6OnRUeFY2ZzJTeDdDY0dkMHJxOHpPNFE&label=Ana",
+        "payments": [
+          {
+            "address": "u13j3q8q8f9hx2nx0w9l52dqksy4png7fgm0lqjh8ahn9enyvz5z9xnwzdcdjmpf756s2y88rnyr9px4f4k9w03sl6fr4vwsqcvg8ggfjx",
+            "zatoshi": 737264
+          }
+        ],
+        "unpayable": [
+          {
+            "id": "dee",
+            "reason": "no_address",
+            "minorUnits": 9246
+          }
+        ],
+        "carriedMinorUnits": 7004,
+        "withheldMinorUnits": 9246,
+        "isComplete": false
+      }
+    },
+    {
+      "name": "and_refuses_the_request_when_not_skipping",
+      "billId": "tTxV6g2Sx7CcGd0rq8zO4Q",
+      "settlements": [
+        {
+          "from": "cai",
+          "to": "ana",
+          "amount": 7004
+        },
+        {
+          "from": "cai",
+          "to": "dee",
+          "amount": 9246
+        }
+      ],
+      "participants": [
+        {
+          "id": "ana",
+          "name": "Ana",
+          "payTo": "u13j3q8q8f9hx2nx0w9l52dqksy4png7fgm0lqjh8ahn9enyvz5z9xnwzdcdjmpf756s2y88rnyr9px4f4k9w03sl6fr4vwsqcvg8ggfjx"
+        },
+        {
+          "id": "dee",
+          "name": "Dee",
+          "payTo": ""
+        },
+        {
+          "id": "cai",
+          "name": "Cai",
+          "payTo": "u187vrwl4ampyxd5m6aj38n4ndkmj8v6gs97hkt23aps3sn5k89a0gk2smluexgdprcrtm56ezc5c7tjwlrnnl79tjtrxmqd42c5mpyz7g"
+        }
+      ],
+      "rate": {
+        "currency": "MXN",
+        "minorUnitsPerZec": 950000,
+        "at": "2026-10-28T19:30:00.000Z"
+      },
+      "currency": "MXN",
+      "skipUnpayable": false,
+      "includeFiat": true,
+      "error": "zip321_no_address"
+    },
+    {
+      "name": "an_address_no_request_can_carry_is_reported",
+      "billId": "tTxV6g2Sx7CcGd0rq8zO4Q",
+      "settlements": [
+        {
+          "from": "cai",
+          "to": "ana",
+          "amount": 7004
+        },
+        {
+          "from": "cai",
+          "to": "dee",
+          "amount": 9246
+        }
+      ],
+      "participants": [
+        {
+          "id": "ana",
+          "name": "Ana",
+          "payTo": "u13j3q8q8f9hx2nx0w9l52dqksy4png7fgm0lqjh8ahn9enyvz5z9xnwzdcdjmpf756s2y88rnyr9px4f4k9w03sl6fr4vwsqcvg8ggfjx"
+        },
+        {
+          "id": "dee",
+          "name": "Dee",
+          "payTo": "u1dee-not-an-address"
+        },
+        {
+          "id": "cai",
+          "name": "Cai",
+          "payTo": "u187vrwl4ampyxd5m6aj38n4ndkmj8v6gs97hkt23aps3sn5k89a0gk2smluexgdprcrtm56ezc5c7tjwlrnnl79tjtrxmqd42c5mpyz7g"
+        }
+      ],
+      "rate": {
+        "currency": "MXN",
+        "minorUnitsPerZec": 950000,
+        "at": "2026-10-28T19:30:00.000Z"
+      },
+      "currency": "MXN",
+      "skipUnpayable": true,
+      "includeFiat": true,
+      "expect": {
+        "uri": "zcash:u13j3q8q8f9hx2nx0w9l52dqksy4png7fgm0lqjh8ahn9enyvz5z9xnwzdcdjmpf756s2y88rnyr9px4f4k9w03sl6fr4vwsqcvg8ggfjx?amount=0.00737264&fiat=MXN:7004&memo=c3BsaXR6OnRUeFY2ZzJTeDdDY0dkMHJxOHpPNFE&label=Ana",
+        "payments": [
+          {
+            "address": "u13j3q8q8f9hx2nx0w9l52dqksy4png7fgm0lqjh8ahn9enyvz5z9xnwzdcdjmpf756s2y88rnyr9px4f4k9w03sl6fr4vwsqcvg8ggfjx",
+            "zatoshi": 737264
+          }
+        ],
+        "unpayable": [
+          {
+            "id": "dee",
+            "reason": "bad_address",
+            "minorUnits": 9246
+          }
+        ],
+        "carriedMinorUnits": 7004,
+        "withheldMinorUnits": 9246,
+        "isComplete": false
+      }
+    },
+    {
+      "name": "and_refuses_the_request_as_a_bad_address_when_not_skipping",
+      "billId": "tTxV6g2Sx7CcGd0rq8zO4Q",
+      "settlements": [
+        {
+          "from": "cai",
+          "to": "ana",
+          "amount": 7004
+        },
+        {
+          "from": "cai",
+          "to": "dee",
+          "amount": 9246
+        }
+      ],
+      "participants": [
+        {
+          "id": "ana",
+          "name": "Ana",
+          "payTo": "u13j3q8q8f9hx2nx0w9l52dqksy4png7fgm0lqjh8ahn9enyvz5z9xnwzdcdjmpf756s2y88rnyr9px4f4k9w03sl6fr4vwsqcvg8ggfjx"
+        },
+        {
+          "id": "dee",
+          "name": "Dee",
+          "payTo": "u1dee-not-an-address"
+        },
+        {
+          "id": "cai",
+          "name": "Cai",
+          "payTo": "u187vrwl4ampyxd5m6aj38n4ndkmj8v6gs97hkt23aps3sn5k89a0gk2smluexgdprcrtm56ezc5c7tjwlrnnl79tjtrxmqd42c5mpyz7g"
+        }
+      ],
+      "rate": {
+        "currency": "MXN",
+        "minorUnitsPerZec": 950000,
+        "at": "2026-10-28T19:30:00.000Z"
+      },
+      "currency": "MXN",
+      "skipUnpayable": false,
+      "includeFiat": true,
+      "error": "zip321_bad_address"
+    },
+    {
+      "name": "a_zec_payout_whose_address_no_request_can_carry",
+      "billId": "tTxV6g2Sx7CcGd0rq8zO4Q",
+      "settlements": [
+        {
+          "from": "cai",
+          "to": "ana",
+          "amount": 7004
+        },
+        {
+          "from": "cai",
+          "to": "gus",
+          "amount": 9246
+        }
+      ],
+      "participants": [
+        {
+          "id": "ana",
+          "name": "Ana",
+          "payTo": "u13j3q8q8f9hx2nx0w9l52dqksy4png7fgm0lqjh8ahn9enyvz5z9xnwzdcdjmpf756s2y88rnyr9px4f4k9w03sl6fr4vwsqcvg8ggfjx"
+        },
+        {
+          "id": "gus",
+          "name": "Gus",
+          "payouts": [
+            {
+              "type": "zec",
+              "address": "u1 gus"
+            }
+          ]
+        },
+        {
+          "id": "cai",
+          "name": "Cai",
+          "payTo": "u187vrwl4ampyxd5m6aj38n4ndkmj8v6gs97hkt23aps3sn5k89a0gk2smluexgdprcrtm56ezc5c7tjwlrnnl79tjtrxmqd42c5mpyz7g"
+        }
+      ],
+      "rate": {
+        "currency": "MXN",
+        "minorUnitsPerZec": 950000,
+        "at": "2026-10-28T19:30:00.000Z"
+      },
+      "currency": "MXN",
+      "skipUnpayable": true,
+      "includeFiat": true,
+      "expect": {
+        "uri": "zcash:u13j3q8q8f9hx2nx0w9l52dqksy4png7fgm0lqjh8ahn9enyvz5z9xnwzdcdjmpf756s2y88rnyr9px4f4k9w03sl6fr4vwsqcvg8ggfjx?amount=0.00737264&fiat=MXN:7004&memo=c3BsaXR6OnRUeFY2ZzJTeDdDY0dkMHJxOHpPNFE&label=Ana",
+        "payments": [
+          {
+            "address": "u13j3q8q8f9hx2nx0w9l52dqksy4png7fgm0lqjh8ahn9enyvz5z9xnwzdcdjmpf756s2y88rnyr9px4f4k9w03sl6fr4vwsqcvg8ggfjx",
+            "zatoshi": 737264
+          }
+        ],
+        "unpayable": [
+          {
+            "id": "gus",
+            "reason": "bad_address",
+            "minorUnits": 9246
+          }
+        ],
+        "carriedMinorUnits": 7004,
+        "withheldMinorUnits": 9246,
+        "isComplete": false
+      }
+    },
+    {
+      "name": "a_zec_payout_with_no_address",
+      "billId": "tTxV6g2Sx7CcGd0rq8zO4Q",
+      "settlements": [
+        {
+          "from": "cai",
+          "to": "ana",
+          "amount": 7004
+        },
+        {
+          "from": "cai",
+          "to": "gus",
+          "amount": 9246
+        }
+      ],
+      "participants": [
+        {
+          "id": "ana",
+          "name": "Ana",
+          "payTo": "u13j3q8q8f9hx2nx0w9l52dqksy4png7fgm0lqjh8ahn9enyvz5z9xnwzdcdjmpf756s2y88rnyr9px4f4k9w03sl6fr4vwsqcvg8ggfjx"
+        },
+        {
+          "id": "gus",
+          "name": "Gus",
+          "payouts": [
+            {
+              "type": "zec"
+            }
+          ]
+        },
+        {
+          "id": "cai",
+          "name": "Cai",
+          "payTo": "u187vrwl4ampyxd5m6aj38n4ndkmj8v6gs97hkt23aps3sn5k89a0gk2smluexgdprcrtm56ezc5c7tjwlrnnl79tjtrxmqd42c5mpyz7g"
+        }
+      ],
+      "rate": {
+        "currency": "MXN",
+        "minorUnitsPerZec": 950000,
+        "at": "2026-10-28T19:30:00.000Z"
+      },
+      "currency": "MXN",
+      "skipUnpayable": true,
+      "includeFiat": true,
+      "expect": {
+        "uri": "zcash:u13j3q8q8f9hx2nx0w9l52dqksy4png7fgm0lqjh8ahn9enyvz5z9xnwzdcdjmpf756s2y88rnyr9px4f4k9w03sl6fr4vwsqcvg8ggfjx?amount=0.00737264&fiat=MXN:7004&memo=c3BsaXR6OnRUeFY2ZzJTeDdDY0dkMHJxOHpPNFE&label=Ana",
+        "payments": [
+          {
+            "address": "u13j3q8q8f9hx2nx0w9l52dqksy4png7fgm0lqjh8ahn9enyvz5z9xnwzdcdjmpf756s2y88rnyr9px4f4k9w03sl6fr4vwsqcvg8ggfjx",
+            "zatoshi": 737264
+          }
+        ],
+        "unpayable": [
+          {
+            "id": "gus",
+            "reason": "payout_not_zec",
+            "minorUnits": 9246
+          }
+        ],
+        "carriedMinorUnits": 7004,
+        "withheldMinorUnits": 9246,
+        "isComplete": false
+      }
+    },
+    {
+      "name": "a_recipient_who_is_not_on_the_bill",
+      "billId": "tTxV6g2Sx7CcGd0rq8zO4Q",
+      "settlements": [
+        {
+          "from": "cai",
+          "to": "zed",
+          "amount": 7004
+        }
+      ],
+      "participants": [
+        {
+          "id": "ana",
+          "name": "Ana",
+          "payTo": "u13j3q8q8f9hx2nx0w9l52dqksy4png7fgm0lqjh8ahn9enyvz5z9xnwzdcdjmpf756s2y88rnyr9px4f4k9w03sl6fr4vwsqcvg8ggfjx"
+        },
+        {
+          "id": "cai",
+          "name": "Cai",
+          "payTo": "u187vrwl4ampyxd5m6aj38n4ndkmj8v6gs97hkt23aps3sn5k89a0gk2smluexgdprcrtm56ezc5c7tjwlrnnl79tjtrxmqd42c5mpyz7g"
+        }
+      ],
+      "rate": {
+        "currency": "MXN",
+        "minorUnitsPerZec": 950000,
+        "at": "2026-10-28T19:30:00.000Z"
+      },
+      "currency": "MXN",
+      "skipUnpayable": true,
+      "includeFiat": true,
+      "error": "unknown_participant"
+    },
+    {
+      "name": "a_withheld_total_that_overflows",
+      "billId": "tTxV6g2Sx7CcGd0rq8zO4Q",
+      "settlements": [
+        {
+          "from": "cai",
+          "to": "dee",
+          "amount": 9223372036854775807
+        },
+        {
+          "from": "cai",
+          "to": "eli",
+          "amount": 1
+        }
+      ],
+      "participants": [
+        {
+          "id": "dee",
+          "name": "Dee"
+        },
+        {
+          "id": "eli",
+          "name": "Eli",
+          "payTo": "u1ddnjsdcpm36r6aq79n3s68shjweksnmwtdltrh046s8m6xcws9ygyawalxx8n6hg6vegk0wh8zjnafxgh6msppjsljvyt0ynece3lvm0",
+          "payouts": [
+            {
+              "type": "cash"
+            }
+          ]
+        },
+        {
+          "id": "cai",
+          "name": "Cai",
+          "payTo": "u187vrwl4ampyxd5m6aj38n4ndkmj8v6gs97hkt23aps3sn5k89a0gk2smluexgdprcrtm56ezc5c7tjwlrnnl79tjtrxmqd42c5mpyz7g"
+        }
+      ],
+      "rate": {
+        "currency": "MXN",
+        "minorUnitsPerZec": 950000,
+        "at": "2026-10-28T19:30:00.000Z"
+      },
+      "currency": "MXN",
+      "skipUnpayable": true,
+      "includeFiat": false,
+      "error": "amount_overflow"
+    },
+    {
+      "name": "two_withheld_amounts_that_still_fit",
+      "billId": "tTxV6g2Sx7CcGd0rq8zO4Q",
+      "settlements": [
+        {
+          "from": "cai",
+          "to": "dee",
+          "amount": 9223372036854775806
+        },
+        {
+          "from": "cai",
+          "to": "eli",
+          "amount": 1
+        }
+      ],
+      "participants": [
+        {
+          "id": "dee",
+          "name": "Dee"
+        },
+        {
+          "id": "eli",
+          "name": "Eli",
+          "payTo": "u1ddnjsdcpm36r6aq79n3s68shjweksnmwtdltrh046s8m6xcws9ygyawalxx8n6hg6vegk0wh8zjnafxgh6msppjsljvyt0ynece3lvm0",
+          "payouts": [
+            {
+              "type": "cash"
+            }
+          ]
+        },
+        {
+          "id": "cai",
+          "name": "Cai",
+          "payTo": "u187vrwl4ampyxd5m6aj38n4ndkmj8v6gs97hkt23aps3sn5k89a0gk2smluexgdprcrtm56ezc5c7tjwlrnnl79tjtrxmqd42c5mpyz7g"
+        }
+      ],
+      "rate": {
+        "currency": "MXN",
+        "minorUnitsPerZec": 950000,
+        "at": "2026-10-28T19:30:00.000Z"
+      },
+      "currency": "MXN",
+      "skipUnpayable": true,
+      "includeFiat": false,
+      "expect": {
+        "uri": null,
+        "payments": [],
+        "unpayable": [
+          {
+            "id": "dee",
+            "reason": "no_address",
+            "minorUnits": 9223372036854775806
+          },
+          {
+            "id": "eli",
+            "reason": "payout_not_zec",
+            "minorUnits": 1
+          }
+        ],
+        "carriedMinorUnits": 0,
+        "withheldMinorUnits": 9223372036854775807,
+        "isComplete": false
+      }
+    },
+    {
+      "name": "a_debt_section_7_cannot_price_is_reported_alongside",
+      "billId": "tTxV6g2Sx7CcGd0rq8zO4Q",
+      "settlements": [
+        {
+          "from": "cai",
+          "to": "ana",
+          "amount": 7004
+        },
+        {
+          "from": "cai",
+          "to": "ben",
+          "amount": 92233720369
+        }
+      ],
+      "participants": [
+        {
+          "id": "ana",
+          "name": "Ana",
+          "payTo": "u13j3q8q8f9hx2nx0w9l52dqksy4png7fgm0lqjh8ahn9enyvz5z9xnwzdcdjmpf756s2y88rnyr9px4f4k9w03sl6fr4vwsqcvg8ggfjx"
+        },
+        {
+          "id": "ben",
+          "name": "Ben",
+          "payTo": "u1nztelxna9h7w0vtpd2xjhxt4lpu8s9cmdl8n8vcr7actf2ny45nd07cy8cyuhuvw3axcp545y0ktq9cezuzx84jyhex8dk4tdvwhu4dl"
+        },
+        {
+          "id": "cai",
+          "name": "Cai",
+          "payTo": "u187vrwl4ampyxd5m6aj38n4ndkmj8v6gs97hkt23aps3sn5k89a0gk2smluexgdprcrtm56ezc5c7tjwlrnnl79tjtrxmqd42c5mpyz7g"
+        }
+      ],
+      "rate": {
+        "currency": "MXN",
+        "minorUnitsPerZec": 950000,
+        "at": "2026-10-28T19:30:00.000Z"
+      },
+      "currency": "MXN",
+      "skipUnpayable": true,
+      "includeFiat": true,
+      "expect": {
+        "uri": "zcash:u13j3q8q8f9hx2nx0w9l52dqksy4png7fgm0lqjh8ahn9enyvz5z9xnwzdcdjmpf756s2y88rnyr9px4f4k9w03sl6fr4vwsqcvg8ggfjx?amount=0.00737264&fiat=MXN:7004&memo=c3BsaXR6OnRUeFY2ZzJTeDdDY0dkMHJxOHpPNFE&label=Ana",
+        "payments": [
+          {
+            "address": "u13j3q8q8f9hx2nx0w9l52dqksy4png7fgm0lqjh8ahn9enyvz5z9xnwzdcdjmpf756s2y88rnyr9px4f4k9w03sl6fr4vwsqcvg8ggfjx",
+            "zatoshi": 737264
+          }
+        ],
+        "unpayable": [
+          {
+            "id": "ben",
+            "reason": "unpriceable",
+            "minorUnits": 92233720369
+          }
+        ],
+        "carriedMinorUnits": 7004,
+        "withheldMinorUnits": 92233720369,
+        "isComplete": false
+      }
+    },
+    {
+      "name": "and_an_unpriceable_debt_refuses_the_request_when_not_skipping",
+      "billId": "tTxV6g2Sx7CcGd0rq8zO4Q",
+      "settlements": [
+        {
+          "from": "cai",
+          "to": "ana",
+          "amount": 7004
+        },
+        {
+          "from": "cai",
+          "to": "ben",
+          "amount": 92233720369
+        }
+      ],
+      "participants": [
+        {
+          "id": "ana",
+          "name": "Ana",
+          "payTo": "u13j3q8q8f9hx2nx0w9l52dqksy4png7fgm0lqjh8ahn9enyvz5z9xnwzdcdjmpf756s2y88rnyr9px4f4k9w03sl6fr4vwsqcvg8ggfjx"
+        },
+        {
+          "id": "ben",
+          "name": "Ben",
+          "payTo": "u1nztelxna9h7w0vtpd2xjhxt4lpu8s9cmdl8n8vcr7actf2ny45nd07cy8cyuhuvw3axcp545y0ktq9cezuzx84jyhex8dk4tdvwhu4dl"
+        },
+        {
+          "id": "cai",
+          "name": "Cai",
+          "payTo": "u187vrwl4ampyxd5m6aj38n4ndkmj8v6gs97hkt23aps3sn5k89a0gk2smluexgdprcrtm56ezc5c7tjwlrnnl79tjtrxmqd42c5mpyz7g"
+        }
+      ],
+      "rate": {
+        "currency": "MXN",
+        "minorUnitsPerZec": 950000,
+        "at": "2026-10-28T19:30:00.000Z"
+      },
+      "currency": "MXN",
+      "skipUnpayable": false,
+      "includeFiat": true,
+      "error": "rate_amount_too_large"
+    },
+    {
+      "name": "a_debt_past_the_largest_request_is_reported_alongside",
+      "billId": "tTxV6g2Sx7CcGd0rq8zO4Q",
+      "settlements": [
+        {
+          "from": "cai",
+          "to": "ana",
+          "amount": 7004
+        },
+        {
+          "from": "cai",
+          "to": "ben",
+          "amount": 92233720368
+        }
+      ],
+      "participants": [
+        {
+          "id": "ana",
+          "name": "Ana",
+          "payTo": "u13j3q8q8f9hx2nx0w9l52dqksy4png7fgm0lqjh8ahn9enyvz5z9xnwzdcdjmpf756s2y88rnyr9px4f4k9w03sl6fr4vwsqcvg8ggfjx"
+        },
+        {
+          "id": "ben",
+          "name": "Ben",
+          "payTo": "u1nztelxna9h7w0vtpd2xjhxt4lpu8s9cmdl8n8vcr7actf2ny45nd07cy8cyuhuvw3axcp545y0ktq9cezuzx84jyhex8dk4tdvwhu4dl"
+        },
+        {
+          "id": "cai",
+          "name": "Cai",
+          "payTo": "u187vrwl4ampyxd5m6aj38n4ndkmj8v6gs97hkt23aps3sn5k89a0gk2smluexgdprcrtm56ezc5c7tjwlrnnl79tjtrxmqd42c5mpyz7g"
+        }
+      ],
+      "rate": {
+        "currency": "MXN",
+        "minorUnitsPerZec": 3000,
+        "at": "2026-10-28T19:30:00.000Z"
+      },
+      "currency": "MXN",
+      "skipUnpayable": true,
+      "includeFiat": false,
+      "expect": {
+        "uri": "zcash:u13j3q8q8f9hx2nx0w9l52dqksy4png7fgm0lqjh8ahn9enyvz5z9xnwzdcdjmpf756s2y88rnyr9px4f4k9w03sl6fr4vwsqcvg8ggfjx?amount=2.33466667&memo=c3BsaXR6OnRUeFY2ZzJTeDdDY0dkMHJxOHpPNFE&label=Ana",
+        "payments": [
+          {
+            "address": "u13j3q8q8f9hx2nx0w9l52dqksy4png7fgm0lqjh8ahn9enyvz5z9xnwzdcdjmpf756s2y88rnyr9px4f4k9w03sl6fr4vwsqcvg8ggfjx",
+            "zatoshi": 233466667
+          }
+        ],
+        "unpayable": [
+          {
+            "id": "ben",
+            "reason": "unpriceable",
+            "minorUnits": 92233720368
+          }
+        ],
+        "carriedMinorUnits": 7004,
+        "withheldMinorUnits": 92233720368,
+        "isComplete": false
+      }
+    },
+    {
+      "name": "an_amount_that_rounds_up",
+      "billId": "tTxV6g2Sx7CcGd0rq8zO4Q",
+      "settlements": [
+        {
+          "from": "cai",
+          "to": "ana",
+          "amount": 350
+        }
+      ],
+      "participants": [
+        {
+          "id": "ana",
+          "name": "Ana",
+          "payTo": "u13j3q8q8f9hx2nx0w9l52dqksy4png7fgm0lqjh8ahn9enyvz5z9xnwzdcdjmpf756s2y88rnyr9px4f4k9w03sl6fr4vwsqcvg8ggfjx"
+        },
+        {
+          "id": "cai",
+          "name": "Cai",
+          "payTo": "u187vrwl4ampyxd5m6aj38n4ndkmj8v6gs97hkt23aps3sn5k89a0gk2smluexgdprcrtm56ezc5c7tjwlrnnl79tjtrxmqd42c5mpyz7g"
+        }
+      ],
+      "rate": {
+        "currency": "MXN",
+        "minorUnitsPerZec": 950000,
+        "at": "2026-10-28T19:30:00.000Z"
+      },
+      "currency": "MXN",
+      "skipUnpayable": false,
+      "includeFiat": true,
+      "expect": {
+        "uri": "zcash:u13j3q8q8f9hx2nx0w9l52dqksy4png7fgm0lqjh8ahn9enyvz5z9xnwzdcdjmpf756s2y88rnyr9px4f4k9w03sl6fr4vwsqcvg8ggfjx?amount=0.00036843&fiat=MXN:350&memo=c3BsaXR6OnRUeFY2ZzJTeDdDY0dkMHJxOHpPNFE&label=Ana",
+        "payments": [
+          {
+            "address": "u13j3q8q8f9hx2nx0w9l52dqksy4png7fgm0lqjh8ahn9enyvz5z9xnwzdcdjmpf756s2y88rnyr9px4f4k9w03sl6fr4vwsqcvg8ggfjx",
+            "zatoshi": 36843
+          }
+        ],
+        "unpayable": [],
+        "carriedMinorUnits": 350,
+        "withheldMinorUnits": 0,
+        "isComplete": true
+      }
+    },
+    {
+      "name": "an_amount_that_divides_exactly",
+      "billId": "tTxV6g2Sx7CcGd0rq8zO4Q",
+      "settlements": [
+        {
+          "from": "cai",
+          "to": "ana",
+          "amount": 950000
+        }
+      ],
+      "participants": [
+        {
+          "id": "ana",
+          "name": "Ana",
+          "payTo": "u13j3q8q8f9hx2nx0w9l52dqksy4png7fgm0lqjh8ahn9enyvz5z9xnwzdcdjmpf756s2y88rnyr9px4f4k9w03sl6fr4vwsqcvg8ggfjx"
+        },
+        {
+          "id": "cai",
+          "name": "Cai",
+          "payTo": "u187vrwl4ampyxd5m6aj38n4ndkmj8v6gs97hkt23aps3sn5k89a0gk2smluexgdprcrtm56ezc5c7tjwlrnnl79tjtrxmqd42c5mpyz7g"
+        }
+      ],
+      "rate": {
+        "currency": "MXN",
+        "minorUnitsPerZec": 950000,
+        "at": "2026-10-28T19:30:00.000Z"
+      },
+      "currency": "MXN",
+      "skipUnpayable": false,
+      "includeFiat": true,
+      "expect": {
+        "uri": "zcash:u13j3q8q8f9hx2nx0w9l52dqksy4png7fgm0lqjh8ahn9enyvz5z9xnwzdcdjmpf756s2y88rnyr9px4f4k9w03sl6fr4vwsqcvg8ggfjx?amount=1&fiat=MXN:950000&memo=c3BsaXR6OnRUeFY2ZzJTeDdDY0dkMHJxOHpPNFE&label=Ana",
+        "payments": [
+          {
+            "address": "u13j3q8q8f9hx2nx0w9l52dqksy4png7fgm0lqjh8ahn9enyvz5z9xnwzdcdjmpf756s2y88rnyr9px4f4k9w03sl6fr4vwsqcvg8ggfjx",
+            "zatoshi": 100000000
+          }
+        ],
+        "unpayable": [],
+        "carriedMinorUnits": 950000,
+        "withheldMinorUnits": 0,
+        "isComplete": true
+      }
+    },
+    {
+      "name": "settlements_from_two_payers_are_refused",
+      "billId": "tTxV6g2Sx7CcGd0rq8zO4Q",
+      "settlements": [
+        {
+          "from": "cai",
+          "to": "ana",
+          "amount": 4500
+        },
+        {
+          "from": "ben",
+          "to": "ana",
+          "amount": 1500
+        }
+      ],
+      "participants": [
+        {
+          "id": "ana",
+          "name": "Ana",
+          "payTo": "u13j3q8q8f9hx2nx0w9l52dqksy4png7fgm0lqjh8ahn9enyvz5z9xnwzdcdjmpf756s2y88rnyr9px4f4k9w03sl6fr4vwsqcvg8ggfjx"
+        },
+        {
+          "id": "ben",
+          "name": "Ben",
+          "payTo": "u1nztelxna9h7w0vtpd2xjhxt4lpu8s9cmdl8n8vcr7actf2ny45nd07cy8cyuhuvw3axcp545y0ktq9cezuzx84jyhex8dk4tdvwhu4dl"
+        },
+        {
+          "id": "cai",
+          "name": "Cai",
+          "payTo": "u187vrwl4ampyxd5m6aj38n4ndkmj8v6gs97hkt23aps3sn5k89a0gk2smluexgdprcrtm56ezc5c7tjwlrnnl79tjtrxmqd42c5mpyz7g"
+        }
+      ],
+      "rate": {
+        "currency": "MXN",
+        "minorUnitsPerZec": 950000,
+        "at": "2026-10-28T19:30:00.000Z"
+      },
+      "currency": "MXN",
+      "skipUnpayable": true,
+      "includeFiat": true,
+      "error": "obligation_mixed_payers"
+    },
+    {
+      "name": "and_refused_without_skipping_too",
+      "billId": "tTxV6g2Sx7CcGd0rq8zO4Q",
+      "settlements": [
+        {
+          "from": "ben",
+          "to": "ana",
+          "amount": 1500
+        },
+        {
+          "from": "cai",
+          "to": "ana",
+          "amount": 4500
+        }
+      ],
+      "participants": [
+        {
+          "id": "ana",
+          "name": "Ana",
+          "payTo": "u13j3q8q8f9hx2nx0w9l52dqksy4png7fgm0lqjh8ahn9enyvz5z9xnwzdcdjmpf756s2y88rnyr9px4f4k9w03sl6fr4vwsqcvg8ggfjx"
+        },
+        {
+          "id": "ben",
+          "name": "Ben",
+          "payTo": "u1nztelxna9h7w0vtpd2xjhxt4lpu8s9cmdl8n8vcr7actf2ny45nd07cy8cyuhuvw3axcp545y0ktq9cezuzx84jyhex8dk4tdvwhu4dl"
+        },
+        {
+          "id": "cai",
+          "name": "Cai",
+          "payTo": "u187vrwl4ampyxd5m6aj38n4ndkmj8v6gs97hkt23aps3sn5k89a0gk2smluexgdprcrtm56ezc5c7tjwlrnnl79tjtrxmqd42c5mpyz7g"
+        }
+      ],
+      "rate": {
+        "currency": "MXN",
+        "minorUnitsPerZec": 950000,
+        "at": "2026-10-28T19:30:00.000Z"
+      },
+      "currency": "MXN",
+      "skipUnpayable": false,
+      "includeFiat": false,
+      "error": "obligation_mixed_payers"
+    },
+    {
+      "name": "a_transparent_recipient_gets_no_memo",
+      "billId": "tTxV6g2Sx7CcGd0rq8zO4Q",
+      "settlements": [
+        {
+          "from": "cai",
+          "to": "ana",
+          "amount": 4500
+        },
+        {
+          "from": "cai",
+          "to": "tom",
+          "amount": 1500
+        }
+      ],
+      "participants": [
+        {
+          "id": "ana",
+          "name": "Ana",
+          "payTo": "u13j3q8q8f9hx2nx0w9l52dqksy4png7fgm0lqjh8ahn9enyvz5z9xnwzdcdjmpf756s2y88rnyr9px4f4k9w03sl6fr4vwsqcvg8ggfjx"
+        },
+        {
+          "id": "cai",
+          "name": "Cai",
+          "payTo": "u187vrwl4ampyxd5m6aj38n4ndkmj8v6gs97hkt23aps3sn5k89a0gk2smluexgdprcrtm56ezc5c7tjwlrnnl79tjtrxmqd42c5mpyz7g"
+        },
+        {
+          "id": "tom",
+          "name": "Tom",
+          "payTo": "t1Hsc1LR8yKnbbe3twRp88p6vFfC5t7DLbs"
+        }
+      ],
+      "rate": {
+        "currency": "MXN",
+        "minorUnitsPerZec": 950000,
+        "at": "2026-10-28T19:30:00.000Z"
+      },
+      "currency": "MXN",
+      "skipUnpayable": true,
+      "includeFiat": true,
+      "expect": {
+        "uri": "zcash:?address=u13j3q8q8f9hx2nx0w9l52dqksy4png7fgm0lqjh8ahn9enyvz5z9xnwzdcdjmpf756s2y88rnyr9px4f4k9w03sl6fr4vwsqcvg8ggfjx&amount=0.00473685&fiat=MXN:4500&memo=c3BsaXR6OnRUeFY2ZzJTeDdDY0dkMHJxOHpPNFE&label=Ana&address.1=t1Hsc1LR8yKnbbe3twRp88p6vFfC5t7DLbs&amount.1=0.00157895&fiat.1=MXN:1500&label.1=Tom",
+        "payments": [
+          {
+            "address": "u13j3q8q8f9hx2nx0w9l52dqksy4png7fgm0lqjh8ahn9enyvz5z9xnwzdcdjmpf756s2y88rnyr9px4f4k9w03sl6fr4vwsqcvg8ggfjx",
+            "zatoshi": 473685
+          },
+          {
+            "address": "t1Hsc1LR8yKnbbe3twRp88p6vFfC5t7DLbs",
+            "zatoshi": 157895
+          }
+        ],
+        "unpayable": [],
+        "carriedMinorUnits": 6000,
+        "withheldMinorUnits": 0,
+        "isComplete": true
+      }
+    },
+    {
+      "name": "one_payer_to_one_recipient_twice_is_one_payer",
+      "billId": "tTxV6g2Sx7CcGd0rq8zO4Q",
+      "settlements": [
+        {
+          "from": "cai",
+          "to": "ana",
+          "amount": 4500
+        },
+        {
+          "from": "cai",
+          "to": "ana",
+          "amount": 1500
+        }
+      ],
+      "participants": [
+        {
+          "id": "ana",
+          "name": "Ana",
+          "payTo": "u13j3q8q8f9hx2nx0w9l52dqksy4png7fgm0lqjh8ahn9enyvz5z9xnwzdcdjmpf756s2y88rnyr9px4f4k9w03sl6fr4vwsqcvg8ggfjx"
+        },
+        {
+          "id": "cai",
+          "name": "Cai",
+          "payTo": "u187vrwl4ampyxd5m6aj38n4ndkmj8v6gs97hkt23aps3sn5k89a0gk2smluexgdprcrtm56ezc5c7tjwlrnnl79tjtrxmqd42c5mpyz7g"
+        }
+      ],
+      "rate": {
+        "currency": "MXN",
+        "minorUnitsPerZec": 950000,
+        "at": "2026-10-28T19:30:00.000Z"
+      },
+      "currency": "MXN",
+      "skipUnpayable": true,
+      "includeFiat": true,
+      "expect": {
+        "uri": "zcash:?address=u13j3q8q8f9hx2nx0w9l52dqksy4png7fgm0lqjh8ahn9enyvz5z9xnwzdcdjmpf756s2y88rnyr9px4f4k9w03sl6fr4vwsqcvg8ggfjx&amount=0.00473685&fiat=MXN:4500&memo=c3BsaXR6OnRUeFY2ZzJTeDdDY0dkMHJxOHpPNFE&label=Ana&address.1=u13j3q8q8f9hx2nx0w9l52dqksy4png7fgm0lqjh8ahn9enyvz5z9xnwzdcdjmpf756s2y88rnyr9px4f4k9w03sl6fr4vwsqcvg8ggfjx&amount.1=0.00157895&fiat.1=MXN:1500&memo.1=c3BsaXR6OnRUeFY2ZzJTeDdDY0dkMHJxOHpPNFE&label.1=Ana",
+        "payments": [
+          {
+            "address": "u13j3q8q8f9hx2nx0w9l52dqksy4png7fgm0lqjh8ahn9enyvz5z9xnwzdcdjmpf756s2y88rnyr9px4f4k9w03sl6fr4vwsqcvg8ggfjx",
+            "zatoshi": 473685
+          },
+          {
+            "address": "u13j3q8q8f9hx2nx0w9l52dqksy4png7fgm0lqjh8ahn9enyvz5z9xnwzdcdjmpf756s2y88rnyr9px4f4k9w03sl6fr4vwsqcvg8ggfjx",
+            "zatoshi": 157895
+          }
+        ],
+        "unpayable": [],
+        "carriedMinorUnits": 6000,
+        "withheldMinorUnits": 0,
+        "isComplete": true
+      }
+    },
+    {
+      "name": "a_second_zec_payout_is_carried_when_chosen",
+      "billId": "tTxV6g2Sx7CcGd0rq8zO4Q",
+      "settlements": [
+        {
+          "from": "cai",
+          "to": "ana",
+          "amount": 7004
+        },
+        {
+          "from": "cai",
+          "to": "hal",
+          "amount": 9246
+        }
+      ],
+      "participants": [
+        {
+          "id": "ana",
+          "name": "Ana",
+          "payTo": "u13j3q8q8f9hx2nx0w9l52dqksy4png7fgm0lqjh8ahn9enyvz5z9xnwzdcdjmpf756s2y88rnyr9px4f4k9w03sl6fr4vwsqcvg8ggfjx"
+        },
+        {
+          "id": "hal",
+          "name": "Hal",
+          "payouts": [
+            {
+              "type": "swap",
+              "asset": "USDC",
+              "chain": "near",
+              "address": "hal.near"
+            },
+            {
+              "type": "zec",
+              "address": "u1qpatys4zruk99pg59gcscrt7y6akvl9vrhcfyhm9yxvxz7h87q6n8cgrzzpe9zru68uq39uhmlpp5uefxu0su5uqyqfe5zp3tycn0ecl"
+            }
+          ]
+        },
+        {
+          "id": "cai",
+          "name": "Cai",
+          "payTo": "u187vrwl4ampyxd5m6aj38n4ndkmj8v6gs97hkt23aps3sn5k89a0gk2smluexgdprcrtm56ezc5c7tjwlrnnl79tjtrxmqd42c5mpyz7g"
+        }
+      ],
+      "rate": {
+        "currency": "MXN",
+        "minorUnitsPerZec": 950000,
+        "at": "2026-10-28T19:30:00.000Z"
+      },
+      "currency": "MXN",
+      "skipUnpayable": true,
+      "includeFiat": true,
+      "via": {
+        "hal": 1
+      },
+      "expect": {
+        "uri": "zcash:?address=u13j3q8q8f9hx2nx0w9l52dqksy4png7fgm0lqjh8ahn9enyvz5z9xnwzdcdjmpf756s2y88rnyr9px4f4k9w03sl6fr4vwsqcvg8ggfjx&amount=0.00737264&fiat=MXN:7004&memo=c3BsaXR6OnRUeFY2ZzJTeDdDY0dkMHJxOHpPNFE&label=Ana&address.1=u1qpatys4zruk99pg59gcscrt7y6akvl9vrhcfyhm9yxvxz7h87q6n8cgrzzpe9zru68uq39uhmlpp5uefxu0su5uqyqfe5zp3tycn0ecl&amount.1=0.00973264&fiat.1=MXN:9246&memo.1=c3BsaXR6OnRUeFY2ZzJTeDdDY0dkMHJxOHpPNFE&label.1=Hal",
+        "payments": [
+          {
+            "address": "u13j3q8q8f9hx2nx0w9l52dqksy4png7fgm0lqjh8ahn9enyvz5z9xnwzdcdjmpf756s2y88rnyr9px4f4k9w03sl6fr4vwsqcvg8ggfjx",
+            "zatoshi": 737264
+          },
+          {
+            "address": "u1qpatys4zruk99pg59gcscrt7y6akvl9vrhcfyhm9yxvxz7h87q6n8cgrzzpe9zru68uq39uhmlpp5uefxu0su5uqyqfe5zp3tycn0ecl",
+            "zatoshi": 973264
+          }
+        ],
+        "unpayable": [],
+        "carriedMinorUnits": 16250,
+        "withheldMinorUnits": 0,
+        "isComplete": true,
+        "payouts": {
+          "hal": [
+            {
+              "type": "zec",
+              "address": "u1qpatys4zruk99pg59gcscrt7y6akvl9vrhcfyhm9yxvxz7h87q6n8cgrzzpe9zru68uq39uhmlpp5uefxu0su5uqyqfe5zp3tycn0ecl"
+            },
+            {
+              "type": "swap",
+              "asset": "USDC",
+              "chain": "near",
+              "address": "hal.near"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "and_the_first_is_withheld_without_the_choice",
+      "billId": "tTxV6g2Sx7CcGd0rq8zO4Q",
+      "settlements": [
+        {
+          "from": "cai",
+          "to": "ana",
+          "amount": 7004
+        },
+        {
+          "from": "cai",
+          "to": "hal",
+          "amount": 9246
+        }
+      ],
+      "participants": [
+        {
+          "id": "ana",
+          "name": "Ana",
+          "payTo": "u13j3q8q8f9hx2nx0w9l52dqksy4png7fgm0lqjh8ahn9enyvz5z9xnwzdcdjmpf756s2y88rnyr9px4f4k9w03sl6fr4vwsqcvg8ggfjx"
+        },
+        {
+          "id": "hal",
+          "name": "Hal",
+          "payouts": [
+            {
+              "type": "swap",
+              "asset": "USDC",
+              "chain": "near",
+              "address": "hal.near"
+            },
+            {
+              "type": "zec",
+              "address": "u1qpatys4zruk99pg59gcscrt7y6akvl9vrhcfyhm9yxvxz7h87q6n8cgrzzpe9zru68uq39uhmlpp5uefxu0su5uqyqfe5zp3tycn0ecl"
+            }
+          ]
+        },
+        {
+          "id": "cai",
+          "name": "Cai",
+          "payTo": "u187vrwl4ampyxd5m6aj38n4ndkmj8v6gs97hkt23aps3sn5k89a0gk2smluexgdprcrtm56ezc5c7tjwlrnnl79tjtrxmqd42c5mpyz7g"
+        }
+      ],
+      "rate": {
+        "currency": "MXN",
+        "minorUnitsPerZec": 950000,
+        "at": "2026-10-28T19:30:00.000Z"
+      },
+      "currency": "MXN",
+      "skipUnpayable": true,
+      "includeFiat": true,
+      "via": {},
+      "expect": {
+        "uri": "zcash:u13j3q8q8f9hx2nx0w9l52dqksy4png7fgm0lqjh8ahn9enyvz5z9xnwzdcdjmpf756s2y88rnyr9px4f4k9w03sl6fr4vwsqcvg8ggfjx?amount=0.00737264&fiat=MXN:7004&memo=c3BsaXR6OnRUeFY2ZzJTeDdDY0dkMHJxOHpPNFE&label=Ana",
+        "payments": [
+          {
+            "address": "u13j3q8q8f9hx2nx0w9l52dqksy4png7fgm0lqjh8ahn9enyvz5z9xnwzdcdjmpf756s2y88rnyr9px4f4k9w03sl6fr4vwsqcvg8ggfjx",
+            "zatoshi": 737264
+          }
+        ],
+        "unpayable": [
+          {
+            "id": "hal",
+            "reason": "payout_not_zec",
+            "minorUnits": 9246
+          }
+        ],
+        "carriedMinorUnits": 7004,
+        "withheldMinorUnits": 9246,
+        "isComplete": false,
+        "payouts": {}
+      }
+    },
+    {
+      "name": "a_choice_past_an_address_no_request_can_carry",
+      "billId": "tTxV6g2Sx7CcGd0rq8zO4Q",
+      "settlements": [
+        {
+          "from": "cai",
+          "to": "jon",
+          "amount": 9246
+        }
+      ],
+      "participants": [
+        {
+          "id": "jon",
+          "name": "Jon",
+          "payouts": [
+            {
+              "type": "zec",
+              "address": "u1 jon"
+            },
+            {
+              "type": "zec",
+              "address": "u1qpatys4zruk99pg59gcscrt7y6akvl9vrhcfyhm9yxvxz7h87q6n8cgrzzpe9zru68uq39uhmlpp5uefxu0su5uqyqfe5zp3tycn0ecl"
+            }
+          ]
+        },
+        {
+          "id": "cai",
+          "name": "Cai",
+          "payTo": "u187vrwl4ampyxd5m6aj38n4ndkmj8v6gs97hkt23aps3sn5k89a0gk2smluexgdprcrtm56ezc5c7tjwlrnnl79tjtrxmqd42c5mpyz7g"
+        }
+      ],
+      "rate": {
+        "currency": "MXN",
+        "minorUnitsPerZec": 950000,
+        "at": "2026-10-28T19:30:00.000Z"
+      },
+      "currency": "MXN",
+      "skipUnpayable": true,
+      "includeFiat": true,
+      "via": {
+        "jon": 1
+      },
+      "expect": {
+        "uri": "zcash:u1qpatys4zruk99pg59gcscrt7y6akvl9vrhcfyhm9yxvxz7h87q6n8cgrzzpe9zru68uq39uhmlpp5uefxu0su5uqyqfe5zp3tycn0ecl?amount=0.00973264&fiat=MXN:9246&memo=c3BsaXR6OnRUeFY2ZzJTeDdDY0dkMHJxOHpPNFE&label=Jon",
+        "payments": [
+          {
+            "address": "u1qpatys4zruk99pg59gcscrt7y6akvl9vrhcfyhm9yxvxz7h87q6n8cgrzzpe9zru68uq39uhmlpp5uefxu0su5uqyqfe5zp3tycn0ecl",
+            "zatoshi": 973264
+          }
+        ],
+        "unpayable": [],
+        "carriedMinorUnits": 9246,
+        "withheldMinorUnits": 0,
+        "isComplete": true,
+        "payouts": {
+          "jon": [
+            {
+              "type": "zec",
+              "address": "u1qpatys4zruk99pg59gcscrt7y6akvl9vrhcfyhm9yxvxz7h87q6n8cgrzzpe9zru68uq39uhmlpp5uefxu0su5uqyqfe5zp3tycn0ecl"
+            },
+            {
+              "type": "zec",
+              "address": "u1 jon"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "the_chosen_payout_moves_first_and_the_rest_keep_their_order",
+      "billId": "tTxV6g2Sx7CcGd0rq8zO4Q",
+      "settlements": [
+        {
+          "from": "cai",
+          "to": "ivy",
+          "amount": 9246
+        }
+      ],
+      "participants": [
+        {
+          "id": "ivy",
+          "name": "Ivy",
+          "payouts": [
+            {
+              "type": "cash"
+            },
+            {
+              "type": "swap",
+              "asset": "USDC",
+              "chain": "near",
+              "address": "hal.near"
+            },
+            {
+              "type": "zec",
+              "address": "u1qpatys4zruk99pg59gcscrt7y6akvl9vrhcfyhm9yxvxz7h87q6n8cgrzzpe9zru68uq39uhmlpp5uefxu0su5uqyqfe5zp3tycn0ecl"
+            }
+          ]
+        },
+        {
+          "id": "cai",
+          "name": "Cai",
+          "payTo": "u187vrwl4ampyxd5m6aj38n4ndkmj8v6gs97hkt23aps3sn5k89a0gk2smluexgdprcrtm56ezc5c7tjwlrnnl79tjtrxmqd42c5mpyz7g"
+        }
+      ],
+      "rate": {
+        "currency": "MXN",
+        "minorUnitsPerZec": 950000,
+        "at": "2026-10-28T19:30:00.000Z"
+      },
+      "currency": "MXN",
+      "skipUnpayable": true,
+      "includeFiat": true,
+      "via": {
+        "ivy": 2
+      },
+      "expect": {
+        "uri": "zcash:u1qpatys4zruk99pg59gcscrt7y6akvl9vrhcfyhm9yxvxz7h87q6n8cgrzzpe9zru68uq39uhmlpp5uefxu0su5uqyqfe5zp3tycn0ecl?amount=0.00973264&fiat=MXN:9246&memo=c3BsaXR6OnRUeFY2ZzJTeDdDY0dkMHJxOHpPNFE&label=Ivy",
+        "payments": [
+          {
+            "address": "u1qpatys4zruk99pg59gcscrt7y6akvl9vrhcfyhm9yxvxz7h87q6n8cgrzzpe9zru68uq39uhmlpp5uefxu0su5uqyqfe5zp3tycn0ecl",
+            "zatoshi": 973264
+          }
+        ],
+        "unpayable": [],
+        "carriedMinorUnits": 9246,
+        "withheldMinorUnits": 0,
+        "isComplete": true,
+        "payouts": {
+          "ivy": [
+            {
+              "type": "zec",
+              "address": "u1qpatys4zruk99pg59gcscrt7y6akvl9vrhcfyhm9yxvxz7h87q6n8cgrzzpe9zru68uq39uhmlpp5uefxu0su5uqyqfe5zp3tycn0ecl"
+            },
+            {
+              "type": "cash"
+            },
+            {
+              "type": "swap",
+              "asset": "USDC",
+              "chain": "near",
+              "address": "hal.near"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "a_chosen_swap_is_reported_for_its_own_lane",
+      "billId": "tTxV6g2Sx7CcGd0rq8zO4Q",
+      "settlements": [
+        {
+          "from": "cai",
+          "to": "ivy",
+          "amount": 9246
+        }
+      ],
+      "participants": [
+        {
+          "id": "ivy",
+          "name": "Ivy",
+          "payouts": [
+            {
+              "type": "cash"
+            },
+            {
+              "type": "swap",
+              "asset": "USDC",
+              "chain": "near",
+              "address": "hal.near"
+            },
+            {
+              "type": "zec",
+              "address": "u1qpatys4zruk99pg59gcscrt7y6akvl9vrhcfyhm9yxvxz7h87q6n8cgrzzpe9zru68uq39uhmlpp5uefxu0su5uqyqfe5zp3tycn0ecl"
+            }
+          ]
+        },
+        {
+          "id": "cai",
+          "name": "Cai",
+          "payTo": "u187vrwl4ampyxd5m6aj38n4ndkmj8v6gs97hkt23aps3sn5k89a0gk2smluexgdprcrtm56ezc5c7tjwlrnnl79tjtrxmqd42c5mpyz7g"
+        }
+      ],
+      "rate": {
+        "currency": "MXN",
+        "minorUnitsPerZec": 950000,
+        "at": "2026-10-28T19:30:00.000Z"
+      },
+      "currency": "MXN",
+      "skipUnpayable": true,
+      "includeFiat": true,
+      "via": {
+        "ivy": 1
+      },
+      "expect": {
+        "uri": null,
+        "payments": [],
+        "unpayable": [
+          {
+            "id": "ivy",
+            "reason": "payout_not_zec",
+            "minorUnits": 9246
+          }
+        ],
+        "carriedMinorUnits": 0,
+        "withheldMinorUnits": 9246,
+        "isComplete": false,
+        "payouts": {
+          "ivy": [
+            {
+              "type": "swap",
+              "asset": "USDC",
+              "chain": "near",
+              "address": "hal.near"
+            },
+            {
+              "type": "cash"
+            },
+            {
+              "type": "zec",
+              "address": "u1qpatys4zruk99pg59gcscrt7y6akvl9vrhcfyhm9yxvxz7h87q6n8cgrzzpe9zru68uq39uhmlpp5uefxu0su5uqyqfe5zp3tycn0ecl"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "choosing_the_first_changes_nothing",
+      "billId": "tTxV6g2Sx7CcGd0rq8zO4Q",
+      "settlements": [
+        {
+          "from": "cai",
+          "to": "hal",
+          "amount": 9246
+        }
+      ],
+      "participants": [
+        {
+          "id": "hal",
+          "name": "Hal",
+          "payouts": [
+            {
+              "type": "swap",
+              "asset": "USDC",
+              "chain": "near",
+              "address": "hal.near"
+            },
+            {
+              "type": "zec",
+              "address": "u1qpatys4zruk99pg59gcscrt7y6akvl9vrhcfyhm9yxvxz7h87q6n8cgrzzpe9zru68uq39uhmlpp5uefxu0su5uqyqfe5zp3tycn0ecl"
+            }
+          ]
+        },
+        {
+          "id": "cai",
+          "name": "Cai",
+          "payTo": "u187vrwl4ampyxd5m6aj38n4ndkmj8v6gs97hkt23aps3sn5k89a0gk2smluexgdprcrtm56ezc5c7tjwlrnnl79tjtrxmqd42c5mpyz7g"
+        }
+      ],
+      "rate": {
+        "currency": "MXN",
+        "minorUnitsPerZec": 950000,
+        "at": "2026-10-28T19:30:00.000Z"
+      },
+      "currency": "MXN",
+      "skipUnpayable": true,
+      "includeFiat": true,
+      "via": {
+        "hal": 0
+      },
+      "expect": {
+        "uri": null,
+        "payments": [],
+        "unpayable": [
+          {
+            "id": "hal",
+            "reason": "payout_not_zec",
+            "minorUnits": 9246
+          }
+        ],
+        "carriedMinorUnits": 0,
+        "withheldMinorUnits": 9246,
+        "isComplete": false,
+        "payouts": {
+          "hal": [
+            {
+              "type": "swap",
+              "asset": "USDC",
+              "chain": "near",
+              "address": "hal.near"
+            },
+            {
+              "type": "zec",
+              "address": "u1qpatys4zruk99pg59gcscrt7y6akvl9vrhcfyhm9yxvxz7h87q6n8cgrzzpe9zru68uq39uhmlpp5uefxu0su5uqyqfe5zp3tycn0ecl"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "a_choice_for_somebody_not_owed_changes_nothing",
+      "billId": "tTxV6g2Sx7CcGd0rq8zO4Q",
+      "settlements": [
+        {
+          "from": "cai",
+          "to": "ana",
+          "amount": 7004
+        }
+      ],
+      "participants": [
+        {
+          "id": "ana",
+          "name": "Ana",
+          "payTo": "u13j3q8q8f9hx2nx0w9l52dqksy4png7fgm0lqjh8ahn9enyvz5z9xnwzdcdjmpf756s2y88rnyr9px4f4k9w03sl6fr4vwsqcvg8ggfjx"
+        },
+        {
+          "id": "hal",
+          "name": "Hal",
+          "payouts": [
+            {
+              "type": "swap",
+              "asset": "USDC",
+              "chain": "near",
+              "address": "hal.near"
+            },
+            {
+              "type": "zec",
+              "address": "u1qpatys4zruk99pg59gcscrt7y6akvl9vrhcfyhm9yxvxz7h87q6n8cgrzzpe9zru68uq39uhmlpp5uefxu0su5uqyqfe5zp3tycn0ecl"
+            }
+          ]
+        },
+        {
+          "id": "cai",
+          "name": "Cai",
+          "payTo": "u187vrwl4ampyxd5m6aj38n4ndkmj8v6gs97hkt23aps3sn5k89a0gk2smluexgdprcrtm56ezc5c7tjwlrnnl79tjtrxmqd42c5mpyz7g"
+        }
+      ],
+      "rate": {
+        "currency": "MXN",
+        "minorUnitsPerZec": 950000,
+        "at": "2026-10-28T19:30:00.000Z"
+      },
+      "currency": "MXN",
+      "skipUnpayable": true,
+      "includeFiat": true,
+      "via": {
+        "hal": 1
+      },
+      "expect": {
+        "uri": "zcash:u13j3q8q8f9hx2nx0w9l52dqksy4png7fgm0lqjh8ahn9enyvz5z9xnwzdcdjmpf756s2y88rnyr9px4f4k9w03sl6fr4vwsqcvg8ggfjx?amount=0.00737264&fiat=MXN:7004&memo=c3BsaXR6OnRUeFY2ZzJTeDdDY0dkMHJxOHpPNFE&label=Ana",
+        "payments": [
+          {
+            "address": "u13j3q8q8f9hx2nx0w9l52dqksy4png7fgm0lqjh8ahn9enyvz5z9xnwzdcdjmpf756s2y88rnyr9px4f4k9w03sl6fr4vwsqcvg8ggfjx",
+            "zatoshi": 737264
+          }
+        ],
+        "unpayable": [],
+        "carriedMinorUnits": 7004,
+        "withheldMinorUnits": 0,
+        "isComplete": true,
+        "payouts": {
+          "hal": [
+            {
+              "type": "zec",
+              "address": "u1qpatys4zruk99pg59gcscrt7y6akvl9vrhcfyhm9yxvxz7h87q6n8cgrzzpe9zru68uq39uhmlpp5uefxu0su5uqyqfe5zp3tycn0ecl"
+            },
+            {
+              "type": "swap",
+              "asset": "USDC",
+              "chain": "near",
+              "address": "hal.near"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "an_index_past_what_they_declared_is_refused",
+      "billId": "tTxV6g2Sx7CcGd0rq8zO4Q",
+      "settlements": [
+        {
+          "from": "cai",
+          "to": "hal",
+          "amount": 9246
+        }
+      ],
+      "participants": [
+        {
+          "id": "hal",
+          "name": "Hal",
+          "payouts": [
+            {
+              "type": "swap",
+              "asset": "USDC",
+              "chain": "near",
+              "address": "hal.near"
+            },
+            {
+              "type": "zec",
+              "address": "u1qpatys4zruk99pg59gcscrt7y6akvl9vrhcfyhm9yxvxz7h87q6n8cgrzzpe9zru68uq39uhmlpp5uefxu0su5uqyqfe5zp3tycn0ecl"
+            }
+          ]
+        },
+        {
+          "id": "cai",
+          "name": "Cai",
+          "payTo": "u187vrwl4ampyxd5m6aj38n4ndkmj8v6gs97hkt23aps3sn5k89a0gk2smluexgdprcrtm56ezc5c7tjwlrnnl79tjtrxmqd42c5mpyz7g"
+        }
+      ],
+      "rate": {
+        "currency": "MXN",
+        "minorUnitsPerZec": 950000,
+        "at": "2026-10-28T19:30:00.000Z"
+      },
+      "currency": "MXN",
+      "skipUnpayable": true,
+      "includeFiat": true,
+      "via": {
+        "hal": 2
+      },
+      "error": "payout_not_declared"
+    },
+    {
+      "name": "a_negative_index_is_refused",
+      "billId": "tTxV6g2Sx7CcGd0rq8zO4Q",
+      "settlements": [
+        {
+          "from": "cai",
+          "to": "hal",
+          "amount": 9246
+        }
+      ],
+      "participants": [
+        {
+          "id": "hal",
+          "name": "Hal",
+          "payouts": [
+            {
+              "type": "swap",
+              "asset": "USDC",
+              "chain": "near",
+              "address": "hal.near"
+            },
+            {
+              "type": "zec",
+              "address": "u1qpatys4zruk99pg59gcscrt7y6akvl9vrhcfyhm9yxvxz7h87q6n8cgrzzpe9zru68uq39uhmlpp5uefxu0su5uqyqfe5zp3tycn0ecl"
+            }
+          ]
+        },
+        {
+          "id": "cai",
+          "name": "Cai",
+          "payTo": "u187vrwl4ampyxd5m6aj38n4ndkmj8v6gs97hkt23aps3sn5k89a0gk2smluexgdprcrtm56ezc5c7tjwlrnnl79tjtrxmqd42c5mpyz7g"
+        }
+      ],
+      "rate": {
+        "currency": "MXN",
+        "minorUnitsPerZec": 950000,
+        "at": "2026-10-28T19:30:00.000Z"
+      },
+      "currency": "MXN",
+      "skipUnpayable": true,
+      "includeFiat": true,
+      "via": {
+        "hal": -1
+      },
+      "error": "payout_not_declared"
+    },
+    {
+      "name": "pay_to_alone_declares_no_payout_to_choose",
+      "billId": "tTxV6g2Sx7CcGd0rq8zO4Q",
+      "settlements": [
+        {
+          "from": "cai",
+          "to": "ana",
+          "amount": 7004
+        }
+      ],
+      "participants": [
+        {
+          "id": "ana",
+          "name": "Ana",
+          "payTo": "u13j3q8q8f9hx2nx0w9l52dqksy4png7fgm0lqjh8ahn9enyvz5z9xnwzdcdjmpf756s2y88rnyr9px4f4k9w03sl6fr4vwsqcvg8ggfjx"
+        },
+        {
+          "id": "cai",
+          "name": "Cai",
+          "payTo": "u187vrwl4ampyxd5m6aj38n4ndkmj8v6gs97hkt23aps3sn5k89a0gk2smluexgdprcrtm56ezc5c7tjwlrnnl79tjtrxmqd42c5mpyz7g"
+        }
+      ],
+      "rate": {
+        "currency": "MXN",
+        "minorUnitsPerZec": 950000,
+        "at": "2026-10-28T19:30:00.000Z"
+      },
+      "currency": "MXN",
+      "skipUnpayable": true,
+      "includeFiat": true,
+      "via": {
+        "ana": 0
+      },
+      "error": "payout_not_declared"
+    },
+    {
+      "name": "a_choice_for_somebody_not_on_the_bill_is_refused",
+      "billId": "tTxV6g2Sx7CcGd0rq8zO4Q",
+      "settlements": [
+        {
+          "from": "cai",
+          "to": "ana",
+          "amount": 7004
+        }
+      ],
+      "participants": [
+        {
+          "id": "ana",
+          "name": "Ana",
+          "payTo": "u13j3q8q8f9hx2nx0w9l52dqksy4png7fgm0lqjh8ahn9enyvz5z9xnwzdcdjmpf756s2y88rnyr9px4f4k9w03sl6fr4vwsqcvg8ggfjx"
+        },
+        {
+          "id": "cai",
+          "name": "Cai",
+          "payTo": "u187vrwl4ampyxd5m6aj38n4ndkmj8v6gs97hkt23aps3sn5k89a0gk2smluexgdprcrtm56ezc5c7tjwlrnnl79tjtrxmqd42c5mpyz7g"
+        }
+      ],
+      "rate": {
+        "currency": "MXN",
+        "minorUnitsPerZec": 950000,
+        "at": "2026-10-28T19:30:00.000Z"
+      },
+      "currency": "MXN",
+      "skipUnpayable": true,
+      "includeFiat": true,
+      "via": {
+        "zed": 0
+      },
+      "error": "unknown_participant"
+    },
+    {
+      "name": "the_first_refusal_in_id_order_names_a_payout",
+      "billId": "tTxV6g2Sx7CcGd0rq8zO4Q",
+      "settlements": [
+        {
+          "from": "cai",
+          "to": "hal",
+          "amount": 9246
+        }
+      ],
+      "participants": [
+        {
+          "id": "hal",
+          "name": "Hal",
+          "payouts": [
+            {
+              "type": "swap",
+              "asset": "USDC",
+              "chain": "near",
+              "address": "hal.near"
+            },
+            {
+              "type": "zec",
+              "address": "u1qpatys4zruk99pg59gcscrt7y6akvl9vrhcfyhm9yxvxz7h87q6n8cgrzzpe9zru68uq39uhmlpp5uefxu0su5uqyqfe5zp3tycn0ecl"
+            }
+          ]
+        },
+        {
+          "id": "cai",
+          "name": "Cai",
+          "payTo": "u187vrwl4ampyxd5m6aj38n4ndkmj8v6gs97hkt23aps3sn5k89a0gk2smluexgdprcrtm56ezc5c7tjwlrnnl79tjtrxmqd42c5mpyz7g"
+        }
+      ],
+      "rate": {
+        "currency": "MXN",
+        "minorUnitsPerZec": 950000,
+        "at": "2026-10-28T19:30:00.000Z"
+      },
+      "currency": "MXN",
+      "skipUnpayable": true,
+      "includeFiat": true,
+      "via": {
+        "zed": 0,
+        "hal": 5
+      },
+      "error": "payout_not_declared"
+    },
+    {
+      "name": "and_names_a_participant_when_that_id_sorts_first",
+      "billId": "tTxV6g2Sx7CcGd0rq8zO4Q",
+      "settlements": [
+        {
+          "from": "cai",
+          "to": "hal",
+          "amount": 9246
+        }
+      ],
+      "participants": [
+        {
+          "id": "hal",
+          "name": "Hal",
+          "payouts": [
+            {
+              "type": "swap",
+              "asset": "USDC",
+              "chain": "near",
+              "address": "hal.near"
+            },
+            {
+              "type": "zec",
+              "address": "u1qpatys4zruk99pg59gcscrt7y6akvl9vrhcfyhm9yxvxz7h87q6n8cgrzzpe9zru68uq39uhmlpp5uefxu0su5uqyqfe5zp3tycn0ecl"
+            }
+          ]
+        },
+        {
+          "id": "cai",
+          "name": "Cai",
+          "payTo": "u187vrwl4ampyxd5m6aj38n4ndkmj8v6gs97hkt23aps3sn5k89a0gk2smluexgdprcrtm56ezc5c7tjwlrnnl79tjtrxmqd42c5mpyz7g"
+        }
+      ],
+      "rate": {
+        "currency": "MXN",
+        "minorUnitsPerZec": 950000,
+        "at": "2026-10-28T19:30:00.000Z"
+      },
+      "currency": "MXN",
+      "skipUnpayable": true,
+      "includeFiat": true,
+      "via": {
+        "hal": 5,
+        "abe": 0
+      },
+      "error": "unknown_participant"
+    }
+  ]
+}

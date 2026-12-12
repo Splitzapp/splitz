@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  The Runner executable's privacy manifest. It covers the code linked into
+  Runner itself: the Swift app delegates and libsplitz_native.a (zeconnect,
+  Arti Tor with its bundled SQLite, rand_jitter). Flutter.framework and
+  each plugin framework ship their own manifest.
+
+  FileTimestamp C617.1: stat/fstat/lstat/fstatat on Tor's state and
+  directory cache in the app's support directory.
+  DiskSpace E174.1: statfs/fstatfs/fstatvfs, from SQLite and rustix, on the
+  files they write in the app container.
+  SystemBootTime 35F9.1: mach_absolute_time, from rand_jitter, to time
+  intervals inside the app.
+
+  No data types are declared collected: the mailbox and the bill relay
+  hold only ciphertext the developer cannot read, reached through Tor (the
+  mailbox also behind the Oblivious HTTP relay); price requests carry no personal data. No
+  swap provider is contacted: a swap runs in the paired wallet.
+-->
+<plist version="1.0">
+<dict>
+	<key>NSPrivacyTracking</key>
+	<false/>
+	<key>NSPrivacyTrackingDomains</key>
+	<array/>
+	<key>NSPrivacyCollectedDataTypes</key>
+	<array/>
+	<key>NSPrivacyAccessedAPITypes</key>
+	<array>
+		<dict>
+			<key>NSPrivacyAccessedAPIType</key>
+			<string>NSPrivacyAccessedAPICategoryFileTimestamp</string>
+			<key>NSPrivacyAccessedAPITypeReasons</key>
+			<array>
+				<string>C617.1</string>
+			</array>
+		</dict>
+		<dict>
+			<key>NSPrivacyAccessedAPIType</key>
+			<string>NSPrivacyAccessedAPICategoryDiskSpace</string>
+			<key>NSPrivacyAccessedAPITypeReasons</key>
+			<array>
+				<string>E174.1</string>
+			</array>
+		</dict>
+		<dict>
+			<key>NSPrivacyAccessedAPIType</key>
+			<string>NSPrivacyAccessedAPICategorySystemBootTime</string>
+			<key>NSPrivacyAccessedAPITypeReasons</key>
+			<array>
+				<string>35F9.1</string>
+			</array>
+		</dict>
+	</array>
+</dict>
+</plist>
