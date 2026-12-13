@@ -62,8 +62,6 @@ void main() {
       await t.pumpWidget(MaterialApp(home: NewBillScreen(book: book)));
       await t.enterText(find.byKey(const Key('billName')), 'Dinner');
       await t.enterText(find.byKey(const Key('myName')), 'Ann');
-      await t.enterText(find.byKey(const Key('personName0')), 'Bob');
-      await t.enterText(find.byKey(const Key('personAddress0')), orchardUa2);
       for (var i = 0; i < taps; i++) {
         await t.tap(find.byKey(const Key('createBill')));
       }
@@ -85,12 +83,15 @@ void main() {
       await t.pumpAndSettle();
       await t.enterText(find.byKey(const Key('billName')), 'Dinner');
       await t.enterText(find.byKey(const Key('myName')), 'Ann');
-      await t.enterText(find.byKey(const Key('personName0')), 'Bob');
-      await t.enterText(find.byKey(const Key('personAddress0')), orchardUa2);
       for (var i = 0; i < taps; i++) {
         await t.tap(find.byKey(const Key('createBill')));
       }
       await settle(t);
+      // The bill opened in place of New bill, once; back is the list.
+      expect(book.bills.length, 1);
+      expect(find.byKey(const Key('addSomeone')), findsOneWidget);
+      await t.pageBack();
+      await t.pumpAndSettle();
       final listShown = find.byKey(const Key('newBill')).evaluate().length;
       expect(listShown, 1);
     });

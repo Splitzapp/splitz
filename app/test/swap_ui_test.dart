@@ -14,6 +14,7 @@ import 'package:splitz_host/splitz_host.dart';
 import 'bill_book_test.dart' show seeded;
 import 'bill_ui_test.dart' show settle, tall, textOf, unpaired;
 import 'fixtures.dart';
+import 'new_bill_flow.dart';
 
 const bobUsdc = '0x1111111111111111111111111111111111111111';
 
@@ -40,23 +41,15 @@ Future<(BillBook, String)> tripOnScreen(WidgetTester t) async {
   final book = await billsOnScreen(t);
   await t.tap(find.byKey(const Key('newBill')));
   await t.pumpAndSettle();
-  await t.enterText(find.byKey(const Key('billName')), 'Trip');
-  await t.enterText(find.byKey(const Key('myName')), 'Ann');
-  await t.enterText(find.byKey(const Key('personName0')), 'Bob');
-  await t.tap(find.byKey(const Key('payKind-usdc0')));
-  await settle(t);
-  await t.tap(find.byKey(const Key('payChain0')));
-  await t.pumpAndSettle();
-  await t.tap(find.text('USDC on Base').last);
-  await t.pumpAndSettle();
-  await t.enterText(find.byKey(const Key('payUsdc0')), bobUsdc);
-  await t.tap(find.byKey(const Key('addPerson')));
-  await t.pump();
-  await t.enterText(find.byKey(const Key('personName1')), 'Cat');
-  await t.tap(find.byKey(const Key('payKind-cash1')));
-  await t.pump();
-  await t.tap(find.byKey(const Key('createBill')));
-  await settle(t);
+  await newBillOnScreen(
+    t,
+    name: 'Trip',
+    me: 'Ann',
+    people: [
+      ('Bob', const PaidUsdc('USDC on Base', bobUsdc)),
+      ('Cat', const PaidCash()),
+    ],
+  );
   final id = book.bills.single.id;
   await t.runAsync(() async {
     await book.setRate(billId: id, typed: '1391.88');
@@ -95,9 +88,9 @@ void main() {
     expect(bill.participant('cat')!.payouts.single.type, 'cash');
     expect(
       textOf(t, const Key('payout-bob')),
-      'Bob: USDC on Base to ${shortForm(bobUsdc)}',
+      'Bob (USDC Base)',
     );
-    expect(textOf(t, const Key('payout-cat')), 'Cat: Cash');
+    expect(textOf(t, const Key('payout-cat')), 'Cat (Cash)');
 
     await openSettle(t);
     expect(
@@ -127,7 +120,11 @@ void main() {
     expect(types, ['zec', 'swap']);
     expect(
       textOf(t, const Key('payout-bob')),
-      'Bob: ZEC to ${shortForm(mainSapling4)}',
+      'Bob (ZEC)',
+    );
+    expect(
+      book.view(id)!.bill.participant('bob')!.payTo,
+      mainSapling4,
     );
   });
 
@@ -135,12 +132,18 @@ void main() {
     await billsOnScreen(t);
     await t.tap(find.byKey(const Key('newBill')));
     await t.pumpAndSettle();
-    await t.tap(find.byKey(const Key('payKind-usdc0')));
+    await fillNewBill(t, name: 'Trip', me: 'Ann');
+    await t.tap(find.byKey(const Key('addSomeone')));
+    await t.pumpAndSettle();
+    await t.enterText(find.byKey(const Key('someoneName')), 'Bob');
+    await t.tap(find.byKey(const Key('someoneAdd')));
+    await settle(t);
+    await t.tap(find.byKey(const Key('payKind-usdc')));
     await t.pump();
-    await t.tap(find.byKey(const Key('payChain0')));
+    await t.tap(find.byKey(const Key('payChain')));
     await t.pumpAndSettle();
     for (final c in usdcChains) {
-      expect(find.byKey(Key('payChain-${c}0')), findsWidgets, reason: c);
+      expect(find.byKey(Key('payChain-$c')), findsWidgets, reason: c);
     }
     expect(find.text('USDC on Base'), findsWidgets);
   });

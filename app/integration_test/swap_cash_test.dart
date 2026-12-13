@@ -20,7 +20,8 @@ import 'package:splitz_app/ui/bills.dart';
 import 'package:splitz_app/ui/theme.dart';
 import 'package:splitz_host/splitz_host.dart';
 
-import 'pair_settle_test.dart' show enterShown, holdShots, pumpUntil, tapShown, textOf;
+import '../test/paid_by.dart';
+import 'pair_settle_test.dart' show addSomeoneShown, backShown, enterShown, holdShots, pumpUntil, tapShown, textOf;
 
 const bobUsdc = '0x1111111111111111111111111111111111111111';
 
@@ -82,25 +83,12 @@ void main() {
     await enterShown(t, find.byKey(const Key('billName')), 'Goa trip');
     await enterShown(t, find.byKey(const Key('myName')), 'Ann');
     await enterShown(t, find.byKey(const Key('billCurrency')), 'USD');
-    await enterShown(t, find.byKey(const Key('personName0')), 'Bob');
-    await tapShown(t, find.byKey(const Key('payKind-usdc0')));
-    await pumpUntil(t, find.byKey(const Key('payChain0')));
-    await tapShown(t, find.byKey(const Key('payChain0')));
-    await t.pumpAndSettle();
-    await t.tap(find.text('USDC on Base').last);
-    await t.pumpAndSettle();
-    await enterShown(t, find.byKey(const Key('payUsdc0')), bobUsdc);
-    await tapShown(t, find.byKey(const Key('addPerson')));
-    await t.pump();
-    await enterShown(t, find.byKey(const Key('personName1')), 'Cat');
-    await tapShown(t, find.byKey(const Key('payKind-cash1')));
-    await t.scrollUntilVisible(
-      find.byKey(const Key('payChain0')),
-      -200,
-      scrollable: find.byType(Scrollable).first,
-    );
-    await shot(t, '10-new-bill-usdc-cash');
+    await shot(t, '10-new-bill');
     await tapShown(t, find.byKey(const Key('createBill')));
+    await pumpUntil(t, find.byKey(const Key('addSomeone')));
+    await addSomeoneShown(t, 'Bob', const PaidUsdc('USDC on Base', bobUsdc));
+    await addSomeoneShown(t, 'Cat', const PaidCash());
+    await backShown(t);
     await pumpUntil(t, find.text('Goa trip'));
     final id = book.bills.single.id;
     await book.setRate(billId: id, typed: '1391.88');
@@ -115,8 +103,8 @@ void main() {
     await t.pumpAndSettle();
     await t.tap(find.text('Goa trip'));
     await wait(t);
-    expect(textOf(t, const Key('payout-bob')), startsWith('Bob: USDC on Base'));
-    expect(textOf(t, const Key('payout-cat')), 'Cat: Cash');
+    expect(textOf(t, const Key('payout-bob')), 'Bob (USDC Base)');
+    expect(textOf(t, const Key('payout-cat')), 'Cat (Cash)');
     await shot(t, '11-bill-payouts');
 
     await tapShown(t, find.byKey(const Key('openSettle')));

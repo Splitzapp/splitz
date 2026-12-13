@@ -134,7 +134,7 @@ class BillsPanel extends StatelessWidget {
                 onPressed: book.loaded
                     ? () => Navigator.of(context).push(
                         MaterialPageRoute<void>(
-                          builder: (_) => NewBillScreen(book: book),
+                          builder: (_) => NewBillScreen(book: book, controller: controller),
                         ),
                       )
                     : null,
@@ -145,32 +145,7 @@ class BillsPanel extends StatelessWidget {
               child: TextButton(
                 key: const Key('joinBill'),
                 onPressed: book.loaded
-                    ? () => Navigator.of(context).push(
-                        MaterialPageRoute<void>(
-                          builder: (_) => JoinBillScreen(
-                            book: book,
-                            opened: (id, answer) {
-                              final nav = Navigator.of(context);
-                              nav.push(
-                                MaterialPageRoute<void>(
-                                  builder: (_) => BillScreen(
-                                    book: book,
-                                    controller: controller,
-                                    billId: id,
-                                  ),
-                                ),
-                              );
-                              if (answer != null) {
-                                nav.push(
-                                  MaterialPageRoute<void>(
-                                    builder: (_) => AnswerScreen(answer: answer),
-                                  ),
-                                );
-                              }
-                            },
-                          ),
-                        ),
-                      )
+                    ? () => openJoinBill(context, book, controller)
                     : null,
                 child: const Text('Join a bill'),
               ),
@@ -265,8 +240,12 @@ class _BillCard extends StatelessWidget {
 }
 
 class NewBillScreen extends StatefulWidget {
-  const NewBillScreen({super.key, required this.book});
+  const NewBillScreen({super.key, required this.book, this.controller});
   final BillBook book;
+
+  /// When given, the new bill opens in place of this screen, where people
+  /// are added or invited; otherwise this screen closes.
+  final ConnectController? controller;
 
   @override
   State<NewBillScreen> createState() => _NewBillScreenState();
@@ -276,7 +255,6 @@ class _NewBillScreenState extends State<NewBillScreen> {
   final _name = TextEditingController();
   final _me = TextEditingController();
   final _currency = TextEditingController();
-  final List<(TextEditingController, PayoutDraft)> _people = [];
   String? _refusal;
 
   @override
@@ -285,12 +263,7 @@ class _NewBillScreenState extends State<NewBillScreen> {
     _currency.text = defaultCurrency(
       WidgetsBinding.instance.platformDispatcher.locale.toString(),
     );
-    _addPerson();
   }
-
-  void _addPerson() => setState(
-    () => _people.add((TextEditingController(), PayoutDraft())),
-  );
 
   /// True while the bill is being created; a second tap is ignored, so a
   /// double tap creates one bill and pops this screen once.
@@ -300,21 +273,25 @@ class _NewBillScreenState extends State<NewBillScreen> {
     if (_creating) return;
     _creating = true;
     try {
-      await widget.book.createBill(
+      final id = await widget.book.createBill(
         name: _name.text,
         myName: _me.text,
         currency: _currency.text,
-        people: [
-          for (final (n, d) in _people)
-            (n.text, d.kind == PayoutKind.zec ? d.zec.text : ''),
-        ],
-        payoutAt: {
-          for (final (i, (_, d)) in _people.indexed)
-            if (d.kind != PayoutKind.zec) i: d.payout,
-        },
+        people: const [],
       );
       // stays set: the screen is leaving
-      if (mounted) Navigator.of(context).pop();
+      if (!mounted) return;
+      final c = widget.controller;
+      if (c == null) {
+        Navigator.of(context).pop();
+      } else {
+        await Navigator.of(context).pushReplacement(
+          MaterialPageRoute<void>(
+            builder: (_) =>
+                BillScreen(book: widget.book, controller: c, billId: id),
+          ),
+        );
+      }
     } on Exception catch (e) {
       _creating = false;
       if (mounted) setState(() => _refusal = failureWords(e));
@@ -329,10 +306,6 @@ class _NewBillScreenState extends State<NewBillScreen> {
     _name.dispose();
     _me.dispose();
     _currency.dispose();
-    for (final (n, d) in _people) {
-      n.dispose();
-      d.dispose();
-    }
     super.dispose();
   }
 
@@ -341,6 +314,7 @@ class _NewBillScreenState extends State<NewBillScreen> {
     return Scaffold(
       appBar: AppBar(title: const Text('New bill')),
       bottomNavigationBar: BottomActions(
+        notice: _refusal == null ? null : NoticeCard(textKey: const Key('billRefusal'), message: _refusal!, error: true),
         children: [
           FilledButton(
             key: const Key('createBill'),
@@ -356,14 +330,17 @@ class _NewBillScreenState extends State<NewBillScreen> {
             enableIMEPersonalizedLearning: false,
             key: const Key('billName'),
             controller: _name,
-            decoration: const InputDecoration(hintText: 'What is it for?'),
+            decoration: const InputDecoration(
+              labelText: 'What is it for?',
+              hintText: 'Dinner',
+            ),
           ),
           const SizedBox(height: 8),
           TextField(
             enableIMEPersonalizedLearning: false,
             key: const Key('myName'),
             controller: _me,
-            decoration: const InputDecoration(hintText: 'Your name'),
+            decoration: const InputDecoration(labelText: 'Your name on this bill'),
           ),
           const SizedBox(height: 8),
           TextField(
@@ -372,38 +349,14 @@ class _NewBillScreenState extends State<NewBillScreen> {
             controller: _currency,
             textCapitalization: TextCapitalization.characters,
             decoration: const InputDecoration(
-              labelText: 'Currency (ISO code, such as USD or EUR)',
+              labelText: 'Currency',
+              hintText: 'USD',
             ),
           ),
-          const SectionLabel('People you split with'),
-          for (final (i, (n, d)) in _people.indexed) ...[
-            TextField(
-              enableIMEPersonalizedLearning: false,
-              key: Key('personName$i'),
-              controller: n,
-              decoration: const InputDecoration(hintText: 'Name'),
-            ),
-            const SizedBox(height: 8),
-            PayoutPicker(
-              draft: d,
-              tag: '$i',
-              zecKey: Key('personAddress$i'),
-            ),
-            const SizedBox(height: 16),
-          ],
-          Center(
-            child: OutlinedButton(
-              key: const Key('addPerson'),
-              onPressed: _addPerson,
-              child: const Text('Add person'),
-            ),
+          const Note(
+            'Next you add the people you are splitting with, or invite them '
+            'to join from their own phone.',
           ),
-          if (_refusal != null)
-            NoticeCard(
-              textKey: const Key('billRefusal'),
-              message: _refusal!,
-              error: true,
-            ),
         ],
       ),
     );
@@ -430,6 +383,23 @@ class BillScreen extends StatefulWidget {
 
 class _BillScreenState extends State<BillScreen> with BillActions {
   BillBook get book => widget.book;
+
+  /// Asks for a name, then how they are paid, and puts them on the bill in
+  /// one record; cancelling the second question adds them with no way to
+  /// be paid yet.
+  Future<void> _addSomeone(String billId) async {
+    final name = await askName(context);
+    if (name == null || !mounted) return;
+    final payout = await askPayout(
+      context,
+      name: name,
+      initial: const protocol.Payout(type: 'zec', address: ''),
+    );
+    if (!mounted) return;
+    await run(
+      () => book.addPerson(billId: billId, name: name, payout: payout),
+    );
+  }
 
   Future<void> _editAddress(BillView v, String id) async {
     final who = v.bill.participant(id);
@@ -553,6 +523,7 @@ class _BillScreenState extends State<BillScreen> with BillActions {
             ],
           ),
           bottomNavigationBar: BottomActions(
+            notice: refusalCard(),
             children: [
               FilledButton(
                 key: const Key('openAddExpense'),
@@ -601,8 +572,24 @@ class _BillScreenState extends State<BillScreen> with BillActions {
                     chevron: true,
                   ),
                 ),
-              ?refusalCard(),
-              const SectionLabel('People'),
+              Row(
+                children: [
+                  const Expanded(child: SectionLabel('People')),
+                  IconButton(
+                    key: const Key('addSomeone'),
+                    tooltip: 'Add someone',
+                    icon: const Icon(Icons.person_add_alt),
+                    onPressed: busy ? null : () => _addSomeone(v.id),
+                  ),
+                  IconButton(
+                    key: const Key('inviteSomeone'),
+                    tooltip: 'Invite someone',
+                    icon: const Icon(Icons.qr_code),
+                    onPressed: () =>
+                        _push(ShareBillScreen(book: book, billId: v.id)),
+                  ),
+                ],
+              ),
               Wrap(
                 spacing: 8,
                 runSpacing: 8,
@@ -610,19 +597,19 @@ class _BillScreenState extends State<BillScreen> with BillActions {
                   for (final p in v.bill.participants)
                     ActionChip(
                       key: Key(p.id == v.me ? 'person-${p.id}' : 'editAddress-${p.id}'),
-                      label: Text(p.id == v.me ? '${v.nameOf(p.id)} (you)' : v.nameOf(p.id)),
+                      label: Text(
+                        [
+                          v.nameOf(p.id),
+                          if (p.id == v.me) '(you)',
+                          ?payoutTag(p),
+                        ].join(' '),
+                        key: Key('payout-${p.id}'),
+                      ),
                       tooltip: payoutText(p),
                       onPressed: () => _editAddress(v, p.id),
                     ),
                 ],
               ),
-              for (final p in v.bill.participants)
-                Note(
-                  p.id == v.me
-                      ? 'You are paid at: ${payoutText(p)}'
-                      : '${v.nameOf(p.id)}: ${payoutText(p)}',
-                  textKey: Key('payout-${p.id}'),
-                ),
               const SectionLabel('Expenses'),
               if (v.bill.expenses.isEmpty)
                 const Padding(
@@ -710,6 +697,7 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> with BillActions {
       return Scaffold(
         appBar: AppBar(title: const Text('Add expense')),
         bottomNavigationBar: BottomActions(
+          notice: refusalCard(),
           children: [
             FilledButton(
               key: const Key('addExpense'),
@@ -787,10 +775,93 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> with BillActions {
                   _among = next;
                 }),
               ),
-            ?refusalCard(),
           ],
         ),
       );
     },
   );
 }
+
+/// Asks for the name of somebody to add. Answers the trimmed name, or null
+/// when cancelled or left empty.
+Future<String?> askName(BuildContext context) => showDialog<String>(
+  context: context,
+  builder: (_) => const _NameDialog(),
+);
+
+class _NameDialog extends StatefulWidget {
+  const _NameDialog();
+
+  @override
+  State<_NameDialog> createState() => _NameDialogState();
+}
+
+class _NameDialogState extends State<_NameDialog> {
+  final _name = TextEditingController();
+
+  @override
+  void dispose() {
+    _name.dispose();
+    super.dispose();
+  }
+
+  void _done() {
+    final n = _name.text.trim();
+    Navigator.of(context).pop(n.isEmpty ? null : n);
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: const Text('Add someone'),
+    content: TextField(
+      key: const Key('someoneName'),
+      controller: _name,
+      autofocus: true,
+      enableIMEPersonalizedLearning: false,
+      textCapitalization: TextCapitalization.words,
+      decoration: const InputDecoration(hintText: 'Their name'),
+      onSubmitted: (_) => _done(),
+    ),
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.of(context).pop(),
+        child: const Text('Cancel'),
+      ),
+      TextButton(
+        key: const Key('someoneAdd'),
+        onPressed: _done,
+        child: const Text('Add'),
+      ),
+    ],
+  );
+}
+
+/// Opens "Join a bill"; once joined, the bill opens, with the answer to
+/// show whoever shared it by a whole-bill scan on top, if any.
+Future<void> openJoinBill(
+  BuildContext context,
+  BillBook book,
+  ConnectController controller,
+) => Navigator.of(context).push(
+  MaterialPageRoute<void>(
+    builder: (_) => JoinBillScreen(
+      book: book,
+      opened: (id, answer) {
+        final nav = Navigator.of(context);
+        nav.push(
+          MaterialPageRoute<void>(
+            builder: (_) =>
+                BillScreen(book: book, controller: controller, billId: id),
+          ),
+        );
+        if (answer != null) {
+          nav.push(
+            MaterialPageRoute<void>(
+              builder: (_) => AnswerScreen(answer: answer),
+            ),
+          );
+        }
+      },
+    ),
+  ),
+);

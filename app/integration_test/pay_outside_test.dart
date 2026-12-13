@@ -18,7 +18,8 @@ import 'package:splitz_app/src/connect/controller.dart';
 
 import '../test/fake_prices.dart';
 import '../test/fixtures.dart';
-import 'pair_settle_test.dart' show enterShown, pumpUntil, tapShown, textOf;
+import '../test/paid_by.dart';
+import 'pair_settle_test.dart' show addSomeoneShown, backShown, enterShown, pumpUntil, tapShown, textOf;
 
 // A debug build pays on testnet and a profile or release build on mainnet
 // (payNetwork), and a payee on another network cannot be paid.
@@ -47,13 +48,11 @@ void main() {
     await enterShown(t, find.byKey(const Key('billName')), name);
     await enterShown(t, find.byKey(const Key('myName')), 'Ann');
     await enterShown(t, find.byKey(const Key('billCurrency')), 'USD');
-    await enterShown(t, find.byKey(const Key('personName0')), 'Bob');
-    await enterShown(t, find.byKey(const Key('personAddress0')), bobAddress);
-    await tapShown(t, find.byKey(const Key('addPerson')));
-    await t.pump();
-    await enterShown(t, find.byKey(const Key('personName1')), 'Cat');
-    await enterShown(t, find.byKey(const Key('personAddress1')), catAddress);
     await tapShown(t, find.byKey(const Key('createBill')));
+    await pumpUntil(t, find.byKey(const Key('addSomeone')));
+    await addSomeoneShown(t, 'Bob', PaidZec(bobAddress));
+    await addSomeoneShown(t, 'Cat', PaidZec(catAddress));
+    await backShown(t);
     final tile = find.text(name);
     await pumpUntil(t, tile, scroll: true);
     await t.pumpAndSettle();

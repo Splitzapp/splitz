@@ -56,6 +56,12 @@ class _HomeState extends State<Home> {
       listenable: Listenable.merge([controller, book, ?book.prices]),
       builder: (context, _) {
         final c = controller;
+        // Prices past their age are read again, quietly; a failed read
+        // shows as "Prices unavailable" and is not retried by itself.
+        if (book.prices case final p?
+            when p.refreshed && p.error == null && p.stale) {
+          WidgetsBinding.instance.addPostFrameCallback((_) => p.refresh());
+        }
         // Nothing to show yet: the first-open screen.
         if (book.loaded &&
             book.bills.isEmpty &&
@@ -73,11 +79,18 @@ class _HomeState extends State<Home> {
                 onPressed: book.loaded
                     ? () => Navigator.of(context).push(
                         MaterialPageRoute<void>(
-                          builder: (_) => NewBillScreen(book: book),
+                          builder: (_) => NewBillScreen(book: book, controller: controller),
                         ),
                       )
                     : null,
-                child: const Text('New bill'),
+                child: const Text('Start a bill'),
+              ),
+              SecondaryButton(
+                key: const Key('joinBill'),
+                onPressed: book.loaded
+                    ? () => openJoinBill(context, book, controller)
+                    : null,
+                child: const Text('Join a bill'),
               ),
             ],
           ),
@@ -98,9 +111,10 @@ class _HomeState extends State<Home> {
                       padding: EdgeInsets.only(left: 8),
                       child: SplitzLogo(size: 96),
                     ),
-                    // Shown only when prices need attention; a tap retries.
+                    // Shown only when prices could not be read; a tap
+                    // retries. Old prices are read again without a word.
                     if (book.prices case final prices?
-                        when prices.error != null || prices.stale)
+                        when prices.error != null)
                       _PricesChip(prices: prices),
                   ],
                 ),
@@ -431,8 +445,6 @@ class _PricesChip extends StatelessWidget {
           ? 'Prices unavailable'
           : !prices.refreshed
           ? 'Reading prices…'
-          : prices.stale
-          ? 'Prices out of date'
           : 'Prices up to date',
       key: const Key('pricesStatus'),
       style: Theme.of(context).textTheme.bodySmall?.copyWith(
@@ -497,7 +509,7 @@ class _Welcome extends StatelessWidget {
               key: const Key('newBill'),
               onPressed: () => Navigator.of(context).push(
                 MaterialPageRoute<void>(
-                  builder: (_) => NewBillScreen(book: book),
+                  builder: (_) => NewBillScreen(book: book, controller: controller),
                 ),
               ),
               child: const Text('Start your first bill'),
@@ -505,13 +517,20 @@ class _Welcome extends StatelessWidget {
           ),
           SizedBox(
             width: double.infinity,
+            child: SecondaryButton(
+              key: const Key('joinBill'),
+              onPressed: () => openJoinBill(context, book, controller),
+              child: const Text('Join a bill'),
+            ),
+          ),
+          SizedBox(
+            width: double.infinity,
             child: OutlinedButton(
               key: const Key('pair'),
               onPressed: controller.startPairing,
-              child: const Text('Connect a wallet'),
+              child: const Text('Connect a wallet (Optional)'),
             ),
           ),
-          Text('A wallet is optional.', style: muted),
         ],
       ),
       body: SafeArea(

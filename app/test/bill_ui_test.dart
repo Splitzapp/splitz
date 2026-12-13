@@ -15,6 +15,7 @@ import 'package:splitz_host/splitz_host.dart';
 
 import 'bill_book_test.dart' show AddedPerson, bobIsOwed, seeded, txA;
 import 'fixtures.dart';
+import 'new_bill_flow.dart';
 
 String textOf(WidgetTester t, Key k) => (t.widget(find.byKey(k)) as Text).data!;
 
@@ -71,16 +72,15 @@ void main() {
           .text,
       'USD',
     );
-    await t.enterText(find.byKey(const Key('billName')), 'Dinner');
-    await t.enterText(find.byKey(const Key('myName')), 'Ann');
-    await t.enterText(find.byKey(const Key('personName0')), 'Bob');
-    await t.enterText(find.byKey(const Key('personAddress0')), orchardUa2);
-    await t.tap(find.byKey(const Key('addPerson')));
-    await t.pump();
-    await t.enterText(find.byKey(const Key('personName1')), 'Cat');
-    await t.enterText(find.byKey(const Key('personAddress1')), sapling4);
-    await t.tap(find.byKey(const Key('createBill')));
-    await settle(t);
+    await newBillOnScreen(
+      t,
+      name: 'Dinner',
+      me: 'Ann',
+      people: [
+        ('Bob', const PaidZec(orchardUa2)),
+        ('Cat', const PaidZec(sapling4)),
+      ],
+    );
     expect(find.text('Dinner'), findsOneWidget);
 
     await t.tap(find.text('Dinner'));

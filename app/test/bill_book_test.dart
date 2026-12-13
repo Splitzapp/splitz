@@ -10,6 +10,7 @@ import 'package:splitz_app/src/bills/bill_book.dart';
 import 'package:splitz_app/src/bills/prices.dart';
 import 'package:splitz_app/src/bills/sealed_storage.dart';
 import 'package:splitz_app/src/connect/controller.dart' show paymentsPerRequest;
+import 'package:splitz_app/src/connect/native.dart';
 import 'package:splitz_app/src/ffi/zeconnect_ffi.dart' show WalletHello, Network;
 import 'package:splitz_core/host.dart' as splitz;
 import 'package:splitz_core/splitz_core.dart' as protocol;
@@ -1177,6 +1178,179 @@ void main() {
       );
       final ids = book.view(id)!.bill.participants.map((p) => p.id).toSet();
       expect(ids, containsAll(['bob', 'bob-2']));
+    },
+  );
+
+  Future<(BillBook, String)> billOfOne() async {
+    final book = BillBook(
+      storage: InMemoryBillStorage(),
+      secrets: InMemorySecretStore(),
+    );
+    await book.load();
+    final id = await book.createBill(
+      name: 'Goa',
+      myName: 'Ann',
+      currency: 'USD',
+      people: const [],
+    );
+    return (book, id);
+  }
+
+  test('addPerson refuses an empty name and writes nothing', () async {
+    final (book, id) = await billOfOne();
+    await expectLater(
+      book.addPerson(billId: id, name: ''),
+      throwsA(isA<BillRefusal>()),
+    );
+    expect(book.view(id)!.bill.participants, hasLength(1));
+  });
+
+  test('addPerson refuses a name of spaces, and a bill not on the device',
+      () async {
+    final (book, id) = await billOfOne();
+    await expectLater(
+      book.addPerson(billId: id, name: '   '),
+      throwsA(isA<BillRefusal>()),
+    );
+    expect(book.view(id)!.bill.participants, hasLength(1));
+    await expectLater(
+      book.addPerson(billId: 'no-such-bill', name: 'Cat'),
+      throwsA(anything),
+    );
+  });
+
+  test(
+    'addPerson puts somebody on with no way to be paid, each under an id '
+    'of their own; setAddress then says where they are paid',
+    () async {
+      final (book, id) = await billOfOne();
+      final bob = await book.addPerson(billId: id, name: ' Bob ');
+      final bob2 = await book.addPerson(billId: id, name: 'Bob');
+      final odd = await book.addPerson(billId: id, name: '!!');
+      final ann = await book.addPerson(billId: id, name: 'Ann');
+      expect([bob, bob2, odd], ['bob', 'bob-2', 'person']);
+      expect(ann, isNot(book.me));
+      expect(book.view(id)!.bill.participants, hasLength(5));
+      final b = book.view(id)!.bill.participant(bob)!;
+      expect(b.name, 'Bob');
+      expect(b.payTo, isNull);
+      expect(b.payouts, isEmpty);
+      await book.setAddress(billId: id, id: bob, address: orchardUa2);
+      expect(book.view(id)!.bill.participant(bob)!.payTo, orchardUa2);
+    },
+  );
+
+  test(
+    'addPerson with a payout writes one record: no address shows as '
+    'replaced, for a Zcash, USDC or cash payout',
+    () async {
+      final (book, id) = await billOfOne();
+      final bob = await book.addPerson(
+        billId: id,
+        name: 'Bob',
+        payout: const protocol.Payout(type: 'zec', address: orchardUa2),
+      );
+      final cat = await book.addPerson(
+        billId: id,
+        name: 'Cat',
+        payout: const protocol.Payout(
+          type: 'swap',
+          asset: 'USDC',
+          chain: 'base',
+          address: '0x1111111111111111111111111111111111111111',
+        ),
+      );
+      final dan = await book.addPerson(
+        billId: id,
+        name: 'Dan',
+        payout: const protocol.Payout(type: 'cash'),
+      );
+      final v = book.view(id)!;
+      expect(v.bill.participant(bob)!.payTo, orchardUa2);
+      expect(v.bill.participant(cat)!.payouts.single.chain, 'base');
+      expect(v.bill.participant(dan)!.payouts.single.type, 'cash');
+      expect(v.replaced, isEmpty);
+    },
+  );
+
+  test('addPerson refuses a payout it cannot pay, and adds nobody', () async {
+    loadConnectLibrary();
+    final book = BillBook(
+      storage: InMemoryBillStorage(),
+      secrets: InMemorySecretStore(),
+      network: Network.test,
+    );
+    await book.load();
+    final id = await book.createBill(
+      name: 'Goa',
+      myName: 'Ann',
+      currency: 'USD',
+      people: const [],
+    );
+    for (final bad in [
+      const protocol.Payout(type: 'zec', address: ''),
+      const protocol.Payout(type: 'zec', address: transparent7),
+      const protocol.Payout(type: 'swap', asset: 'USDC', chain: '', address: '0x1'),
+    ]) {
+      await expectLater(
+        book.addPerson(billId: id, name: 'Bob', payout: bad),
+        throwsA(isA<BillRefusal>()),
+        reason: '${bad.type} ${bad.address} ${bad.chain}',
+      );
+    }
+    expect(book.view(id)!.bill.participants, hasLength(1));
+  });
+
+  test(
+    'addPerson refuses a TEX address, another asset and a spaced USDC '
+    'address; takes a padded Sapling address and names differing in case',
+    () async {
+      loadConnectLibrary();
+      final book = BillBook(
+        storage: InMemoryBillStorage(),
+        secrets: InMemorySecretStore(),
+        network: Network.test,
+      );
+      await book.load();
+      final id = await book.createBill(
+        name: 'Goa',
+        myName: 'Ann',
+        currency: 'USD',
+        people: const [],
+      );
+      for (final bad in [
+        const protocol.Payout(type: 'zec', address: tex9),
+        const protocol.Payout(
+          type: 'swap',
+          asset: 'DAI',
+          chain: 'base',
+          address: '0x1111111111111111111111111111111111111111',
+        ),
+        const protocol.Payout(
+          type: 'swap',
+          asset: 'USDC',
+          chain: 'base',
+          address: '0x1111 1111111111111111111111111111111111111',
+        ),
+      ]) {
+        await expectLater(
+          book.addPerson(billId: id, name: 'Bob', payout: bad),
+          throwsA(isA<BillRefusal>()),
+          reason: '${bad.type} ${bad.asset} ${bad.address}',
+        );
+      }
+      expect(book.view(id)!.bill.participants, hasLength(1));
+      final bob = await book.addPerson(
+        billId: id,
+        name: 'bob',
+        payout: const protocol.Payout(type: 'zec', address: ' $sapling4 '),
+      );
+      final bob2 = await book.addPerson(billId: id, name: 'BOB');
+      expect([bob, bob2], ['bob', 'bob-2']);
+      final v = book.view(id)!;
+      expect(v.bill.participant(bob)!.payTo, sapling4);
+      expect(v.bill.participant(bob2)!.name, 'BOB');
+      expect(v.replaced, isEmpty);
     },
   );
 

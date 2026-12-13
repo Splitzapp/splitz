@@ -16,6 +16,7 @@ import 'bill_book_test.dart' show seeded;
 import 'bill_ui_test.dart' show settle, tall, textOf, unpaired;
 import 'fake_prices.dart';
 import 'fixtures.dart';
+import 'new_bill_flow.dart';
 
 Future<BillBook> emptyBook() async {
   final book = BillBook(
@@ -132,12 +133,12 @@ void main() {
       // The first bill: once it exists the home is the wallet card and list.
       await t.tap(find.byKey(const Key('newBill')));
       await t.pumpAndSettle();
-      await t.enterText(find.byKey(const Key('billName')), 'Dinner');
-      await t.enterText(find.byKey(const Key('myName')), 'Ann');
-      await t.enterText(find.byKey(const Key('personName0')), 'Bob');
-      await t.enterText(find.byKey(const Key('personAddress0')), orchardUa2);
-      await t.tap(find.byKey(const Key('createBill')));
-      await settle(t);
+      await newBillOnScreen(
+        t,
+        name: 'Dinner',
+        me: 'Ann',
+        people: [('Bob', const PaidZec(orchardUa2))],
+      );
       expect(find.byKey(const Key('welcome')), findsNothing);
       expect(find.byKey(const Key('walletCard')), findsOneWidget);
       expect(find.text('Dinner'), findsOneWidget);
@@ -229,7 +230,7 @@ void main() {
       });
 
       testWidgets(
-        'prices not read yet: the chip says so; no price source: no chip',
+        'prices not read yet: no chip while they are read; no price source: no chip',
         (t) async {
           tall(t);
           final markets = CapturedPrices();
@@ -252,7 +253,7 @@ void main() {
           expect((unread.refreshed, unread.stale), (false, true));
           await t.pumpWidget(app(book, unpaired()));
           await t.pump();
-          expect(textOf(t, const Key('pricesStatus')), 'Reading prices…');
+          expect(find.byKey(const Key('refreshPrices')), findsNothing);
 
           final none = (await t.runAsync(fourBills))!;
           expect(none.prices, isNull);
@@ -265,28 +266,49 @@ void main() {
       );
 
       testWidgets(
-        'prices past LivePrices.liveFor: the chip says out of date; at the bound, none',
+        'prices past LivePrices.liveFor are read again with no chip; at the '
+        'bound, nothing is read',
         (t) async {
           tall(t);
-          final (book, prices, _) = (await t.runAsync(withPrices))!;
+          final (book, prices, markets) = (await t.runAsync(withPrices))!;
+          final first = markets.asked.length;
           now = now.add(LivePrices.liveFor);
           await t.pumpWidget(app(book, unpaired()));
           await t.pumpAndSettle();
-          expect(
-            find.byKey(const Key('refreshPrices')),
-            findsNothing,
-            reason: 'the bound itself is live',
-          );
+          expect(find.byKey(const Key('refreshPrices')), findsNothing);
+          expect(markets.asked.length, first, reason: 'the bound itself is live');
           now = now.add(const Duration(seconds: 1));
           expect(prices.stale, isTrue);
           await t.pumpWidget(const SizedBox());
           await t.pumpWidget(app(book, unpaired()));
-          await t.pumpAndSettle();
-          expect(textOf(t, const Key('pricesStatus')), 'Prices out of date');
+          await settle(t);
+          expect(find.byKey(const Key('refreshPrices')), findsNothing);
+          expect(find.text('Prices out of date'), findsNothing);
+          expect(markets.asked.length, greaterThan(first), reason: 'read again');
+          expect(prices.stale, isFalse);
         },
       );
     },
   );
+
+  for (final withBills in [false, true]) {
+    testWidgets(
+      'Join a bill opens from the ${withBills ? 'home' : 'welcome'} screen',
+      (t) async {
+        tall(t);
+        final book = (await t.runAsync(withBills ? fourBills : emptyBook))!;
+        await t.pumpWidget(app(book, unpaired()));
+        await t.pumpAndSettle();
+        expect(
+          find.byKey(const Key('welcome')),
+          withBills ? findsNothing : findsOneWidget,
+        );
+        await t.tap(find.byKey(const Key('joinBill')));
+        await t.pumpAndSettle();
+        expect(find.byKey(const Key('joinCode')), findsOneWidget);
+      },
+    );
+  }
 
   testWidgets('a closed bill with payments due offers Settle on its card', (
     t,

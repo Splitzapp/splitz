@@ -1904,6 +1904,38 @@ class BillBook extends ChangeNotifier {
     await _refreshAfterRecord();
   });
 
+  /// Puts [name] on [billId] by hand (§14.11), paid by [payout], or with no
+  /// way to be paid yet when it is null: one record, written as them and
+  /// unsigned, under an id no one on the bill holds. Their payout goes in
+  /// that record, so the fold sees no address replaced (§10.3). Joining
+  /// from their own device binds the record to them (§10.7). Returns their
+  /// id.
+  Future<String> addPerson({
+    required String billId,
+    required String name,
+    protocol.Payout? payout,
+  }) => _guard(() async {
+    final n = name.trim();
+    if (n.isEmpty) throw const BillRefusal('Give them a name.');
+    final p = payout == null ? null : _enteredPayout(payout);
+    final folded = await _fold(billId);
+    final id = _idFor(n, {me, for (final q in folded.bill.participants) q.id});
+    // The host's rule for a person added by hand: refused under an id
+    // taken; its entry is replaced by one carrying the payout.
+    addPersonEntry(host: _host, folded: folded, id: id, name: n);
+    await _write(billId, [
+      p == null || p.type == 'zec'
+          ? splitz.joinBill(host: HostAs(_host, id), name: n, payTo: p?.address)
+          : splitz.joinBill(
+              host: HostAs(_host, id),
+              name: n,
+              payouts: [_payoutJson(p)],
+            ),
+    ]);
+    await refresh();
+    return id;
+  });
+
   /// Sets where [id] is paid, for somebody added by name (§14.11).
   Future<void> setAddress({
     required String billId,

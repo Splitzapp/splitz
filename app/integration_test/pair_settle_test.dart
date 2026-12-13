@@ -33,6 +33,7 @@ import 'package:splitz_app/src/connect/native.dart';
 import 'package:splitz_app/src/ffi/zeconnect_ffi.dart';
 
 import '../test/fixtures.dart';
+import '../test/paid_by.dart';
 import '../test/test_wallet.dart';
 
 int unixNow() => DateTime.now().millisecondsSinceEpoch ~/ 1000;
@@ -94,6 +95,44 @@ Future<void> _tapShown(WidgetTester t, Finder f) async {
     fail('${f.describeMatch(Plurality.one)} is disabled');
   }
   await t.tap(f);
+}
+
+/// On a bill's screen: "Add someone" named [name], then how they are paid
+/// in the payout dialog, or Cancel for no way to be paid when [paid] is null.
+Future<void> addSomeoneShown(WidgetTester t, String name, PaidBy? paid) async {
+  await tapShown(t, find.byKey(const Key('addSomeone')));
+  await pumpUntil(t, find.byKey(const Key('someoneName')));
+  await enterShown(t, find.byKey(const Key('someoneName')), name);
+  await tapShown(t, find.byKey(const Key('someoneAdd')));
+  await pumpUntil(t, find.byKey(const Key('saveAddress')));
+  switch (paid) {
+    case null:
+      await tapShown(t, find.text('Cancel'));
+    case PaidZec(:final address):
+      await enterShown(t, find.byKey(const Key('editAddress')), address);
+      await tapShown(t, find.byKey(const Key('saveAddress')));
+    case PaidUsdc(:final chainLabel, :final address):
+      await tapShown(t, find.byKey(const Key('payKind-usdc')));
+      await pumpUntil(t, find.byKey(const Key('payChain')));
+      await tapShown(t, find.byKey(const Key('payChain')));
+      await t.pumpAndSettle();
+      await t.tap(find.text(chainLabel).last);
+      await t.pumpAndSettle();
+      await enterShown(t, find.byKey(const Key('payUsdc')), address);
+      await tapShown(t, find.byKey(const Key('saveAddress')));
+    case PaidCash():
+      await tapShown(t, find.byKey(const Key('payKind-cash')));
+      await t.pumpAndSettle();
+      await tapShown(t, find.byKey(const Key('saveAddress')));
+  }
+  await pumpUntil(t, find.byKey(const Key('addSomeone')));
+  await t.pumpAndSettle();
+}
+
+/// Taps the app bar's back arrow.
+Future<void> backShown(WidgetTester t) async {
+  await tapShown(t, find.byType(BackButton));
+  await t.pumpAndSettle();
 }
 
 /// Waits up to [seconds] for the button [f] to be enabled, then taps it.
@@ -296,7 +335,7 @@ void main() {
     await t.pumpAndSettle();
 
     await tapShown(t, find.byKey(const Key('disconnect')));
-    await pumpUntil(t, find.byKey(const Key('pair')));
+    await pumpUntil(t, find.byKey(const Key('pair')), scroll: true);
     // The record keeps the Revoke frame until it is sent, then is deleted.
     expect(await wallet.nextEvent(), isA<EventRevoked>());
     await t.runAsync(() async {

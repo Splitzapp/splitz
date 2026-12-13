@@ -17,6 +17,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:integration_test/integration_test.dart';
 import 'package:splitz_app/main.dart';
+import 'package:splitz_app/ui/sharing.dart' show ShareCode;
 import 'package:splitz_app/src/bills/bill_book.dart';
 import 'package:splitz_app/src/bills/bill_relay.dart';
 import 'package:splitz_app/src/bills/prices.dart';
@@ -25,7 +26,8 @@ import 'package:splitz_host/splitz_host.dart';
 
 import '../test/fake_prices.dart';
 import '../test/fixtures.dart';
-import 'pair_settle_test.dart' show enterShown, pumpUntil, tapShown, textOf;
+import '../test/paid_by.dart';
+import 'pair_settle_test.dart' show addSomeoneShown, backShown, enterShown, pumpUntil, tapShown, textOf;
 
 const relayOrigin = String.fromEnvironment('SPLITZ_BILL_RELAY');
 
@@ -65,9 +67,10 @@ void main() {
     await enterShown(t, find.byKey(const Key('billName')), name);
     await enterShown(t, find.byKey(const Key('myName')), 'Ann');
     await enterShown(t, find.byKey(const Key('billCurrency')), 'USD');
-    await enterShown(t, find.byKey(const Key('personName0')), 'Dan');
-    await enterShown(t, find.byKey(const Key('personAddress0')), danAddress);
     await tapShown(t, find.byKey(const Key('createBill')));
+    await pumpUntil(t, find.byKey(const Key('addSomeone')));
+    await addSomeoneShown(t, 'Dan', PaidZec(danAddress));
+    await backShown(t);
     final tile = find.text(name);
     await pumpUntil(t, tile, scroll: true);
     await t.pumpAndSettle();
@@ -77,8 +80,12 @@ void main() {
 
     await tapShown(t, find.byKey(const Key('shareBill')));
     await pumpUntil(t, find.byKey(const Key('shareCode')));
-    final code = textOf(t, const Key('shareCode'));
-    expect(code, startsWith('splitz1:'));
+    final code = t.widget<ShareCode>(find.byKey(const Key('shareCode'))).code;
+    // A relay is set, so the screen shows the short invite; the bill
+    // reaches Bob through the relay once Ann has pushed it.
+    expect(code, startsWith('splitz://join?'));
+    await book.syncAll();
+    expect(book.syncError, isNull);
 
     final bob = await peer();
     expect(await bob.joinScanned(code, myName: 'Bob', payTo: bobAddress), id);

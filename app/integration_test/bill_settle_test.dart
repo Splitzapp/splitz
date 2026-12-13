@@ -24,9 +24,10 @@ import 'package:splitz_app/src/ffi/zeconnect_ffi.dart';
 
 import '../test/fake_prices.dart';
 import '../test/fixtures.dart';
+import '../test/paid_by.dart';
 import '../test/test_wallet.dart';
 import 'pair_settle_test.dart'
-    show enterShown, pumpUntil, tapShown, tapWhenEnabled, textOf, unixNow, waitForMailbox;
+    show addSomeoneShown, backShown, enterShown, pumpUntil, tapShown, tapWhenEnabled, textOf, unixNow, waitForMailbox;
 
 /// Pairs, opens a USD bill on screen where I owe Bob and Cat, and returns
 /// the wallet, the book and the bill id, on the bill's screen. The wallet
@@ -88,19 +89,12 @@ Future<String> openOwingBill(
   await enterShown(t, find.byKey(const Key('billName')), name);
   await enterShown(t, find.byKey(const Key('myName')), 'Ann');
   await enterShown(t, find.byKey(const Key('billCurrency')), 'USD');
-  await enterShown(t, find.byKey(const Key('personName0')), 'Bob');
-  await enterShown(t, find.byKey(const Key('personAddress0')), bob);
-  await tapShown(t, find.byKey(const Key('addPerson')));
-  await t.pump();
-  await enterShown(t, find.byKey(const Key('personName1')), 'Cat');
-  await enterShown(t, find.byKey(const Key('personAddress1')), cat);
-  if (dan) {
-    await tapShown(t, find.byKey(const Key('addPerson')));
-    await t.pump();
-    await enterShown(t, find.byKey(const Key('personName2')), 'Dan');
-    await enterShown(t, find.byKey(const Key('personAddress2')), orchardUa3);
-  }
   await tapShown(t, find.byKey(const Key('createBill')));
+  await pumpUntil(t, find.byKey(const Key('addSomeone')));
+  await addSomeoneShown(t, 'Bob', PaidZec(bob));
+  await addSomeoneShown(t, 'Cat', PaidZec(cat));
+  if (dan) await addSomeoneShown(t, 'Dan', const PaidZec(orchardUa3));
+  await backShown(t);
   final tile = find.text(name);
   await pumpUntil(t, tile, scroll: true);
   await t.pumpAndSettle();
@@ -222,7 +216,7 @@ Future<void> disconnect(WidgetTester t) async {
   await t.pageBack();
   await t.pumpAndSettle();
   await tapShown(t, find.byKey(const Key('disconnect')));
-  await pumpUntil(t, find.byKey(const Key('pair')));
+  await pumpUntil(t, find.byKey(const Key('pair')), scroll: true);
 }
 
 void main() {

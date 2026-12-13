@@ -57,9 +57,9 @@ void main() {
     await t.tap(find.byKey(const Key('shareBill')));
     await settle(t);
     expect(find.byKey(const Key('shareQr')), findsOneWidget);
-    expect(textOf(t, const Key('shareKind')), 'This code carries the whole bill.');
-    final code = textOf(t, const Key('shareCode'));
-    expect(code, startsWith('splitz1:'));
+    final shown = t.widget<ShareCode>(find.byKey(const Key('shareCode')));
+    expect(shown.whole, isFalse, reason: 'a relay is set: the short invite');
+    final code = shown.code;
     await t.runAsync(ann.syncAll);
 
     await t.pumpWidget(MaterialApp(key: const Key('bob'), home: Scaffold(body: BillsPanel(book: bob, controller: unpaired()))));
@@ -75,11 +75,9 @@ void main() {
     await t.enterText(find.byKey(const Key('joinAddress')), sapling4);
     await t.tap(find.byKey(const Key('joinScanned')));
     await settle(t);
-    // Joined by the whole-bill scan: the answer for Ann first, then the bill.
-    expect(find.byKey(const Key('answerQr')), findsOneWidget);
-    expect(textOf(t, const Key('answerText')), startsWith('splitzd1:'));
-    await t.pageBack();
-    await settle(t);
+    // Joined by the invite: the bill came through the relay, so there is no
+    // answer for Ann to take; the bill opens.
+    expect(find.byKey(const Key('answerQr')), findsNothing);
     expect(find.byKey(const Key('billHeadline')), findsOneWidget);
     expect(find.text('Dinner'), findsWidgets);
     expect([for (final p in bob.view(id)!.bill.participants) p.name], containsAll(['Ann', 'Bob']));

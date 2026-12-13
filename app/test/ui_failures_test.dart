@@ -143,8 +143,6 @@ void main() {
       await t.enterText(find.byKey(const Key('billName')), 'Trip');
       await t.enterText(find.byKey(const Key('myName')), 'Ann');
       await t.enterText(find.byKey(const Key('billCurrency')), 'USD');
-      await t.enterText(find.byKey(const Key('personName0')), 'Bob');
-      await t.enterText(find.byKey(const Key('personAddress0')), orchardUa2);
       storage.failing = true;
       await t.tap(find.byKey(const Key('createBill')));
       await settle(t);

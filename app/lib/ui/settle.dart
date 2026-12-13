@@ -934,6 +934,7 @@ class _ReceivedScreenState extends State<ReceivedScreen> with BillActions {
       return Scaffold(
         appBar: AppBar(title: const Text('Paid outside')),
         bottomNavigationBar: BottomActions(
+          notice: refusalCard(),
           children: [
             FilledButton(
               key: const Key('recordReceived'),
@@ -1028,7 +1029,6 @@ class _ReceivedScreenState extends State<ReceivedScreen> with BillActions {
               'It is recorded as their payment and settles nothing until you '
               'confirm it on Settle up.',
             ),
-            ?refusalCard(),
           ],
         ),
       );

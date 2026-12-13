@@ -84,58 +84,34 @@ class _ShareBillScreenState extends State<ShareBillScreen> {
   @override
   Widget build(BuildContext context) {
     final s = _shared;
-    final code = s == null ? null : s.whole ?? s.invite;
+    // With a relay the short invite is enough: the bill follows through
+    // the relay. Without one, the code has to carry the whole bill.
+    final whole = s != null && (widget.book.relay == null && s.whole != null);
+    final code = s == null ? null : (whole ? s.whole! : s.invite);
     return Scaffold(
-      appBar: AppBar(title: const Text('Share bill')),
+      appBar: AppBar(title: const Text('Invite')),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
         children: [
           if (_refusal != null)
             NoticeCard(textKey: const Key('shareRefusal'), message: _refusal!, error: true),
           if (code != null) ...[
-            const Note(
-              'Let the other person scan this in Splitz, or send them the code. '
-              'Anyone who sees it can read and add to this bill, for good.',
-              textKey: Key('shareWarning'),
-            ),
-            const SizedBox(height: 12),
-            Center(
-              child: Container(
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(24),
-                ),
-                child: QrImageView(
-                  key: const Key('shareQr'),
-                  data: code,
-                  size: 260,
-                  backgroundColor: Colors.white,
-                ),
-              ),
-            ),
-            const SizedBox(height: 12),
             Note(
-              s!.whole != null
-                  ? 'This code carries the whole bill.'
-                  : 'This code brings the bill through the relay, at its next sync.',
-              textKey: const Key('shareKind'),
+              whole
+                  ? 'Anyone who scans this sees the whole bill and can add to it.'
+                  : 'Anyone who scans this can join the bill and add to it.',
+              textKey: const Key('shareWarning'),
             ),
-            RowCard(
-              child: SelectableText(
-                code,
-                key: const Key('shareCode'),
-                style: const TextStyle(fontFamily: 'monospace', fontSize: 11),
-              ),
-            ),
+            const SizedBox(height: 12),
+            ShareCode(key: const Key('shareCode'), code: code, whole: whole),
             Center(
               child: TextButton(
                 key: const Key('copyShareCode'),
                 onPressed: () => _copy(code),
-                child: const Text('Copy code'),
+                child: const Text('Copy'),
               ),
             ),
-            if (s.whole != null) ...[
+            if (whole) ...[
               const SectionLabel('Their answer'),
               const Note('Once they join, their phone shows an answer code. Paste '
                   'it here so this bill shows them too.'),
@@ -248,6 +224,7 @@ class _JoinBillScreenState extends State<JoinBillScreen> {
   Widget build(BuildContext context) => Scaffold(
         appBar: AppBar(title: const Text('Join a bill')),
         bottomNavigationBar: BottomActions(
+        notice: _refusal == null ? null : NoticeCard(textKey: const Key('joinRefusal'), message: _refusal!, error: true),
           children: [
             FilledButton(
               key: const Key('joinScanned'),
@@ -301,8 +278,6 @@ class _JoinBillScreenState extends State<JoinBillScreen> {
               controller: _address,
               decoration: const InputDecoration(hintText: 'Your shielded address, to be paid at'),
             ),
-            if (_refusal != null)
-              NoticeCard(textKey: const Key('joinRefusal'), message: _refusal!, error: true),
           ],
         ),
       );
@@ -478,4 +453,29 @@ class AnswerScreen extends StatelessWidget {
           ],
         ),
       );
+}
+
+/// A share code drawn as a QR image. [code] is what it draws; [whole] says
+/// whether it carries the whole bill or only the invite.
+class ShareCode extends StatelessWidget {
+  const ShareCode({super.key, required this.code, required this.whole});
+  final String code;
+  final bool whole;
+
+  @override
+  Widget build(BuildContext context) => Center(
+    child: Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(24),
+      ),
+      child: QrImageView(
+        key: const Key('shareQr'),
+        data: code,
+        size: 240,
+        backgroundColor: Colors.white,
+      ),
+    ),
+  );
 }

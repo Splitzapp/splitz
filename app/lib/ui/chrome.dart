@@ -19,9 +19,13 @@ const int fieldNoteLines = 6;
 /// The actions at the foot of a screen: centred pills, the first above the
 /// rest, clear of the home indicator.
 class BottomActions extends StatelessWidget {
-  const BottomActions({super.key, required this.children});
+  const BottomActions({super.key, required this.children, this.notice});
 
   final List<Widget> children;
+
+  /// Shown above the actions: a refusal of the action just tapped stays in
+  /// view however far the page is scrolled.
+  final Widget? notice;
 
   /// Lifted by the keyboard's height: a bottom bar is laid out against the
   /// screen's edge, so without this an open keyboard covers the action the
@@ -35,7 +39,7 @@ class BottomActions extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         spacing: 8,
-        children: [for (final c in children) Center(child: c)],
+        children: [?notice, for (final c in children) Center(child: c)],
       ),
     ),
   );
