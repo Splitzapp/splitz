@@ -78,7 +78,27 @@ refuse a screenshot taken while the app is in front.
 **Release signing.** An Android release build is signed only from
 `android/key.properties` (never committed: storeFile, storePassword,
 keyAlias, keyPassword); without it the build stops rather than sign with the
-debug key (`android/app/build.gradle.kts`).
+debug key (`android/app/build.gradle.kts`). The upload key is made once,
+kept outside the repository with a backup, and registered with Play App
+Signing, which keeps the key that signs what users install:
+
+```
+keytool -genkeypair -v -keystore ~/splitz-upload.jks -storetype PKCS12 \
+  -keyalg RSA -keysize 4096 -validity 10000 -alias upload
+```
+
+```
+# app/android/key.properties
+storeFile=/Users/<you>/splitz-upload.jks
+storePassword=<store password>
+keyAlias=upload
+keyPassword=<store password>
+```
+
+A PKCS12 keystore has one password, so `keyPassword` repeats
+`storePassword`. `flutter build appbundle --release` then signs with it;
+`apksigner verify --print-certs` or `keytool -printcert -jarfile` on the
+output shows the upload certificate.
 
 ## 2. Network route
 
