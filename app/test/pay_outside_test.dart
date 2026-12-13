@@ -27,6 +27,16 @@ import 'local_mailbox.dart';
 
 final txA = 'ab' * 32;
 
+/// [AddedPerson] writing a minute ahead: its rejoin orders after the
+/// record the bill was opened with (§10.2 orders by `at` first), never in a
+/// tie broken by entry id.
+class _LaterPerson extends AddedPerson {
+  _LaterPerson(super.me);
+  @override
+  splitz.Clock get now =>
+      () => DateTime.now().add(const Duration(minutes: 1));
+}
+
 /// A USD bill at 1391.88 where Ann (this device) owes Bob (Orchard UA) and
 /// Cat (Sapling) 10.00 each, Dan [danAddress].
 Future<(BillBook, String)> annOwes({
@@ -56,7 +66,7 @@ Future<(BillBook, String)> annOwes({
     // Dan's address as another device may have written it: this device
     // refuses an address it cannot pay at entry, a peer's may not.
     await BillStore(storage).merge(id, [
-      splitz.joinBill(host: AddedPerson('dan'), name: 'Dan', payTo: danAddress),
+      splitz.joinBill(host: _LaterPerson('dan'), name: 'Dan', payTo: danAddress),
     ]);
     await book.refresh();
     expect(book.view(id)!.bill.participant('dan')!.payTo, danAddress);
