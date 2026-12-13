@@ -484,7 +484,7 @@ class OtherLaneLine {
 }
 
 /// A debt owed in another asset, sent to the paired wallet as a swap
-/// payment request (CONNECT §6.6): the wallet quotes, pays the deposit and
+/// payment request (SWAP §2): the wallet quotes, pays the deposit and
 /// holds the refund. Stored before the request is sealed, so a deposit the
 /// wallet sends is never left without a record of what it settles; the
 /// bill holds every other send to it until the wallet's answer resolves it.
@@ -545,7 +545,7 @@ class SwapSend {
   final String? reference;
 
   /// The id a swap payment record is written under: the provider's
-  /// reference, or the deposit address when that is its id (CONNECT §6.6).
+  /// reference, or the deposit address when that is its id (SWAP §2).
   String? get paymentReference {
     final r = reference;
     if (r != null && r.isNotEmpty) return r;
@@ -2340,7 +2340,7 @@ class BillBook extends ChangeNotifier {
 
   /// Asks the paired wallet to pay [to] what this device owes them in the
   /// asset and on the chain of their first payout, through a swap of the
-  /// wallet's choosing (CONNECT §6.6): exactly the debt at the bill's rate
+  /// wallet's choosing (SWAP §2): exactly the debt at the bill's rate
   /// in zatoshi (§7, §9.2) is sent to the deposit. Only to a wallet that
   /// declared `swaps`. The bill is closed first when this device created
   /// it (§14.9). Refused while a send from the bill is unresolved.

@@ -2,7 +2,8 @@
 
 Status: draft for external audit. Covers the Splitz app (`app/`, specified
 in `docs/APP.md`, cited APP §n) and the zeconnect protocol and servers it
-uses (the zeconnect repository, spec `docs/CONNECT.md`, cited CONNECT §n).
+uses (the zeconnect repository, spec `docs/CONNECT.md`, cited CONNECT §n,
+and its swap extension `docs/SWAP.md`, cited SWAP §n).
 Paths under `app/` are relative to this repository; paths under
 `zeconnect/` are relative to the zeconnect repository. A cell that names no source reads "none found".
 
@@ -158,9 +159,9 @@ Boundaries: (B1) offer channel A→W; (B2) device ↔ relay over Tor+TLS;
 
 | Threat | Mitigation (source) | Residual risk |
 |---|---|---|
-| T: wrong chain or asset delivered | asset+chain matched together, exactly one (CONNECT §6.6 rule 3); chains listed exactly once (APP §9) | USDC address shape unchecked by the app (APP §9) |
-| R: swap recorded as paid on ZEC leg only | confirmed by recipient (CONNECT §6.6 result; APP §9) | deposit address, provider, reference are the wallet's word (CONNECT §8) |
-| I: deposit public | person told on screen (APP §9 step 3; CONNECT §6.6 rule 6) | see §6 G6 |
+| T: wrong chain or asset delivered | asset+chain matched together, exactly one (SWAP §2 rule 3); chains listed exactly once (APP §9) | USDC address shape unchecked by the app (APP §9) |
+| R: swap recorded as paid on ZEC leg only | confirmed by recipient (SWAP §2 result; APP §9) | deposit address, provider, reference are the wallet's word (CONNECT §8) |
+| I: deposit public | person told on screen (APP §9 step 3; SWAP §2 rule 6) | see §6 G6 |
 | D: provider down / quote expires | refund to the person's shielded address (APP §9 step 1) | refund depends on the provider |
 
 ## 5. LINDDUN
@@ -171,7 +172,7 @@ Boundaries: (B1) offer channel A→W; (B2) device ↔ relay over Tor+TLS;
 | Linkability: client to mailbox ids | OHTTP relay + separate operator (CONNECT §3) + Tor (APP §2) | same operator today [deployment]: Tor alone hides the app's IP; the wallet's IP is hidden only if the wallet uses an anonymising route (CONNECT §3.1 "SHOULD") |
 | Linkability: swap deposit to payout | none (public by design) | anyone with the public quote can match deposit and payout (CONNECT §8) |
 | Identifiability: app user to relay | Tor in release, no toggle (APP §2; `main.dart`) | debug builds send direct (`main.dart`) |
-| Identifiability: payee to swap provider | Splitz contacts no swap provider (APP §9) | the paired wallet's provider learns amount and payout address from the wallet's quote (CONNECT §6.6) |
+| Identifiability: payee to swap provider | Splitz contacts no swap provider (APP §9) | the paired wallet's provider learns amount and payout address from the wallet's quote (SWAP §2) |
 | Non-repudiation: session frames | symmetric AEAD keys shared by both ends (CONNECT §5.2), so a frame is not proof to a third party | none found |
 | Non-repudiation: bill entries | none found | entries are signed with the Ed25519 identity (APP §1, §11 `SplitsSigner`); a participant holding a log can show another's signed entry |
 | Detectability: new pairing | none | message-1 frames distinguishable (CONNECT §8) |
@@ -217,7 +218,7 @@ Boundaries: (B1) offer channel A→W; (B2) device ↔ relay over Tor+TLS;
   from choosing its nonce after seeing the other's (the model shows only
   that equal whole codes mean one root, with the offer seen or not, and a
   control that a code without `pkA` and `pkE` loses this); Revoke (§5.4);
-  SwapPayment (§6.6); TxStatus
+  SwapPayment (SWAP §2); TxStatus
   beyond the shared query shape; out-of-order delivery and `MAX_SKIP`;
   multiple sessions per wallet; the same-device handoff; X-Wing's hybrid
   structure (one abstract IND-CCA KEM, `connect.pv`); privacy properties
@@ -232,7 +233,7 @@ Boundaries: (B1) offer channel A→W; (B2) device ↔ relay over Tor+TLS;
   RekeyOffer waits up to 14 days (CONNECT §5.3). Whoever reads both
   `store.key` and the store file learns what the running mailbox holds:
   sealed frames, ids and PUT times.
-- **G6 USDC deposit publicity** (APP §9; CONNECT §6.6,
+- **G6 USDC deposit publicity** (APP §9; SWAP §2,
   §8): the ZEC deposit address is transparent; amount and timing are public
   and linkable to the payout. The provider also learns the recipient and
   the payer's refund address.

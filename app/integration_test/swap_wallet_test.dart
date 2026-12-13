@@ -1,5 +1,5 @@
 // On a simulator or emulator: Bob is owed in USDC on Base and the connected
-// wallet declared `swaps` (CONNECT §6.6). The settle screen's swap sheet
+// wallet declared `swaps` (SWAP §2). The settle screen's swap sheet
 // asks the wallet to run the swap; the test plays the wallet with the same
 // binding (test/test_wallet.dart) over the mailbox on the development
 // machine, answers broadcast, and the swap payment is recorded on screen.

@@ -21,7 +21,7 @@ class TestWallet {
   /// The `walletName` this wallet declares (CONNECT §6.1).
   final String name;
 
-  /// Declares `swaps` (CONNECT §6.1, §6.6).
+  /// Declares `swaps` (CONNECT §6.1; SWAP §2).
   final bool swaps;
 
   /// The network this wallet declares (CONNECT §6.1).
@@ -161,7 +161,7 @@ class TestWallet {
     return ev;
   }
 
-  /// Answers a swap payment request (CONNECT §6.6); the binding refuses an
+  /// Answers a swap payment request (SWAP §2); the binding refuses an
   /// answer that breaks its rules.
   Future<void> answerSwap(
     Uint8List requestId,

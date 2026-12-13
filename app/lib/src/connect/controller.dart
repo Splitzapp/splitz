@@ -212,7 +212,7 @@ class TrackedRequest {
   /// Empty for a request restored from storage: the session keeps only ids.
   final List<PaymentSpec> payments;
 
-  /// The swap payment this request asks for (CONNECT §6.6); null for a
+  /// The swap payment this request asks for (SWAP §2); null for a
   /// payment request, and for a request restored from storage.
   final SwapPaymentSpec? swap;
 
@@ -379,7 +379,7 @@ class ConnectController extends ChangeNotifier {
   /// next start, so the handler must be idempotent.
   Future<void> Function(PaymentResult result)? onResult;
 
-  /// Told of every swap payment result (CONNECT §6.6) at least once, as
+  /// Told of every swap payment result (SWAP §2) at least once, as
   /// [onResult].
   Future<void> Function(SwapPaymentResult result)? onSwapResult;
 
@@ -813,7 +813,7 @@ class ConnectController extends ChangeNotifier {
   }
 
   /// Asks the wallet to pay [swap] through a swap of its own choosing
-  /// (CONNECT §6.6): exactly `zat` sent, the recipient paid in `asset` on
+  /// (SWAP §2): exactly `zat` sent, the recipient paid in `asset` on
   /// `chain`. Only to a wallet that declared `swaps`; the core refuses it
   /// otherwise. As [requestPayment]: [onSealed] has the request id before
   /// its frame can be sent, and a refusal comes back as words.
@@ -886,7 +886,7 @@ class ConnectController extends ChangeNotifier {
     }
   }
 
-  /// Whether the paired wallet takes swap payment requests (CONNECT §6.6).
+  /// Whether the paired wallet takes swap payment requests (SWAP §2).
   bool get takesSwaps => phase == Phase.paired && (wallet?.swaps ?? false);
 
   Future<void> retry(TrackedRequest r) => _send(r);

@@ -3,7 +3,8 @@
 This document specifies the standalone Splitz app (`app/`). It applies the
 Splitz Bill Protocol (`protocol/SPEC.md`, cited as
 SPEC §n) and zeconnect (`docs/CONNECT.md` in the zeconnect repository, cited
-as CONNECT §n) to an app that
+as CONNECT §n; its swap extension `docs/SWAP.md`, cited as SWAP §n) to an
+app that
 holds no spending key. It does not restate either document. Where this app
 departs from a sentence in either, the sentence is named and the override
 stated.
@@ -707,7 +708,7 @@ recipient is reported `payout_not_zec` by the obligation and gets its own
 row on the settle screen (`BillView.swapsToPay`, `cashToPay`) instead of an
 unpayable notice; the request carries everybody paid in ZEC (§4).
 
-**Swaps are the wallet's (CONNECT §6.6).** Splitz contacts no swap
+**Swaps are the wallet's (SWAP §2).** Splitz contacts no swap
 provider: no quote, no deposit address, no status. A "You → Bob" row
 reading "In USDC on Base, by a swap from ZEC" opens `SwapSheet`. Without a
 paired wallet that declared `swaps` (`ConnectController.takesSwaps`) the
@@ -764,7 +765,7 @@ Overrides:
 
 - CONNECT §6.2 rule 1 / §4 "Shielded only": the deposit is a transparent
   output. It never goes through a zeconnect payment request, which refuses
-  it; only a wallet that declared `swaps` is asked to run the swap (§6.6,
+  it; only a wallet that declared `swaps` is asked to run the swap (SWAP §2,
   above), and no Zcash address is sent.
 - SPEC §15.7's quote and status steps are the wallet's, not this app's.
 - SPEC §14.10, one transaction for a request and a swap: not offered; the

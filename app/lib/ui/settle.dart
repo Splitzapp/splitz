@@ -724,7 +724,7 @@ class _SettleScreenState extends State<SettleScreen> with BillActions {
       ),
   ];
 
-  /// A swap sent to the paired wallet and not yet resolved (CONNECT §6.6):
+  /// A swap sent to the paired wallet and not yet resolved (SWAP §2):
   /// what is known of it, a question to the wallet, and a way to clear it on
   /// the person's word.
   List<Widget> _heldSwap(BillView v) {
@@ -1275,7 +1275,7 @@ String? clearWords(WalletAnswer a) => switch (a) {
   WalletAnswer.builtUnsent => null,
 };
 
-/// Pays one person who asked for USDC (CONNECT §6.6): the connected
+/// Pays one person who asked for USDC (SWAP §2): the connected
 /// wallet, when it declared `swaps`, quotes, pays the deposit and holds the
 /// refund, and its answer records the payment. Splitz asks no swap provider
 /// itself; without such a wallet the sheet says how else they can be paid.

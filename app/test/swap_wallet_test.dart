@@ -1,4 +1,4 @@
-// A USDC debt paid by the connected wallet's own swap (CONNECT §6.6),
+// A USDC debt paid by the connected wallet's own swap (SWAP §2),
 // through the real core and mailbox: the request carries exactly the debt
 // in zatoshi at the bill's rate, the wallet's answer records the payment or
 // clears the send, and a held send blocks paying again.
