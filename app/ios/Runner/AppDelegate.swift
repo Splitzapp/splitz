@@ -3,6 +3,10 @@ import UIKit
 
 @main
 @objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate {
+  /// The engine holds scene delegates weakly (`addSceneDelegate`); this
+  /// keeps the return-link handler alive for the life of the app.
+  private var returnLinks: ReturnLinks?
+
   override func application(
     _ application: UIApplication,
     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?
@@ -14,7 +18,9 @@ import UIKit
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
     if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "WalletHandoff") {
       let channel = WalletHandoff.register(messenger: registrar.messenger())
-      registrar.addSceneDelegate(ReturnLinks(channel: channel))
+      let links = ReturnLinks(channel: channel)
+      returnLinks = links
+      registrar.addSceneDelegate(links)
     }
     if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "Storage") {
       Storage.register(messenger: registrar.messenger())
