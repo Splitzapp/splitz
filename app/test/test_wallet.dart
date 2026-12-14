@@ -55,6 +55,7 @@ class TestWallet {
         queries: queries,
         maxPayments: maxPayments,
         swaps: swaps,
+        handoffReturn: false,
       ),
     );
     final scanned = p.offer();

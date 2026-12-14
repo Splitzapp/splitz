@@ -310,7 +310,7 @@ void main() {
       c.offerText!,
       now,
       const WalletHello(walletName: 'w', network: Network.test, multiRecipient: true,
-          nu63: true, queries: false, maxPayments: 0, swaps: false),
+          nu63: true, queries: false, maxPayments: 0, swaps: false, handoffReturn: false),
     ).offer();
     expect(scanned.route.relay, alias);
     expect(scanned.route.ohttpRelay, aliasRelay);

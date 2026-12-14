@@ -1580,6 +1580,7 @@ void main() {
       queries: false,
       maxPayments: max,
       swaps: false,
+      handoffReturn: false,
     );
     test('the declared max_payments, or none', () {
       expect(paymentsPerRequest(hello(multi: true, max: 2)), 2);

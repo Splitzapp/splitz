@@ -464,7 +464,7 @@ class ConnectController extends ChangeNotifier {
   Future<void> _saving = Future.value();
 
   /// No app-side cap below the money range; the wallet's own limits apply.
-  static const appHello = AppHello(appName: 'Splitz', maxZat: 2100000000000000);
+  static const appHello = AppHello(appName: 'Splitz', maxZat: 2100000000000000, returnLink: null);
 
   /// Reads the saved session from the store, with no mailbox call: the
   /// phase, wallet and pending requests are known before the network is

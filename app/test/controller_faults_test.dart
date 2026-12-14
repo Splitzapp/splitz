@@ -42,7 +42,8 @@ const hello = WalletHello(
     nu63: true,
     queries: false,
     maxPayments: 0,
-    swaps: false);
+    swaps: false,
+    handoffReturn: false);
 
 void main() {
   late LocalMailbox server;
