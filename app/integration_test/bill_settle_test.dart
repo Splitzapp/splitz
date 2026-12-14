@@ -227,7 +227,7 @@ void main() {
       200,
       scrollable: find.byType(Scrollable).first,
     );
-    expect(textOf(t, const Key('payment0')), contains(hexOf(txid)));
+    expect(textOf(t, const Key('payment0')), contains('(tx ${hexOf(txid).substring(0, 12)}…)'));
     expect(textOf(t, const Key('payment0')), contains('USD'));
     expect(textOf(t, const Key('payment0')), contains('unconfirmed'));
 
