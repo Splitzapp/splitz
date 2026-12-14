@@ -64,6 +64,48 @@ void main() {
       expect(registryForBuild(release: false), same(walletRegistry), reason: 'no define in tests');
     });
 
+    test('a dev Vizor link host is taken only outside release, and only as a '
+        'bare https origin', () {
+      const host = 'https://splitz.fyi';
+      final dev = registryForBuild(release: false, devVizorLink: host);
+      expect(dev.single.iosLinkPrefix, 'https://splitz.fyi/zeconnect/pair');
+      expect(dev.single.iosLinkConfirmed, isTrue);
+      expect(dev.single.androidCertSha256, isEmpty, reason: 'the link does not stand in for a certificate');
+      expect(registryForBuild(release: true, devVizorLink: host), same(walletRegistry));
+      for (final bad in [
+        '',
+        'http://splitz.fyi',
+        'https://Splitz.fyi',
+        'https://splitz.fyi/',
+        'https://splitz.fyi/x',
+        'https://splitz.fyi:443',
+        'https://user@splitz.fyi',
+        'https://splitz.fyi?x',
+        'https://splitz.fyi#x',
+        'splitz.fyi',
+      ]) {
+        expect(registryForBuild(release: false, devVizorLink: bad), same(walletRegistry), reason: bad);
+        expect(iosReturnForBuild(release: false, devVizorLink: bad), isFalse, reason: bad);
+      }
+      expect(devVizorPairPrefix('https://link-dev.vizor.cash'), 'https://link-dev.vizor.cash/zeconnect/pair');
+    });
+
+    test('a dev Vizor certificate and link host apply together', () {
+      final d = 'cd' * 32;
+      final dev = registryForBuild(release: false, devVizorCert: d, devVizorLink: 'https://splitz.fyi');
+      expect(dev.single.androidCertSha256, [d]);
+      expect(dev.single.iosLinkPrefix, 'https://splitz.fyi/zeconnect/pair');
+      expect(dev.single.takesTurns, vizor.takesTurns);
+    });
+
+    test('iOS sends the return link only outside release with a dev Vizor link', () async {
+      expect(iosReturnForBuild(release: false, devVizorLink: 'https://splitz.fyi'), isTrue);
+      expect(iosReturnForBuild(release: true, devVizorLink: 'https://splitz.fyi'), isFalse);
+      expect(iosReturnForBuild(release: false), isFalse, reason: 'no define in tests');
+      expect(await WalletHandoff(platform: HandoffPlatform.ios, iosReturn: true).handoffReturnLink(), returnLink);
+      expect(await WalletHandoff(platform: HandoffPlatform.ios).handoffReturnLink(), isNull);
+    });
+
     test('every Android certificate digest is 64 lower-case hex digits', () {
       for (final w in walletRegistry) {
         for (final c in w.androidCertSha256) {

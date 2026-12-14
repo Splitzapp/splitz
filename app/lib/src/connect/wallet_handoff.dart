@@ -101,18 +101,29 @@ const walletRegistry = <WalletEntry>[vizor];
 /// The registry this build offers. A build other than release also takes
 /// `--dart-define=SPLITZ_DEV_VIZOR_CERT=<64 lower-case hex digits>`, the
 /// signing-certificate digest of a locally built Vizor, so a device test
-/// can hand it an offer; a release build ignores it.
-List<WalletEntry> registryForBuild({required bool release, String devVizorCert = _devVizorCert}) {
-  if (release || !RegExp(r'^[0-9a-f]{64}$').hasMatch(devVizorCert)) return walletRegistry;
+/// can hand it an offer on Android; and
+/// `--dart-define=SPLITZ_DEV_VIZOR_LINK=https://<host>`, the link host a
+/// locally built Vizor claims (its `VIZOR_DEEPLINK_HOST`), so the iOS button
+/// opens `https://<host>/zeconnect/pair` ([devVizorPairPrefix]). A release
+/// build ignores both.
+List<WalletEntry> registryForBuild({
+  required bool release,
+  String devVizorCert = _devVizorCert,
+  String devVizorLink = _devVizorLink,
+}) {
+  if (release) return walletRegistry;
+  final cert = RegExp(r'^[0-9a-f]{64}$').hasMatch(devVizorCert) ? devVizorCert : null;
+  final prefix = devVizorPairPrefix(devVizorLink);
+  if (cert == null && prefix == null) return walletRegistry;
   return [
     for (final w in walletRegistry)
       if (w == vizor)
         WalletEntry(
           name: w.name,
           androidPackage: w.androidPackage,
-          iosLinkPrefix: w.iosLinkPrefix,
-          iosLinkConfirmed: w.iosLinkConfirmed,
-          androidCertSha256: [devVizorCert],
+          iosLinkPrefix: prefix ?? w.iosLinkPrefix,
+          iosLinkConfirmed: prefix != null || w.iosLinkConfirmed,
+          androidCertSha256: cert == null ? w.androidCertSha256 : [cert],
           takesTurns: w.takesTurns,
         )
       else
@@ -120,7 +131,23 @@ List<WalletEntry> registryForBuild({required bool release, String devVizorCert =
   ];
 }
 
+/// `<origin>/zeconnect/pair` when [origin] is `https://<host>` with nothing
+/// after the host and the result is a link prefix ([isLinkPrefix]: lower-case
+/// host, no port); null otherwise.
+String? devVizorPairPrefix(String origin) {
+  if (!RegExp(r'^https://[^/?#@:]+$').hasMatch(origin)) return null;
+  final prefix = '$origin/zeconnect/pair';
+  return isLinkPrefix(prefix) ? prefix : null;
+}
+
+/// Whether this build sends [returnLink] in an iOS hand-off: once a device
+/// has opened it here ([iosReturnLinkConfirmed]), or in a build other than
+/// release that names a Vizor link host ([registryForBuild]).
+bool iosReturnForBuild({required bool release, String devVizorLink = _devVizorLink}) =>
+    iosReturnLinkConfirmed || (!release && devVizorPairPrefix(devVizorLink) != null);
+
 const _devVizorCert = String.fromEnvironment('SPLITZ_DEV_VIZOR_CERT');
+const _devVizorLink = String.fromEnvironment('SPLITZ_DEV_VIZOR_LINK');
 
 final _linkPrefix = RegExp(
     r'^https://[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*(/[A-Za-z0-9._~-]+)+$');
@@ -166,6 +193,7 @@ class WalletHandoff {
   WalletHandoff({
     required this.platform,
     this.registry = walletRegistry,
+    this.iosReturn = iosReturnLinkConfirmed,
     MethodChannel channel = const MethodChannel(channelName),
   }) : _channel = channel {
     if (platform != HandoffPlatform.none) {
@@ -182,12 +210,16 @@ class WalletHandoff {
                 _ => HandoffPlatform.none,
               },
         registry: registryForBuild(release: kReleaseMode),
+        iosReturn: iosReturnForBuild(release: kReleaseMode),
       );
 
   static const channelName = 'app.splitz/wallet_handoff';
 
   final HandoffPlatform platform;
   final List<WalletEntry> registry;
+
+  /// Whether an iOS hand-off carries [returnLink] ([iosReturnForBuild]).
+  final bool iosReturn;
   final MethodChannel _channel;
 
   /// Told of each return a wallet hands back (§2.2).
@@ -222,11 +254,11 @@ class WalletHandoff {
   /// The `return_link` to send in a pairing handed to a wallet on this
   /// device, or null when the wallet could not return here (§2.2): Android
   /// before API 34 cannot share this app's identity with the wallet, and
-  /// iOS until [iosReturnLinkConfirmed].
+  /// iOS unless [iosReturn].
   Future<String?> handoffReturnLink() async {
     switch (platform) {
       case HandoffPlatform.ios:
-        return iosReturnLinkConfirmed ? returnLink : null;
+        return iosReturn ? returnLink : null;
       case HandoffPlatform.none:
         return null;
       case HandoffPlatform.android:
