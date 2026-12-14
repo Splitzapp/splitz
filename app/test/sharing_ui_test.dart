@@ -150,7 +150,63 @@ void main() {
     await settle(t);
     expect(find.byKey(const Key('billHeadline')), findsOneWidget);
     expect(ann.view(id)!.bill.participant('bob'), isNull);
-    expect(find.byKey(const Key('billMenu')), findsNothing, reason: 'nothing left to merge on an open bill');
+    await t.tap(find.byKey(const Key('billMenu')));
+    await settle(t);
+    expect(find.byKey(const Key('menuMerge')), findsNothing, reason: 'nothing left to merge');
+    expect(find.byKey(const Key('closeBill')), findsOneWidget, reason: 'the creator may still close it');
+  });
+
+  testWidgets('a creator owed money and owing nothing closes the bill from the menu', (t) async {
+    tall(t);
+    final relay = InMemorySplitsRelay();
+    final ann = await device(t, relay);
+    final bob = await device(t, relay);
+    final id = (await t.runAsync(() async {
+      final id = await ann.createBill(name: 'Dinner', myName: 'Ann', currency: 'USD', people: const []);
+      final invite = (await ann.shareBill(id)).invite;
+      await ann.syncAll();
+      await bob.joinScanned(invite, myName: 'Bob', payTo: orchardUa2);
+      await bob.syncAll();
+      await ann.syncAll();
+      await ann.addExpense(billId: id, paidBy: ann.me, amount: '10', among: {ann.me, bob.me});
+      await ann.syncAll();
+      await bob.syncAll();
+      return id;
+    }))!;
+    expect(ann.view(id)!.closed, isFalse);
+    expect(ann.view(id)!.toPay, isEmpty, reason: 'Ann owes nothing: no pay action would close it');
+
+    // Bob, who did not create the bill, is offered no close.
+    await t.pumpWidget(MaterialApp(home: BillScreen(book: bob, controller: unpaired(), billId: id)));
+    await settle(t);
+    if (find.byKey(const Key('billMenu')).evaluate().isNotEmpty) {
+      await t.tap(find.byKey(const Key('billMenu')));
+      await settle(t);
+    }
+    expect(find.byKey(const Key('closeBill')), findsNothing);
+
+    await t.pumpWidget(MaterialApp(home: BillScreen(book: ann, controller: unpaired(), billId: id)));
+    await settle(t);
+    await t.tap(find.byKey(const Key('billMenu')));
+    await settle(t);
+    expect(find.byKey(const Key('reopen')), findsNothing, reason: 'an open bill is not reopened');
+    await t.tap(find.byKey(const Key('closeBill')));
+    await settle(t);
+    expect(ann.view(id)!.closed, isTrue);
+    expect(find.byKey(const Key('closedNotice')), findsOneWidget);
+
+    // Closed: the menu offers Reopen, not Close.
+    await t.tap(find.byKey(const Key('billMenu')));
+    await settle(t);
+    expect(find.byKey(const Key('closeBill')), findsNothing);
+    expect(find.byKey(const Key('reopen')), findsOneWidget);
+
+    // Bob can now pay: his settle screen no longer waits for the close.
+    await t.runAsync(() async {
+      await ann.syncAll();
+      await bob.syncAll();
+    });
+    expect(bob.view(id)!.closed, isTrue);
   });
 
   testWidgets('no relay: Ann takes Bob\'s answer on her share screen', (t) async {

@@ -468,7 +468,7 @@ class _BillScreenState extends State<BillScreen> with BillActions {
                 icon: const Icon(Icons.ios_share),
                 onPressed: () => _push(ShareBillScreen(book: book, billId: v.id)),
               ),
-              if ((v.closed && v.iCreated) ||
+              if (v.iCreated ||
                   v.canRecordFrom.isNotEmpty ||
                   _mergeOffered(v) ||
                   book.joinedByScan(v.id))
@@ -485,6 +485,8 @@ class _BillScreenState extends State<BillScreen> with BillActions {
                             billId: v.id,
                           ),
                         );
+                      case 'close':
+                        run(() => book.close(v.id));
                       case 'reopen':
                         run(() => book.reopen(v.id));
                       case 'merge':
@@ -511,6 +513,14 @@ class _BillScreenState extends State<BillScreen> with BillActions {
                         key: Key('menuAnswer'),
                         value: 'answer',
                         child: Text('Show your answer again'),
+                      ),
+                    // Paying waits for the close (SPEC §10.9); a creator who
+                    // owes nothing closes the bill here.
+                    if (!v.closed && v.iCreated)
+                      const PopupMenuItem(
+                        key: Key('closeBill'),
+                        value: 'close',
+                        child: Text('Close for settling'),
                       ),
                     if (v.closed && v.iCreated)
                       const PopupMenuItem(
