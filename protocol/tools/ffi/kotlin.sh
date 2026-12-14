@@ -34,17 +34,20 @@ sha256_ok() { # sha256_ok SHA256 FILE
 }
 # fetch URL SHA256 NAME: prints the path of the cached, checked file. A
 # connection that delivers nothing for 5 min is dropped; a slow one runs to
-# the end. Each of five attempts, and the next run, resumes NAME.part where
+# the end. Attempts are FETCH_DELAY s apart (default 15), doubling each time
+# (15, 30, 60, 120: 225 s), so a host that answers 429 for a minute is
+# outlasted. Each of five attempts, and the next run, resumes NAME.part where
 # the last stopped; a server that refuses the range (HTTP error 22, range
 # error 33) gets a fresh start. A file whose checksum does not match is
 # deleted and fetched once more from nothing (a stale NAME.part may have been
 # resumed); a second mismatch is refused.
 fetch() {
-  local url="$1" sha="$2" dest="$downloads/$3" i rc pass
+  local url="$1" sha="$2" dest="$downloads/$3" i rc pass delay
   mkdir -p "$downloads"
   if [ -f "$dest" ] && sha256_ok "$sha" "$dest"; then echo "$dest"; return 0; fi
   for pass in 1 2; do
     if ! { [ -f "$dest.part" ] && sha256_ok "$sha" "$dest.part"; }; then
+      delay="${FETCH_DELAY:-15}"
       for i in 1 2 3 4 5; do
         rc=0
         curl -sSfL --connect-timeout 30 --speed-limit 1 --speed-time 300 -C - \
@@ -52,7 +55,8 @@ fetch() {
         [ "$rc" -eq 0 ] && break
         case "$rc" in 22|33) rm -f "$dest.part" ;; esac
         [ "$i" -eq 5 ] && { echo "download failed (curl $rc): $url" >&2; return 1; }
-        sleep 10
+        sleep "$delay"
+        delay=$((delay * 2))
       done
     fi
     if sha256_ok "$sha" "$dest.part"; then mv "$dest.part" "$dest"; echo "$dest"; return 0; fi

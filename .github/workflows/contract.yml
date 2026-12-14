@@ -30,7 +30,7 @@ jobs:
       # Dart from Google's archive, checked against its published SHA-256.
       - timeout-minutes: 10
         run: |
-          curl -sSfL --connect-timeout 30 --speed-limit 1 --speed-time 300 --retry 5 --retry-all-errors --retry-delay 10 -o "$RUNNER_TEMP/dart.zip" "https://storage.googleapis.com/dart-archive/channels/stable/release/$DART_VERSION/sdk/dartsdk-linux-x64-release.zip"
+          curl -sSfL --connect-timeout 30 --speed-limit 1 --speed-time 300 --retry 5 --retry-all-errors --retry-delay 30 -o "$RUNNER_TEMP/dart.zip" "https://storage.googleapis.com/dart-archive/channels/stable/release/$DART_VERSION/sdk/dartsdk-linux-x64-release.zip"
           echo "52d62f05b007ccb7117cf41c19beda1c87c144b27ea600b16b4c9c8ea8fc8fd4  $RUNNER_TEMP/dart.zip" | sha256sum -c
           unzip -q "$RUNNER_TEMP/dart.zip" -d "$RUNNER_TEMP"
           echo "$RUNNER_TEMP/dart-sdk/bin" >> "$GITHUB_PATH"
