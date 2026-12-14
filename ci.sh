@@ -135,6 +135,7 @@ lane "protocol-web-target" bash -c "set -e; cd '$p/dart'; dart pub get; cd '$p';
 # writes them before the analyzer reads them.
 lane "app-analyze" bash -c "cd '$root/app' && tool/native.sh dart && flutter analyze"
 lane "app-test" bash -c "cd '$root/app' && tool/test.sh"
+lane "app-links" node --test "$root/app/links/test.mjs"
 
 echo "${#pass[@]} passed, ${#fail[@]} failed"
 if [ $(( ${#pass[@]} + ${#fail[@]} )) -eq 0 ]; then echo "no lane matches CI_LANES='$CI_LANES'"; exit 1; fi

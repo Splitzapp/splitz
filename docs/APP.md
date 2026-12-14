@@ -183,8 +183,12 @@ certificates, or the wallet's link, carrying `zeconnect1w`). A wallet that
 cannot be woken ends the pairing (`walletNotWokenWords`). A wake carries
 nothing and is never taken as a return. Only such a wallet is sent the
 return link; any other is handed the offer shown and codes are compared.
-iOS forwards no incoming link to the app yet, so neither the return nor
-the wake reaches it there (`iosReturnLinkConfirmed`).
+On iOS the return link is `https://splitz.fyi/zeconnect/return`, a
+Universal Link the app claims (`applinks:splitz.fyi`) under the association
+`app/links/worker.mjs` serves; `ReturnLinks` passes it to Dart whole. iOS
+sends the return link only once `iosReturnLinkConfirmed` is set, after the
+association is live and a device has opened the link in the app; until
+then an iOS hand-off compares codes.
 
 ## 3. Bills and rates
 

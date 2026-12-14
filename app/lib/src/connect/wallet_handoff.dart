@@ -18,14 +18,14 @@ const returnExtra = 'zeconnect.extra.RETURN';
 /// This app's `return_link` (CONNECT §2.2, §6.1), sent in a pairing handed
 /// to a wallet on this device. On Android the wallet returns by an
 /// explicit intent and never opens it; on iOS it is opened as a Universal
-/// Link, which needs this app's Associated Domains entitlement and the
-/// host's apple-app-site-association: [iosReturnLinkConfirmed].
-const returnLink =
-    'https://splitz-bill-relay.splitzbills.workers.dev/zeconnect/return';
+/// Link, claimed by `ios/Runner/Runner.entitlements` (applinks:splitz.fyi)
+/// and the association `links/worker.mjs` serves: [iosReturnLinkConfirmed].
+/// `ReturnLinks` in `ios/Runner/AppDelegate.swift` passes it here whole.
+const returnLink = 'https://splitz.fyi/zeconnect/return';
 
-/// Whether this app's iOS build claims [returnLink] and its host serves the
-/// apple-app-site-association for it. Until then an iOS hand-off compares
-/// codes (§2.2 is not offered).
+/// Whether iOS opens [returnLink] in this app: the association is served at
+/// splitz.fyi and a device has been seen to open the link here. Until then
+/// an iOS hand-off compares codes (§2.2 is not offered).
 const iosReturnLinkConfirmed = false;
 
 /// The text of a wake (§2.2), as zeconnect's `wake_text()`: the fragment

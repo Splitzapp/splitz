@@ -13,7 +13,8 @@ import UIKit
   func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
     if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "WalletHandoff") {
-      WalletHandoff.register(messenger: registrar.messenger())
+      let channel = WalletHandoff.register(messenger: registrar.messenger())
+      registrar.addSceneDelegate(ReturnLinks(channel: channel))
     }
     if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "Storage") {
       Storage.register(messenger: registrar.messenger())
@@ -29,7 +30,8 @@ import UIKit
 /// iOS never hands it to Safari. A `false` completion means no installed app
 /// claimed the link.
 enum WalletHandoff {
-  static func register(messenger: FlutterBinaryMessenger) {
+  @discardableResult
+  static func register(messenger: FlutterBinaryMessenger) -> FlutterMethodChannel {
     let channel = FlutterMethodChannel(name: "app.splitz/wallet_handoff", binaryMessenger: messenger)
     channel.setMethodCallHandler { call, result in
       guard call.method == "openLink" else {
@@ -47,6 +49,33 @@ enum WalletHandoff {
         result(opened ? "opened" : "notInstalled")
       }
     }
+    return channel
+  }
+}
+
+/// Universal Links this app claims (Runner.entitlements, applinks:splitz.fyi):
+/// a wallet on this phone opens the return link of CONNECT §2.2 to wake this
+/// app or to hand back its answer. The link is passed to Dart whole, as
+/// `returnLink`, which decides what it is; any other link is not this app's.
+/// Only a running app is told: a pairing does not outlive the process, so a
+/// link that launches the app has nothing to return to.
+final class ReturnLinks: NSObject, FlutterSceneLifeCycleDelegate {
+  static let host = "splitz.fyi"
+  static let path = "/zeconnect/return"
+
+  private let channel: FlutterMethodChannel
+
+  init(channel: FlutterMethodChannel) {
+    self.channel = channel
+  }
+
+  func scene(_ scene: UIScene, continue userActivity: NSUserActivity) -> Bool {
+    guard userActivity.activityType == NSUserActivityTypeBrowsingWeb,
+      let url = userActivity.webpageURL,
+      url.scheme == "https", url.host == ReturnLinks.host, url.path == ReturnLinks.path
+    else { return false }
+    channel.invokeMethod("returnLink", arguments: url.absoluteString)
+    return true
   }
 }
 

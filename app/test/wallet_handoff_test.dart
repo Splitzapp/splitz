@@ -1,5 +1,7 @@
 // Same-device pairing (zeconnect CONNECT §2.1): the shipped registry, the
 // Universal Link, the platform call and the "Open in <wallet>" buttons.
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -107,6 +109,22 @@ void main() {
           name: 'Bad', androidPackage: 'a.b', iosLinkPrefix: 'http://x.y/p', iosLinkConfirmed: true);
       expect(() => handoffLink(bad, offer), throwsArgumentError);
     });
+  });
+
+  test('the return link is the one iOS claims, forwards and the association serves', () {
+    final u = Uri.parse(returnLink);
+    expect((u.scheme, u.hasQuery, u.hasFragment), ('https', false, false));
+    final swift = File('ios/Runner/AppDelegate.swift').readAsStringSync();
+    expect(swift, contains('static let host = "${u.host}"'));
+    expect(swift, contains('static let path = "${u.path}"'));
+    final entitlements = File('ios/Runner/Runner.entitlements').readAsStringSync();
+    expect(RegExp(r'<string>applinks:([^<]+)</string>').allMatches(entitlements).map((m) => m[1]),
+        [u.host]);
+    final worker = File('links/worker.mjs').readAsStringSync();
+    expect(worker, contains('{ "/": "${u.path}"'));
+    final pbx = File('ios/Runner.xcodeproj/project.pbxproj').readAsStringSync();
+    expect('CODE_SIGN_ENTITLEMENTS = Runner/Runner.entitlements;'.allMatches(pbx).length, 3,
+        reason: 'Debug, Release and Profile');
   });
 
   group('platform call', () {
