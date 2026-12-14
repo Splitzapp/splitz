@@ -209,6 +209,32 @@ class TestWallet {
     return ev;
   }
 
+  /// The request status query and the transaction status query that one
+  /// "Check with wallet" sends, in whichever order the mailbox hands them
+  /// over (a session takes frames out of order). Anything else among the
+  /// next four events is an error naming what was seen.
+  Future<(EventRequestStatusQuery, EventTxStatusQuery)> nextStatusQueries() async {
+    EventRequestStatusQuery? q;
+    EventTxStatusQuery? tq;
+    final seen = <Event>[];
+    while ((q == null || tq == null) && seen.length < 4) {
+      final ev = await nextEvent();
+      seen.add(ev);
+      switch (ev) {
+        case EventRequestStatusQuery():
+          q = ev;
+        case EventTxStatusQuery():
+          tq = ev;
+        default:
+          throw StateError('expected status queries, got $seen');
+      }
+    }
+    if (q == null || tq == null) {
+      throw StateError('expected both status queries, got $seen');
+    }
+    return (q, tq);
+  }
+
   Future<EventTxStatusQuery> nextTxStatusQuery() async {
     final ev = await nextEvent();
     if (ev is! EventTxStatusQuery) {

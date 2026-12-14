@@ -319,14 +319,8 @@ void main() {
       await pumpUntil(t, find.byKey(const Key('heldTxid')), scroll: true);
       expect(textOf(t, const Key('heldTxid')), 'Transaction ${hexOf(txid)}');
       await tapShown(t, find.byKey(const Key('askWallet')));
-      // On open the app asked once already; answer the latest question.
-      EventRequestStatusQuery? q;
-      for (var i = 0; i < 4; i++) {
-        final ev = await wallet.nextEvent();
-        if (ev is EventRequestStatusQuery) q = ev;
-        if (ev is EventTxStatusQuery) break;
-      }
-      await wallet.answerRequestStatus(q!, RequestState.mined, txid: txid, height: 1200);
+      final (q, _) = await wallet.nextStatusQueries();
+      await wallet.answerRequestStatus(q, RequestState.mined, txid: txid, height: 1200);
       await pumpUntil(t, find.byKey(const Key('awaiting1')), scroll: true);
       expect(book.view(id)!.pending, isNull);
       expect(

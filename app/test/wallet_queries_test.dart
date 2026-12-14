@@ -150,6 +150,34 @@ void main() {
     return (id, req);
   }
 
+  group('the test wallet reads both status queries in either order', () {
+    test('sent request-first, transaction-first, or only one kind', () async {
+      final (c, book, w) = await paired();
+      final (_, req) = await builtUnsent(c, book, w, built: txid);
+      // As "Check with wallet" sends them.
+      expect(await c.queryRequestStatus(req.requestId), isNull);
+      expect(await c.queryTxStatus([txid]), isNull);
+      var (q, tq) = await w.nextStatusQueries();
+      expect(q.requestId, req.requestId);
+      expect(tq.txids.map(hexOf), [hexOf(txid)]);
+      // The other way round.
+      expect(await c.queryTxStatus([txid]), isNull);
+      expect(await c.queryRequestStatus(req.requestId), isNull);
+      (q, tq) = await w.nextStatusQueries();
+      expect(q.requestId, req.requestId);
+      expect(tq.txids.map(hexOf), [hexOf(txid)]);
+      // Four of one kind and none of the other: refused, naming them.
+      for (var i = 0; i < 4; i++) {
+        expect(await c.queryTxStatus([txid]), isNull);
+      }
+      await expectLater(
+        w.nextStatusQueries(),
+        throwsA(isA<StateError>().having(
+            (e) => e.message, 'message', contains('expected both status queries'))),
+      );
+    });
+  });
+
   group('RequestStatus resolves a held send (SPEC §14.3, CONNECT §6.4)', () {
     test('built, not sent, then asked: mined is recorded under its txid', () async {
       final (c, book, w) = await paired();
@@ -157,9 +185,8 @@ void main() {
       expect(book.heldTxid(id), hex, reason: 'the built txid is shown');
       expect(book.canAsk(id, c), isTrue);
       expect(await book.checkWithWallet(id, c), isNull);
-      final q = await w.nextRequestStatusQuery();
+      final (q, tq) = await w.nextStatusQueries();
       expect(q.requestId, req.requestId);
-      final tq = await w.nextTxStatusQuery();
       expect(tq.txids.map(hexOf), [hex]);
       await w.answerRequestStatus(q, RequestState.mined, txid: txid, height: 900);
       await until(c, () => book.view(id)!.pending == null);
@@ -271,8 +298,7 @@ void main() {
         final (c, book, w) = await paired();
         final (id, _) = await builtUnsent(c, book, w, built: txid);
         expect(await book.checkWithWallet(id, c), isNull);
-        final q = await w.nextRequestStatusQuery();
-        final tq = await w.nextTxStatusQuery();
+        final (q, tq) = await w.nextStatusQueries();
         await w.answerTxStatus(tq, (_) => (state, height, 0));
         if (cleared) {
           await until(c, () => book.view(id)!.pending == null);
