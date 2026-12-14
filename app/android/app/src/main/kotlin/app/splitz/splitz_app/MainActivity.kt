@@ -33,7 +33,7 @@ class MainActivity : FlutterActivity() {
     /**
      * FLAG_SECURE: no screenshot, screen recording or recents thumbnail shows
      * a bill, amount or address. Set in profile and release builds. A
-     * debug build (Flutter debug mode, which pays on testnet: main.dart
+     * debug build (Flutter debug mode, which checks addresses on testnet: main.dart
      * payNetwork) leaves it off, so `adb screencap` and the emulator's
      * display can show the app; with it on, both show only black. The mode
      * is the Flutter embedding's, not the APK's debuggable flag: a profile

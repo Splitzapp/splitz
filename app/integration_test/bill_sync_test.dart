@@ -31,7 +31,7 @@ import 'pair_settle_test.dart' show addSomeoneShown, backShown, enterShown, pump
 
 const relayOrigin = String.fromEnvironment('SPLITZ_BILL_RELAY');
 
-// A non-debug build pays on mainnet (main.dart payNetwork), which refuses a
+// A non-debug build checks addresses on mainnet (main.dart payNetwork), which refuses a
 // testnet payee.
 const danAddress = kDebugMode ? sapling4 : mainSapling4;
 const bobAddress = kDebugMode ? orchardUa2 : mainOrchardUa2;

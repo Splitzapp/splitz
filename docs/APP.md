@@ -21,8 +21,8 @@ SPEC §14 and §15 address a "wallet" or "host". In this app:
 | host: identity, clock, randomness, bill log, fold, rate, review screens, send note | this app (`app/lib/src/bills/bill_book.dart`, `BillBook`) |
 | wallet: transaction construction, fee, proving, signing, broadcast, transaction history, received notes | the paired wallet, reached over zeconnect (`app/lib/src/connect/controller.dart`, `ConnectController`) |
 
-A paired wallet is optional: without one, each person is paid from any
-wallet and the payment recorded by hand (§4.2).
+A paired wallet is required to pay in ZEC: Splitz sends a settle-up only
+as a zeconnect payment request (§4.2).
 
 SPEC §15.2's `WalletSender.send` is replaced by a zeconnect payment request
 (CONNECT §6.2) and its result (CONNECT §6.3). The `WalletSender` handed to
@@ -350,71 +350,27 @@ So at every moment SPEC §14.3 and §14.4 hold for the bill: at most one note,
 naming the one request that may still land, and every earlier request a
 record the obligation withholds.
 
-### 4.2 Paying from a wallet that is not connected
+### 4.2 Without a paired wallet
 
-No wallet needs zeconnect for Splitz to settle a bill. While no wallet is
-paired, the bill screen lists each output of the settle-up as a row
-"You → <name>" instead of the settle-up button, and a tap opens
-`PayOutsideSheet` (`_openPayOutside`). The sheet shows a QR code of a ZIP 321 URI paying that
-person alone (`PayLine.uri`, splitz_core's `renderUri` of the one output,
-with its memo and label, SPEC §8.5), the address and the ZEC amount to copy,
-and an optional field for the transaction id. "I've paid <name>" calls
-`BillBook.paidOutside`, which writes one signed `recordPayment`
-(`shieldedZec`, the debt the settle-up carries to that person, its zatoshi,
-the rate as `paidAtRate`, and the transaction id as `reference` when given;
-its id is `<txid>:<to>` as `recordSend` names it, else 16 random bytes). The
-record is a claim (SPEC §10.5) and the debt is withheld while it waits for
-confirmation (§7, §8).
+A settle-up in ZEC is paid only from a paired wallet: Splitz offers no
+other way to pay one, and records a ZEC payment of its own payer only from
+the wallet's answer (§6). While no wallet is paired, the settle screen lists
+each output of the settle-up as a row "You → <name>" with nothing to tap,
+and its button reads "Connect a wallet to settle up": it starts pairing
+(`ConnectController.startPairing`) and returns to home, where the offer is
+shown. Nothing is written to the bill.
 
-Overrides:
+The rows are worked out under CONNECT §6.2 rules 1 and 2 for
+`BillBook.network` (zeconnect's `check_payee` with `nu63` set,
+`_payableOnNetwork`): a transparent, TEX or other-network address, or a
+Unified Address with no shielded receiver, is reported `bad_address` and
+listed with the people the settle-up cannot carry. `network` is mainnet in
+a release build and testnet in a debug build (`payNetwork` in `main.dart`).
+Once a wallet is paired the request is worked out again under its rules
+(§4).
 
-- SPEC §15.2, "`send` … MUST build, sign and broadcast a single transaction
-  paying every output": here each person is a separate transaction from a
-  wallet Splitz does not call. A URI with more than one payment is never
-  shown as a QR code (CONNECT §6.2 rule 5).
-- SPEC §14.3's note: no note is written. Splitz hands nothing to a wallet,
-  so there is no send to resolve; a person who pays and never taps "I've
-  paid" is asked for that debt again.
-
-Rules:
-
-- **Addresses.** With no wallet paired, the obligation is worked out under
-  CONNECT §6.2 rules 1 and 2 for `BillBook.network` (zeconnect's
-  `check_payee` with `nu63` set, `_payableOutside`): a transparent, TEX or
-  other-network address, or a Unified Address with no shielded receiver, is
-  reported `bad_address` and not offered. Rule 7 does not apply to a
-  single-payee URI (CONNECT §6.2, after rule 10). `network` is mainnet in a
-  release build and testnet in a debug build (`payNetwork` in `main.dart`);
-  a `BillBook` without one records no payment this way.
-- **What was shown is what is recorded.** `paidOutside` works the
-  settle-up out again and refuses when the person is not in it or their ZEC
-  or address differs from what the sheet showed (SPEC §14.2). The bill is
-  closed before the sheet opens (below), but the line can still change
-  while it is open: the payee sets another address, a confirmation re-plans
-  who pays whom, or the creator reopens and adds an expense. The sheet then
-  takes the code away (`outsideChanged`) and says to open it again.
-- **Sent before it changed.** The changed sheet offers "I already sent
-  <name> what was shown" (`outsideSentAsShown`): `paidOutside` with
-  `sentAsShown` records the line as shown — `PayLine.carried`, its zatoshi
-  and `PayLine.rate` — since that money has left. It stays a claim until
-  the payee confirms (§10.5), and the debt it leaves part paid is withheld
-  whole (§14.4). Refused when the line given is not the one shown, carries
-  no debt or rate, or names somebody no longer in the bill; and, on a bill
-  its creator reopened, on any other device, with `bill_not_closed` until
-  the creator closes it again (§14.9). A record written under a fresh id
-  (no transaction id, "I already sent", cash) that has landed is not
-  reported as failed when listing the bills afterwards fails: that failure
-  is shown in `BillBook.error` (`_refreshAfterRecord`).
-- **Refused** while a wallet is paired (its settle-up goes through it),
-  while a send note from an earlier zeconnect request stands, while another
-  send or record for the bill is under way (a second tap), and for a
-  transaction id that is not 64 hex digits.
-- **Closing.** Tapping a "You → <name>" row closes an open bill before the sheet
-  opens (`BillBook.prepareOutside`, SPEC §14.9), as the settle-up and the
-  wallet swap close before the wallet is asked. On an open bill this device
-  did not create, no row opens a sheet: the screen says paying waits for the
-  creator's close (`waitsForClose`), and the settle-up button is disabled
-  with the same words.
+Not affected: cash (§9) is recorded without a wallet; a payee records a
+payment made to them outside the app by somebody added by hand (§8.1).
 
 ## 5. Payer review
 

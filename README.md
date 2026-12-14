@@ -13,7 +13,7 @@ approval screen, signs and sends every payment.
 - Invite people by QR code or by a code they paste.
 - See who owes whom, cut down to the fewest payments.
 - Pay everyone you owe in one shielded transaction from a connected wallet.
-- Or pay from any wallet by QR code and record the payment.
+  Paying in ZEC needs a wallet that supports zeconnect.
 - Pay a debt owed in USDC through a NEAR Intents swap, or settle in cash.
 - A payment counts once the person paid confirms it.
 - Pays shielded addresses only; transparent addresses are refused.
@@ -123,8 +123,8 @@ creditor of a bill and a USDC debt was paid through the wallet's swap.
 
 - Splitz never holds spending keys. Your wallet builds, signs and sends
   every payment.
-- No released wallet supports zeconnect yet. Until one does, pay from any
-  wallet by QR code.
+- No released wallet supports zeconnect yet. Until one does, Splitz cannot
+  send a payment; cash can still be recorded.
 - The post-quantum protection covers the session between Splitz and your
   wallet. Payments on chain use Zcash's own cryptography.
 - This code has not had an external audit. Don't use it with money you

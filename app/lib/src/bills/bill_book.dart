@@ -449,28 +449,16 @@ class UnexplainedLine {
 /// One output of the request a settle-up sends: who, what it settles in the
 /// bill's currency, the ZEC it carries, and where it goes.
 class PayLine {
-  const PayLine(this.to, this.minor, this.zat, this.address,
-      {this.id = '', this.uri = '', this.carried, this.rate});
+  const PayLine(this.to, this.minor, this.zat, this.address, {this.id = ''});
 
   /// The recipient's participant id.
   final String id;
-
-  /// A ZIP 321 URI paying this output alone, with its memo and label
-  /// (SPEC §8.5): what any wallet can read from a QR code. Never a URI
-  /// carrying more than one payment (CONNECT §6.2 rule 5).
-  final String uri;
 
   /// The recipient's name.
   final String to;
   final int minor;
   final int zat;
   final String address;
-
-  /// The debt a record of this payment settles ([Obligation.carriedTo]),
-  /// and the rate it was priced at: what [BillBook.paidOutside] records
-  /// when the person sent this line after the bill changed.
-  final int? carried;
-  final protocol.ExchangeRate? rate;
 }
 
 /// A debt this device owes to somebody whose first payout is not ZEC: who,
@@ -771,9 +759,6 @@ class BillView {
         p.zatoshi,
         p.address,
         id: owed!.request.recipients[i],
-        uri: protocol.renderUri([p]),
-        carried: owed!.carriedTo[owed!.request.recipients[i]],
-        rate: owed!.rate,
       ),
   ];
 
@@ -995,12 +980,12 @@ class BillBook extends ChangeNotifier {
   /// The asset a swap payout is declared in.
   static const swapAsset = 'USDC';
 
-  /// The network a person pays on from a wallet that is not connected
-  /// ([paidOutside]). While no wallet is paired, a settle-up is worked out
-  /// under CONNECT §6.2 rules 1 and 2 for it: shielded receivers on this
-  /// network only. Rule 7 does not apply to a single-payee `zcash:` URI
-  /// (CONNECT §6.2, after rule 10). Null: no payment outside a connected
-  /// wallet is recorded.
+  /// The network an address is checked against while no wallet is paired:
+  /// where it is typed ([_enteredPayout]), and in the settle-up the bill
+  /// screen shows before a wallet is connected, which reads shielded
+  /// receivers on this network only (CONNECT §6.2 rules 1 and 2). A
+  /// settle-up is sent only through a paired wallet, under its rules
+  /// ([_payable]). Null: nothing but an address's presence is checked.
   final Network? network;
 
   void _pricesChanged() {
@@ -1172,7 +1157,7 @@ class BillBook extends ChangeNotifier {
         ? _payable
         : network == null
         ? null
-        : _payableOutside,
+        : _payableOnNetwork,
   );
 
   /// [billId]'s log with signatures checked (§10.7), as [_fold] reads it:
@@ -1199,9 +1184,9 @@ class BillBook extends ChangeNotifier {
     return (log, answered);
   }
 
-  /// CONNECT §6.2 rules 1 and 2 for [network]: a single-payee URI paid from
-  /// any wallet.
-  bool _payableOutside(String address) {
+  /// CONNECT §6.2 rules 1 and 2 for [network]: what the bill screen shows
+  /// as payable before a wallet is paired.
+  bool _payableOnNetwork(String address) {
     try {
       checkPayee(address, network!, true);
       return true;
@@ -2109,163 +2094,6 @@ class BillBook extends ChangeNotifier {
   }) {
     _stopped.remove(billId);
     return _settleOnce(billId, connect, reviewedUri, null);
-  }
-
-  /// Readies [billId] for paying from a wallet that is not connected,
-  /// before any QR code is shown: closes the bill when it is open and this
-  /// device created it, so what the code asks for no longer changes (§14.9,
-  /// as [settleUp] and [swapThroughWallet] close before the wallet is
-  /// asked). Refused on an open bill this device did not create, since only
-  /// the creator writes a close, and while a send from the bill is
-  /// unresolved.
-  Future<void> prepareOutside(String billId) => _guard(() async {
-    if (network == null) {
-      throw const BillRefusal('This build pays only from a connected wallet.');
-    }
-    if (_rules != null) {
-      throw const BillRefusal('Settle up from your connected wallet.');
-    }
-    await _refuseWhileSending(billId);
-    await _closedFold(billId);
-    await refresh();
-  });
-
-  /// Records that this device's participant paid [to] from a wallet that is
-  /// not connected, after the person was shown that payment as [shownZat]
-  /// zatoshi to [shownAddress]: one `shieldedZec` record (§10.5, a claim
-  /// until [to] confirms) carrying the debt the settle-up carries to [to],
-  /// its zatoshi and rate, and [txid] as its reference when given.
-  ///
-  /// Each person is paid by their own single-payee URI, so each is its own
-  /// transaction (APP.md §4.2). Refused while a wallet is paired, while a
-  /// send from the bill is unresolved, when [to] is not in the settle-up,
-  /// and when the settle-up now asks [to] for another amount or address
-  /// than was shown (SPEC §14.2, "What was shown is what is sent"). The
-  /// screen closes the bill before the code is shown ([prepareOutside]); a
-  /// bill still open here is closed first (§14.9), in the same write.
-  ///
-  /// [sentAsShown] is the person saying the line shown was already paid
-  /// before the bill changed: the record then states what was shown — the
-  /// debt it carried ([PayLine.carried]), its zatoshi and rate — rather
-  /// than refusing, since that money has left. It is still a claim until
-  /// [to] confirms (§10.5), and a debt it leaves part paid is withheld
-  /// whole (§14.4). Refused when [to] is no longer in the bill, or the line
-  /// carries no debt or rate.
-  Future<void> paidOutside({
-    required String billId,
-    required String to,
-    required int shownZat,
-    required String shownAddress,
-    String txid = '',
-    PayLine? sentAsShown,
-  }) => _guard(() async {
-    if (network == null) {
-      throw const BillRefusal('This build pays only from a connected wallet.');
-    }
-    if (_rules != null) {
-      throw const BillRefusal('Settle up from your connected wallet.');
-    }
-    final ref = txid.trim().toLowerCase();
-    if (ref.isNotEmpty && !RegExp(r'^[0-9a-f]{64}$').hasMatch(ref)) {
-      throw const BillRefusal('A transaction id is 64 hex digits.');
-    }
-    if (_settling.containsKey(billId)) {
-      throw const BillRefusal('A send from this bill is under way.');
-    }
-    // Held from here to the write, so two taps cannot both read the debt
-    // as owed and record it twice.
-    final done = Completer<void>();
-    _settling[billId] = done.future;
-    try {
-      await _recordOutside(billId, to, shownZat, shownAddress, ref, sentAsShown);
-    } finally {
-      _settling.remove(billId);
-      done.complete();
-    }
-    await _refreshAfterRecord();
-  });
-
-  Future<void> _recordOutside(
-    String billId,
-    String to,
-    int shownZat,
-    String shownAddress,
-    String ref,
-    PayLine? sentAsShown,
-  ) async {
-    if (await _sends.of(billId) != null) {
-      throw const BillRefusal(
-        'An earlier send from this bill is not resolved yet.',
-      );
-    }
-    var folded = await _fold(billId);
-    final closing = splitz.settleRefusal(folded) != null;
-    if (closing && folded.creatorId != me) {
-      throw BillRefusal(_words(protocol.SplitCode.billNotClosed));
-    }
-    final entries = <Map<String, dynamic>>[];
-    if (closing) {
-      final close = await _signed(billId, splitz.closeFor(_host, folded));
-      entries.add(close);
-      folded = await foldVerified(
-        _wallet,
-        [...await _store.read(billId), close],
-        billId: billId,
-        signer: _signer,
-        seed: _seed,
-      );
-    }
-    final owed = splitz.obligationFor(_host, folded);
-    final i = owed?.request.recipients.indexOf(to) ?? -1;
-    final p = i < 0 ? null : owed!.request.payments[i];
-    final asAsked = p != null &&
-        owed!.carriedTo[to] != null &&
-        p.zatoshi == shownZat &&
-        p.address == shownAddress;
-    final int amount;
-    final int? zatoshi;
-    final protocol.ExchangeRate rate;
-    if (asAsked) {
-      amount = owed.carriedTo[to]!;
-      zatoshi = owed.carriedZatoshi[to];
-      rate = owed.rate;
-    } else {
-      final shown = sentAsShown;
-      if (shown == null ||
-          shown.id != to ||
-          shown.zat != shownZat ||
-          shown.address != shownAddress) {
-        throw const BillRefusal('The bill changed. Check the amounts.');
-      }
-      final shownCarried = shown.carried;
-      final shownRate = shown.rate;
-      if (shownCarried == null || shownCarried <= 0 || shownRate == null) {
-        throw const BillRefusal('That line carries no debt to record.');
-      }
-      if (!folded.bill.participants.any((x) => x.id == to)) {
-        throw const BillRefusal('They are no longer in the bill.');
-      }
-      amount = shownCarried;
-      zatoshi = shownZat;
-      rate = shownRate;
-    }
-    entries.add(
-      await _signed(
-        billId,
-        splitz.recordPayment(
-          host: _host,
-          paymentId: ref.isNotEmpty
-              ? '$ref:$to'
-              : hexOf(_wallet.randomBytes(16)),
-          to: to,
-          amount: amount,
-          reference: ref.isEmpty ? null : ref,
-          zatoshi: zatoshi,
-          paidAtRate: protocol.rateToJson(rate),
-        ),
-      ),
-    );
-    await _write(billId, entries);
   }
 
   String _instantNow() => protocol.canonicalInstant(_now().toIso8601String());

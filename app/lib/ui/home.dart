@@ -468,8 +468,8 @@ class WalletCard extends StatelessWidget {
             )
           else if (controller.phase == Phase.unpaired) ...[
             Text(
-              'Pay each person from any Zcash wallet, or connect one that '
-              'pays everyone at once. Splitz never holds keys.',
+              'Connect a Zcash wallet to settle up: it pays everyone at '
+              'once. Splitz never holds keys.',
               style: text.bodySmall?.copyWith(color: _soft),
             ),
             OutlinedButton(
@@ -580,7 +580,7 @@ class _Welcome extends StatelessWidget {
             child: OutlinedButton(
               key: const Key('pair'),
               onPressed: controller.startPairing,
-              child: const Text('Connect a wallet (Optional)'),
+              child: const Text('Connect a wallet'),
             ),
           ),
         ],
@@ -612,8 +612,7 @@ class _Welcome extends StatelessWidget {
             point(
               Icons.account_balance_wallet_outlined,
               'Pay in shielded ZEC',
-              'From any Zcash wallet, or everyone at once from a connected '
-                  'one.',
+              'Everyone at once, from a connected wallet.',
             ),
             const SizedBox(height: 20),
             point(

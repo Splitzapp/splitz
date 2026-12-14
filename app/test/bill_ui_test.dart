@@ -202,10 +202,11 @@ void main() {
       isEmpty,
     );
 
-    // No wallet paired: the button says so and does nothing.
+    // No wallet paired: the button offers to connect one
+    // (settle_rules_test.dart taps it).
     final button = t.widget<FilledButton>(find.byKey(const Key('settleUp')));
-    expect(button.onPressed, isNull);
-    expect(find.text('Pair a wallet to settle up'), findsOneWidget);
+    expect(button.onPressed, isNotNull);
+    expect(find.text('Connect a wallet to settle up'), findsOneWidget);
   });
 
   testWidgets('a payee sees the record\'s ZEC, rate and transaction, then confirms', (

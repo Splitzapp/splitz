@@ -570,9 +570,10 @@ void main() {
   });
 
   group('a payment synced from its payer, confirmed from the wallet (SPEC §14.7)', () {
-    /// Bob, on his own device and with no wallet connected, paid Ann (this
-    /// device, paired) 5.00 USD in tx [txid], recorded with its zatoshi;
-    /// the record reached Ann through the relay. Returns the zatoshi.
+    /// Bob, on his own device with his own paired wallet, paid Ann (this
+    /// device, paired) 5.00 USD in tx [hex], recorded with its zatoshi from
+    /// his wallet's answer; the record reached Ann through the relay.
+    /// Returns the zatoshi.
     Future<(ConnectController, BillBook, TestWallet, String, PayeeLine, int)> bobPaidAnn() async {
       final relay = InMemorySplitsRelay();
       final (c, ann, w) = await paired(relay: relay);
@@ -595,9 +596,23 @@ void main() {
       await ann.close(id);
       await ann.syncAll();
       await bob.syncAll();
+      final bobC = ConnectController(
+        route: server.route,
+        store: MemorySessionStore(),
+        mailbox: Mailbox(server.route),
+        clock: () => now,
+        pollEvery: const Duration(hours: 1),
+      );
+      bob.attach(bobC);
+      await bobC.open();
+      final bobW = await pair(bobC);
       final l = bob.view(id)!.toPay.single;
       expect(l.id, ann.me);
-      await bob.paidOutside(billId: id, to: ann.me, shownZat: l.zat, shownAddress: l.address, txid: hex);
+      expect(await bob.settleUp(id, bobC, reviewedUri: bob.view(id)!.owed?.uri), isNull);
+      final req = await bobW.nextRequest();
+      await bobW.answer(req.requestId, ResultStatus.broadcast, txid: txid);
+      await until(bobC, () => bob.view(id)!.payments.isNotEmpty);
+      bobC.dispose();
       await bob.syncAll();
       await ann.syncAll();
       final line = ann.view(id)!.toConfirm.single;

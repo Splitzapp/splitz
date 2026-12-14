@@ -1,8 +1,8 @@
 /// Settling one bill: the rate, what this device pays and to whom, the rest
 /// of the bill's payments, the requests out to the wallet, payments awaiting
 /// this device's confirmation, and the payments recorded. Also the record of
-/// a payment made to this device outside the app, and the sheet that pays
-/// one person from any wallet.
+/// a payment made to this device outside the app. A settle-up in ZEC is
+/// paid only from a paired wallet.
 ///
 /// Every figure is BillBook's (splitz_core / splitz_host); nothing here
 /// computes an amount.
@@ -11,13 +11,11 @@ library;
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:qr_flutter/qr_flutter.dart';
-import 'package:splitz_core/splitz_core.dart' show PaymentRecord, renderAmount;
+import 'package:splitz_core/splitz_core.dart' show PaymentRecord;
 import 'package:splitz_host/splitz_host.dart' show shortForm;
 
 import '../src/bills/bill_book.dart';
 import '../src/connect/controller.dart';
-import '../src/sensitive_clipboard.dart';
 import '../src/settle_form.dart' show zecText;
 import 'chrome.dart';
 import 'open_wallet.dart';
@@ -184,6 +182,13 @@ class _SettleScreenState extends State<SettleScreen> with BillActions {
 
   BillBook get book => widget.book;
 
+  /// Starts connecting a wallet and returns to home, where the pairing code
+  /// and the wallet's confirmation are shown.
+  void _connect() {
+    unawaited(widget.controller.startPairing());
+    Navigator.of(context).popUntil((r) => r.isFirst);
+  }
+
   Future<void> _settle(BillView v) => once(() async {
     final why = await book.settleUp(
       v.id,
@@ -236,26 +241,6 @@ class _SettleScreenState extends State<SettleScreen> with BillActions {
     }
   }
 
-  /// Closes the bill first when this device created it (prepareOutside),
-  /// then shows the code for [to]'s line as the closed bill asks for it.
-  Future<void> _openPayOutside(String billId, String to) async {
-    var ready = false;
-    await run(() async {
-      await book.prepareOutside(billId);
-      ready = true;
-    });
-    final v = book.view(billId);
-    final d = v?.toPay.where((l) => l.id == to).firstOrNull;
-    if (!ready || !mounted || v == null || d == null) return;
-    final paid = await showModalBottomSheet<bool>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      builder: (_) => PayOutsideSheet(book: book, bill: v, line: d),
-    );
-    if (paid == true && mounted) setState(() => refusal = null);
-  }
-
   @override
   void dispose() {
     _txid.dispose();
@@ -280,12 +265,11 @@ class _SettleScreenState extends State<SettleScreen> with BillActions {
         // Only the creator closes a bill, and paying waits for the close (§14.9).
         final payable = v.closed || v.iCreated;
         final paired = widget.controller.phase == Phase.paired;
-        final anyWallet = !paired && book.network != null;
         final cur = v.currency;
         final payments = v.plan.length;
         return Scaffold(
           appBar: AppBar(title: const Text('Settle up')),
-          bottomNavigationBar: _actions(v, status, paired, anyWallet),
+          bottomNavigationBar: _actions(v, status, paired),
           body: ListView(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
             children: [
@@ -305,11 +289,6 @@ class _SettleScreenState extends State<SettleScreen> with BillActions {
                   v.rate != null)
                 const Note('You owe nothing on this bill.', textKey: Key('owesNothing')),
               ..._rateSection(v),
-              if (v.toPay.isNotEmpty && anyWallet && status == SendStatus.none && payable)
-                const Note(
-                  'Pay each person from any Zcash wallet, then tap "I\'ve paid".',
-                  textKey: Key('payAnyHint'),
-                ),
               if ((v.toPay.isNotEmpty || v.swapsToPay.isNotEmpty || v.cashToPay.isNotEmpty) &&
                   !payable)
                 Note(
@@ -318,16 +297,10 @@ class _SettleScreenState extends State<SettleScreen> with BillActions {
                 ),
               for (final (i, d) in v.toPay.indexed)
                 PayRow(
-                  key: anyWallet && status == SendStatus.none && payable
-                      ? Key('payOutside$i')
-                      : null,
                   title: 'You → ${d.to}',
                   detail: '${zecText(d.zat)} to ${shortForm(d.address)}',
                   detailKey: Key('toPay$i'),
                   figure: fiatText(d.minor, cur),
-                  onTap: anyWallet && status == SendStatus.none && payable
-                      ? () => _openPayOutside(v.id, d.id)
-                      : null,
                 ),
               if (v.toPay.isNotEmpty)
                 Note('Priced at ${rateText(v.owed!.rate)}', textKey: const Key('pricedAt')),
@@ -475,30 +448,23 @@ class _SettleScreenState extends State<SettleScreen> with BillActions {
     );
   }
 
-  /// The button at the foot: pay everyone through the paired wallet, or,
-  /// with none connected and a network to pay on, the hint to connect one.
-  Widget? _actions(BillView v, SendStatus status, bool paired, bool anyWallet) {
+  /// The button at the foot: pay everyone through the paired wallet. A
+  /// settle-up is paid only from a connected wallet; with none, the button
+  /// starts connecting one and returns to home, where the pairing shows.
+  Widget? _actions(BillView v, SendStatus status, bool paired) {
     if (status != SendStatus.none || v.toPay.isEmpty) return null;
-    if (anyWallet) {
-      return const BottomActions(
-        children: [
-          Text(
-            'Or connect a wallet that supports Splitz to pay everyone in one '
-            'transaction.',
-            key: Key('connectHint'),
-            textAlign: TextAlign.center,
-          ),
-        ],
-      );
-    }
     return BottomActions(
       children: [
         FilledButton(
           key: const Key('settleUp'),
-          onPressed: paired && (v.closed || v.iCreated) ? () => _settle(v) : null,
+          onPressed: !paired
+              ? _connect
+              : v.closed || v.iCreated
+                  ? () => _settle(v)
+                  : null,
           child: Text(
             !paired
-                ? 'Pair a wallet to settle up'
+                ? 'Connect a wallet to settle up'
                 : v.closed
                     ? 'Settle up from your wallet'
                     : v.iCreated
@@ -1034,235 +1000,6 @@ class _ReceivedScreenState extends State<ReceivedScreen> with BillActions {
       );
     },
   );
-}
-
-/// Paying one person from a wallet Splitz is not connected to: the QR code
-/// of a URI paying that person alone, the address and amount to copy, and
-/// "I've paid", which records the payment for the payee to confirm.
-class PayOutsideSheet extends StatefulWidget {
-  const PayOutsideSheet({
-    super.key,
-    required this.book,
-    required this.bill,
-    required this.line,
-  });
-  final BillBook book;
-  final BillView bill;
-  final PayLine line;
-
-  @override
-  State<PayOutsideSheet> createState() => _PayOutsideSheetState();
-}
-
-class _PayOutsideSheetState extends State<PayOutsideSheet> {
-  final _txid = TextEditingController();
-  String? _refusal;
-  String? _copied;
-  bool _busy = false;
-
-  Future<void> _copy(String what, String text) async {
-    await copySensitive(text);
-    if (mounted) setState(() => _copied = '$what copied.');
-  }
-
-  /// [asShown]: the person already sent the line this sheet opened with,
-  /// before the bill changed, and it is recorded as it was shown.
-  Future<void> _paid({bool asShown = false}) async {
-    if (_busy) return;
-    setState(() => _busy = true);
-    try {
-      await widget.book.paidOutside(
-        billId: widget.bill.id,
-        to: widget.line.id,
-        shownZat: widget.line.zat,
-        shownAddress: widget.line.address,
-        txid: _txid.text,
-        sentAsShown: asShown ? widget.line : null,
-      );
-      if (mounted) Navigator.of(context).pop(true);
-    } on Exception catch (e) {
-      if (mounted) setState(() => _refusal = failureWords(e));
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
-  }
-
-  @override
-  void dispose() {
-    _txid.dispose();
-    super.dispose();
-  }
-
-  /// Whether the line this sheet opened with is still the one the book
-  /// asks for: a sync can change the payee's amount or address while it is
-  /// open, and the code shown would then pay the old one.
-  bool _stillAsked() {
-    final d = widget.line;
-    final now = widget.book.view(widget.bill.id)?.toPay.where((l) => l.id == d.id).firstOrNull;
-    return now != null && now.uri == d.uri && now.address == d.address && now.zat == d.zat;
-  }
-
-  @override
-  Widget build(BuildContext context) => ListenableBuilder(
-    listenable: widget.book,
-    builder: (context, _) =>
-        _stillAsked() || (_busy && !_sentOld) ? _sheet(context) : _changed(context),
-  );
-
-  /// The person chose to record the old line from the changed state.
-  bool _sentOld = false;
-
-  Widget _changed(BuildContext context) => SafeArea(
-    child: Padding(
-      padding: const EdgeInsets.fromLTRB(16, 24, 16, 16),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          NoticeCard(
-            textKey: const Key('outsideChanged'),
-            message: 'The bill changed while this was open. Close it and open '
-                '${widget.line.to} again for the amount now owed.',
-            error: true,
-          ),
-          const SizedBox(height: 16),
-          FilledButton(
-            key: const Key('outsideClose'),
-            onPressed: _busy ? null : () => Navigator.of(context).pop(),
-            child: const Text('Close'),
-          ),
-          const SizedBox(height: 8),
-          OutlinedButton(
-            key: const Key('outsideSentAsShown'),
-            onPressed: _busy
-                ? null
-                : () {
-                    _sentOld = true;
-                    _paid(asShown: true);
-                  },
-            child: Text('I already sent ${widget.line.to} what was shown'),
-          ),
-          const Note(
-            'It is recorded as shown, for them to confirm. Anything still '
-            'owed waits until they do.',
-          ),
-          if (_refusal != null) ...[
-            const SizedBox(height: 8),
-            NoticeCard(
-              textKey: const Key('outsideSentAsShownRefusal'),
-              message: _refusal!,
-              error: true,
-            ),
-          ],
-        ],
-      ),
-    ),
-  );
-
-  Widget _sheet(BuildContext context) {
-    final d = widget.line;
-    final theme = Theme.of(context);
-    return SafeArea(
-      child: Padding(
-        padding: EdgeInsets.fromLTRB(
-          16,
-          24,
-          16,
-          16 + MediaQuery.of(context).viewInsets.bottom,
-        ),
-        child: SingleChildScrollView(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(
-                'Pay ${d.to}',
-                textAlign: TextAlign.center,
-                style: theme.appBarTheme.titleTextStyle,
-              ),
-              const SizedBox(height: 4),
-              Text(
-                '${zecText(d.zat)} (${fiatText(d.minor, widget.bill.currency)})',
-                key: const Key('outsideAmount'),
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: 16),
-              Center(
-                child: Container(
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(24),
-                  ),
-                  child: QrImageView(
-                    key: const Key('outsideQr'),
-                    data: d.uri,
-                    size: 220,
-                    backgroundColor: Colors.white,
-                  ),
-                ),
-              ),
-              const SizedBox(height: 12),
-              const Note('Scan it in your wallet, or copy:'),
-              RowCard(
-                child: SelectableText(
-                  d.address,
-                  key: const Key('outsideAddress'),
-                  style: const TextStyle(fontFamily: 'monospace', fontSize: 11),
-                ),
-              ),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  TextButton(
-                    key: const Key('copyAddress'),
-                    onPressed: () => _copy('Address', d.address),
-                    child: const Text('Copy address'),
-                  ),
-                  TextButton(
-                    key: const Key('copyAmount'),
-                    onPressed: () => _copy('Amount', renderAmount(d.zat)),
-                    child: const Text('Copy amount'),
-                  ),
-                ],
-              ),
-              if (_copied != null)
-                Text(_copied!, key: const Key('copied'), textAlign: TextAlign.center),
-              const SizedBox(height: 8),
-              TextField(
-                key: const Key('outsideTxid'),
-                // Codes and addresses: kept out of the keyboard's learning and history.
-                enableIMEPersonalizedLearning: false,
-                autocorrect: false,
-                enableSuggestions: false,
-                controller: _txid,
-                decoration: const InputDecoration(
-                  hintText: 'Transaction id (optional)',
-                ),
-              ),
-              const SizedBox(height: 16),
-              FilledButton(
-                key: const Key('paidOutside'),
-                onPressed: _busy ? null : _paid,
-                child: Text("I've paid ${d.to}"),
-              ),
-              const SizedBox(height: 8),
-              const Text(
-                'It stays owed until they confirm they received it.',
-                key: Key('outsideAwaits'),
-                textAlign: TextAlign.center,
-              ),
-              if (_refusal != null)
-                NoticeCard(
-                  textKey: const Key('outsideRefusal'),
-                  message: _refusal!,
-                  error: true,
-                ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
 }
 
 /// The button that clears a send note on the wallet's answer [a], in

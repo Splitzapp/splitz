@@ -231,8 +231,8 @@ LivePrices buildPrices() => LivePrices(
   ),
 );
 
-/// The network a person pays on from a wallet Splitz is not connected to:
-/// mainnet in a release build, testnet in a debug build.
+/// The network an address is checked against while no wallet is paired
+/// (BillBook.network): mainnet in a release build, testnet in a debug build.
 Network payNetwork({required bool debug}) =>
     debug ? Network.test : Network.main;
 
