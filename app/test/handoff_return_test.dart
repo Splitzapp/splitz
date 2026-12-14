@@ -1,6 +1,7 @@
 // Same-device pairing without a code (zeconnect CONNECT §2.2), app side:
 // a pairing handed to a wallet on this phone carries the return link, lasts
 // handoffApproveSeconds, and is confirmed only by the wallet's return.
+import 'dart:async';
 import 'dart:io' show HttpOverrides;
 
 import 'package:flutter/material.dart';
@@ -318,6 +319,102 @@ void main() {
       expect(c.phase, Phase.unpaired);
       expect(c.offerText, isNull);
       expect(c.handingOffTo, isNull);
+    });
+
+    int released(List<MethodCall> calls) => calls.where((m) => m.method == 'endHandoff').length;
+
+    test('the network hold is released once, when message 2 is at the mailbox', () async {
+      for (final declares in [true, false]) {
+        final c = controller(MemorySessionStore());
+        await c.startPairing();
+        final calls = platform();
+        expect(await c.handOffTo(signed), HandoffResult.opened);
+        await pumpEventQueue();
+        expect(released(calls), 0, reason: 'held while the wallet reads message 0 and answers');
+        final offer = calls.lastWhere((m) => m.method == 'openAndroid').arguments['offer'] as String;
+        final w = TestWallet(multi: true, now: () => now, name: 'Linked', handoffReturn: declares);
+        await w.pair(offer, () => c.poll());
+        await pumpEventQueue();
+        expect(released(calls), 1, reason: 'returns: $declares');
+        if (declares) {
+          await c.takeReturn(ReturnText(w.approve().retText));
+        } else {
+          await c.confirmCodes();
+        }
+        expect(c.phase, Phase.paired);
+        await c.disconnect();
+        await pumpEventQueue();
+        expect(released(calls), 1, reason: 'released once only');
+      }
+    });
+
+    test('a hand-off that ends before message 2 releases the hold; one never opened holds nothing', () async {
+      for (final (open, end, want) in [
+        ('opened', 'cancel', 1),
+        ('opened', 'expire', 1),
+        ('notInstalled', 'cancel', 0),
+        ('untrusted', 'cancel', 0),
+      ]) {
+        final c = controller(MemorySessionStore());
+        await c.startPairing();
+        final calls = platform(open: open);
+        await c.handOffTo(signed);
+        if (end == 'cancel') {
+          c.cancelPairing();
+        } else {
+          now += handoffApproveSeconds + 1;
+          await c.poll();
+          expect(c.error, isNotNull);
+        }
+        await pumpEventQueue();
+        expect(c.phase, Phase.unpaired, reason: '$open $end');
+        expect(released(calls), want, reason: '$open $end');
+      }
+    });
+
+    test('a pairing cancelled while the wallet is being opened releases the hold', () async {
+      final c = controller(MemorySessionStore());
+      await c.startPairing();
+      final calls = <MethodCall>[];
+      final opening = Completer<void>();
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(channel,
+          (call) async {
+        calls.add(call);
+        if (call.method == 'openAndroid') {
+          await opening.future;
+          return 'opened';
+        }
+        return call.method == 'canReturn' ? true : null;
+      });
+      addTearDown(() => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, null));
+      final f = c.handOffTo(signed);
+      while (!calls.any((m) => m.method == 'openAndroid')) {
+        await pumpEventQueue();
+      }
+      c.cancelPairing();
+      opening.complete();
+      expect(await f, HandoffResult.opened);
+      await pumpEventQueue();
+      expect(calls.map((m) => m.method), ['canReturn', 'openAndroid', 'endHandoff']);
+      // nothing stays held for a later pairing to release
+      await c.startPairing();
+      c.cancelPairing();
+      await pumpEventQueue();
+      expect(released(calls), 1);
+    });
+
+    test('a pairing by QR code never touches the hold', () async {
+      final c = controller(MemorySessionStore());
+      final calls = platform();
+      await c.startPairing();
+      final w = TestWallet(multi: true, now: () => now, handoffReturn: true);
+      await w.pair(c.offerText!, () => c.poll());
+      await c.confirmCodes();
+      expect(c.phase, Phase.paired);
+      await c.disconnect();
+      await pumpEventQueue();
+      expect(calls, isEmpty);
     });
 
     test('a return while nothing awaits one changes nothing', () async {

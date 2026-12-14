@@ -32,7 +32,10 @@ sees your IP address. What each one does see:
 | The Tor network | Carrying all of the above | Tor relays see encrypted traffic; none of them sees both your address and the service you reach. |
 
 When you connect a wallet, Splitz hands the wallet a pairing code, by QR
-code or by opening the wallet app. When you share a bill, the share code is
+code or by opening the wallet app. On Android 15 and later, while the
+wallet app is open for this, Android lists Splitz as running and may show
+a "Connecting to" notification naming the wallet, until the wallet has
+answered or the attempt ends, and for at most three minutes. When you share a bill, the share code is
 what lets someone read and add to it: anyone you give it to can do that, and
 it cannot be withdrawn.
 

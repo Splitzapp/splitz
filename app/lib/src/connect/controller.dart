@@ -416,6 +416,11 @@ class ConnectController extends ChangeNotifier {
   /// The wallet the current offer was handed to on this device, if any.
   String? _offerHandedTo;
 
+  /// A hand-off to a wallet on this device opened, and what it holds
+  /// ([WalletHandoff.release]) is not yet released: released once message 2
+  /// is at the mailbox, or when the pairing ends.
+  bool _handoffHeld = false;
+
   /// The wallet a pairing of §2.2 is being handed to: its offer carries
   /// [returnLink], and no QR code or confirmation code is shown for it.
   WalletEntry? handingOffTo;
@@ -670,6 +675,13 @@ class ConnectController extends ChangeNotifier {
     _returning = null;
     handingOffTo = null;
     awaitingReturn = false;
+    _releaseHandoff();
+  }
+
+  void _releaseHandoff() {
+    if (!_handoffHeld) return;
+    _handoffHeld = false;
+    unawaited(handoff.release());
   }
 
   /// Hands a pairing to [w] on this device (CONNECT §2.1). When the wallet
@@ -689,7 +701,11 @@ class ConnectController extends ChangeNotifier {
       handingOffTo = w;
       notifyListeners();
     }
+    // Held from before the platform call: a pairing that ends while the
+    // wallet is being opened releases what the call starts.
+    _handoffHeld = true;
     final r = await handoff.open(w, offerText!);
+    if (r != HandoffResult.opened) _handoffHeld = false; // nothing was started
     if (r == HandoffResult.opened) {
       noteHandoff(w);
     } else if (link != null && handingOffTo == w && phase == Phase.offering) {
@@ -829,6 +845,9 @@ class ConnectController extends ChangeNotifier {
     phase = Phase.confirming;
     notifyListeners();
     await _putWithRetry(paired.msg2);
+    // The wallet reads message 2 itself; nothing more is fetched before
+    // this app is back in front.
+    _releaseHandoff();
   }
 
   /// Whether message 2 is at the mailbox. The wallet shows its code only

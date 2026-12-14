@@ -254,6 +254,21 @@ class WalletHandoff {
     };
   }
 
+  /// Ends what an [open] that answered `opened` holds while the wallet is
+  /// in front: on Android, the service that keeps this app on the network
+  /// (MainActivity `endHandoff`). A failed call is not retried; the system
+  /// ends that service at its own limit.
+  Future<void> release() async {
+    if (platform != HandoffPlatform.android) return;
+    try {
+      await _channel.invokeMethod<void>('endHandoff');
+    } on PlatformException {
+      return;
+    } on MissingPluginException {
+      return;
+    }
+  }
+
   /// Hands [offerText] to [w]. `notInstalled` when nothing on the device
   /// takes the explicit intent, or iOS opened no app for the link;
   /// `untrusted` when the Android package is signed with none of
@@ -270,6 +285,7 @@ class WalletHandoff {
             'package': w.androidPackage,
             'offer': offerText,
             'certs': w.androidCertSha256,
+            'name': w.name,
           }),
         HandoffPlatform.ios => await _channel.invokeMethod<String>(
             'openLink', {'link': handoffLink(w, offerText)}),

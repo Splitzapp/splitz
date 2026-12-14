@@ -78,7 +78,7 @@ void main() {
     await t.pump();
     expect(calls.map((m) => m.method), ['canReturn', 'openAndroid']);
     expect(calls.last.arguments,
-        {'package': 'com.keplr.vizor', 'offer': c.offerText, 'certs': signed.androidCertSha256});
+        {'package': 'com.keplr.vizor', 'offer': c.offerText, 'certs': signed.androidCertSha256, 'name': 'Vizor'});
     expect(c.offerText, startsWith('zeconnect1:'));
     expect(c.phase, Phase.offering);
     c.dispose();

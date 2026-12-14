@@ -118,7 +118,28 @@ void main() {
         'package': 'org.example.linked',
         'offer': offer,
         'certs': [cert],
+        'name': 'Linked',
       });
+    });
+
+    test('release: Android asks the platform to end the hold; iOS and none send nothing', () async {
+      final calls = answering((_) => null);
+      await WalletHandoff(platform: HandoffPlatform.android, registry: [confirmed]).release();
+      expect(calls.single.method, 'endHandoff');
+      expect(calls.single.arguments, isNull);
+      calls.clear();
+      await WalletHandoff(platform: HandoffPlatform.ios, registry: [confirmed]).release();
+      await WalletHandoff(platform: HandoffPlatform.none).release();
+      expect(calls, isEmpty);
+    });
+
+    test('release: a platform that refuses or lacks the method is not an error', () async {
+      final h = WalletHandoff(platform: HandoffPlatform.android, registry: [confirmed]);
+      answering((_) => PlatformException(code: 'x'));
+      await h.release();
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(const MethodChannel(WalletHandoff.channelName), null);
+      await h.release(); // MissingPluginException
     });
 
     test('Android: a wallet with no certificate digest is handed no offer', () async {
@@ -178,7 +199,7 @@ void main() {
       expect(find.byKey(const Key('handoffProblem')), findsNothing);
       await t.tap(find.byKey(const Key('openIn-Linked')));
       await t.pump();
-      expect(calls.single.arguments, {'package': 'org.example.linked', 'offer': offer, 'certs': [cert]});
+      expect(calls.single.arguments, {'package': 'org.example.linked', 'offer': offer, 'certs': [cert], 'name': 'Linked'});
       expect(find.text("Linked isn't installed."), findsOneWidget);
     });
 

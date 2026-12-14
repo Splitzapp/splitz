@@ -2,6 +2,9 @@
     xmlns:tools="http://schemas.android.com/tools">
     <!-- Reaches the mailbox directory. -->
     <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- HandoffService, a shortService: keeps the mailbox reachable while a
+         wallet on this phone approves a pairing (Android 15 and later). -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
     <!-- Scans a shared bill's QR code on the join screen; frames are decoded
          on the device (flutter_zxing) and never sent. -->
     <uses-permission android:name="android.permission.CAMERA"/>
@@ -62,6 +65,12 @@
                 <category android:name="android.intent.category.DEFAULT"/>
             </intent-filter>
         </activity>
+        <!-- Keeps this app on the network while a wallet on this phone
+             approves a pairing (HandoffService); started only by MainActivity. -->
+        <service
+            android:name=".HandoffService"
+            android:exported="false"
+            android:foregroundServiceType="shortService"/>
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
         <meta-data

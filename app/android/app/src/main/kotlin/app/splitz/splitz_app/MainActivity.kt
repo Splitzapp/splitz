@@ -24,7 +24,9 @@ import java.security.MessageDigest
  * On Android 14 and later the intent shares this app's identity
  * (`setShareIdentityEnabled`), so the wallet can name this app and return
  * to it (§2.2); [ReturnActivity] forwards the return here, and it goes to
- * Dart as `returnText`.
+ * Dart as `returnText`. While the wallet is in front this app keeps the
+ * network through [HandoffService] (Android 15 and later), until Dart
+ * calls `endHandoff`.
  */
 class MainActivity : FlutterActivity() {
     /**
@@ -70,11 +72,19 @@ class MainActivity : FlutterActivity() {
                         val pkg = call.argument<String>("package")
                         val offer = call.argument<String>("offer")
                         val certs = call.argument<List<String>>("certs")
-                        if (pkg.isNullOrEmpty() || offer.isNullOrEmpty() || certs.isNullOrEmpty()) {
-                            result.error("bad_args", "package, offer and certs are required", null)
+                        val name = call.argument<String>("name")
+                        if (pkg.isNullOrEmpty() || offer.isNullOrEmpty() || certs.isNullOrEmpty() || name.isNullOrEmpty()) {
+                            result.error("bad_args", "package, offer, certs and name are required", null)
                         } else {
-                            result.success(openWallet(pkg, offer, certs))
+                            result.success(openWallet(pkg, offer, certs, name))
                         }
+                    }
+                    // The hand-off no longer needs the network in the
+                    // background: message 2 is at the mailbox, or the
+                    // pairing ended.
+                    "endHandoff" -> {
+                        endHandoff()
+                        result.success(null)
                     }
                     "launchAndroid" -> {
                         val pkg = call.argument<String>("package")
@@ -127,11 +137,15 @@ class MainActivity : FlutterActivity() {
      * "opened"; "notInstalled" when no activity of [pkg] takes the action;
      * "untrusted" when [pkg] is signed with none of [certs] (SHA-256 of the
      * signing certificate, lower-case hex), and the offer is not sent.
+     * [HandoffService] starts first, while this app is still in front, as a
+     * foreground service must; it is stopped again when the wallet does not
+     * open.
      */
-    private fun openWallet(pkg: String, offer: String, certs: List<String>): String {
+    private fun openWallet(pkg: String, offer: String, certs: List<String>, name: String): String {
         val intent = Intent(PAIR_ACTION).setPackage(pkg).putExtra(OFFER_EXTRA, offer)
         if (intent.resolveActivity(packageManager) == null) return "notInstalled"
         if (!signedWithOneOf(pkg, certs)) return "untrusted"
+        holdNetwork(name)
         return try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
                 startActivity(intent, ActivityOptions.makeBasic().setShareIdentityEnabled(true).toBundle())
@@ -140,9 +154,23 @@ class MainActivity : FlutterActivity() {
             }
             "opened"
         } catch (_: ActivityNotFoundException) {
+            endHandoff()
             "notInstalled"
         }
     }
+
+    /**
+     * Starts [HandoffService] on Android 15 and later, where an app out of
+     * sight loses the network (the background firewall chain); earlier
+     * versions have no such chain. When the system refuses the start the
+     * hand-off goes ahead without it.
+     */
+    private fun holdNetwork(wallet: String) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.VANILLA_ICE_CREAM) return
+        HandoffService.hold(this, wallet)
+    }
+
+    private fun endHandoff() = HandoffService.release(this)
 
     /** Whether [pkg] is signed with a certificate whose SHA-256 is in [certs]. */
     private fun signedWithOneOf(pkg: String, certs: List<String>): Boolean {

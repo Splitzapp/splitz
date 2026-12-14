@@ -163,6 +163,16 @@ zeconnect's offer requires (`relayShaped`, `chooseRoute`) and only
 `https://` price origins (`choosePriceOrigin`); each refuses with a `StateError` at start-up
 otherwise.
 
+While a pairing is handed to a wallet on the same phone (CONNECT §2.1,
+§2.2), the app must still read message 1 and send message 2 with the
+wallet in front. From Android 15 an app out of sight loses the network a
+few seconds after leaving the screen, so `MainActivity` starts
+`HandoffService`, a `shortService` foreground service, just before it opens
+the wallet. The controller releases it once message 2 is at the mailbox or
+the pairing ends (`WalletHandoff.release`); the system stops it at its
+three-minute limit otherwise. Below Android 15 it is not started. Its
+notification, "Connecting to <wallet>", names no wallet on a locked screen.
+
 ## 3. Bills and rates
 
 **Currency.** A bill is opened in an ISO 4217 currency (SPEC §2.1), never in
