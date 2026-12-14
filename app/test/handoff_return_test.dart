@@ -11,7 +11,8 @@ import 'package:splitz_app/src/connect/controller.dart';
 import 'package:splitz_app/src/connect/mailbox.dart';
 import 'package:splitz_app/src/connect/native.dart';
 import 'package:splitz_app/src/connect/wallet_handoff.dart';
-import 'package:splitz_app/src/ffi/zeconnect_ffi.dart';
+import 'package:splitz_app/src/ffi/zeconnect_ffi.dart' hide wakeText;
+import 'package:splitz_app/src/ffi/zeconnect_ffi.dart' as ffi show wakeText, handoffWakeLink;
 import 'package:splitz_app/ui/home.dart';
 
 import 'fixtures.dart';
@@ -26,13 +27,14 @@ const signed = WalletEntry(
   iosLinkPrefix: 'https://wallet.example/zeconnect/pair',
   iosLinkConfirmed: true,
   androidCertSha256: ['0000000000000000000000000000000000000000000000000000000000000000'],
+  takesTurns: true,
 );
 
 const channel = MethodChannel(WalletHandoff.channelName);
 
 /// Answers the handoff channel: `canReturn` with [canReturn], `openAndroid`
-/// with [open]. Records each call.
-List<MethodCall> platform({bool canReturn = true, String open = 'opened'}) {
+/// with [open], `wakeAndroid` with [wake]. Records each call.
+List<MethodCall> platform({bool canReturn = true, String open = 'opened', String? wake = 'opened'}) {
   final calls = <MethodCall>[];
   TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(channel,
       (call) async {
@@ -40,6 +42,7 @@ List<MethodCall> platform({bool canReturn = true, String open = 'opened'}) {
     return switch (call.method) {
       'canReturn' => canReturn,
       'openAndroid' => open,
+      'wakeAndroid' => wake,
       _ => null,
     };
   });
@@ -80,9 +83,28 @@ void main() {
       final got = <WalletReturn>[];
       h.onReturn = got.add;
       final text = 'zeconnect1r:${'b' * 43}';
+      var wakes = 0;
+      h.onWake = () => wakes++;
       await fromPlatform('returnText', text);
       await fromPlatform('returnLink', '$returnLink#$text');
       expect(got, hasLength(2));
+      // a wake: on Android the extra, on iOS this app's link; never a return
+      await fromPlatform('wake', wakeText);
+      await fromPlatform('returnLink', '$returnLink#$wakeText');
+      expect((wakes, got.length), (2, 2));
+      for (final (m, a) in <(String, Object?)>[
+        ('wake', 'zeconnect1W'),
+        ('wake', '${wakeText}x'),
+        ('wake', 7),
+        ('wake', null),
+        ('returnText', wakeText),
+        ('returnLink', 'https://other.example/zeconnect/return#$wakeText'),
+        ('returnLink', wakeText),
+      ]) {
+        await fromPlatform(m, a);
+      }
+      expect((wakes, got.length), (2, 2));
+
       expect((got[0] as ReturnText).text, text);
       expect((got[1] as ReturnLinkOpened).url, '$returnLink#$text');
       for (final (m, a) in <(String, Object?)>[
@@ -96,6 +118,11 @@ void main() {
         await fromPlatform(m, a);
       }
       expect(got, hasLength(2));
+      // on this app's link, anything but the exact wake goes to the pairing as a
+      // return, which refuses what is not its own (confirmHandoffLink)
+      await fromPlatform('returnLink', '$returnLink#${wakeText}x');
+      expect(wakes, 2);
+      expect((got.last as ReturnLinkOpened).url, '$returnLink#${wakeText}x');
     });
 
     test('a return link is sent on Android 14+, and on iOS only once confirmed', () async {
@@ -415,6 +442,106 @@ void main() {
       await c.disconnect();
       await pumpEventQueue();
       expect(calls, isEmpty);
+    });
+
+    test('the wake text and link are the core\'s', () {
+      expect(wakeText, ffi.wakeText());
+      expect(wakeLink(returnLink), ffi.handoffWakeLink(returnLink));
+      expect(wakeLink(signed.iosLinkPrefix), ffi.handoffWakeLink(signed.iosLinkPrefix));
+    });
+
+    test('turns: the wallet\'s wake reads message 1, and message 2 wakes the wallet', () async {
+      final c = controller(MemorySessionStore());
+      await c.startPairing();
+      final calls = platform();
+      expect(await c.handOffTo(signed), HandoffResult.opened);
+      final offer = calls.lastWhere((m) => m.method == 'openAndroid').arguments['offer'] as String;
+      final w = TestWallet(multi: true, now: () => now, name: 'Linked', handoffReturn: true);
+      // polls are an hour apart: only the wake makes the app read message 1
+      var wakes = 0;
+      await w.pair(offer, () async {
+        wakes++;
+        await fromPlatform('wake', wakeText);
+        // the wake's poll runs on its own; wait for it to put message 2
+        for (var i = 0; i < 200 && !calls.any((m) => m.method == 'wakeAndroid'); i++) {
+          await Future<void>.delayed(const Duration(milliseconds: 10));
+        }
+      });
+      expect(wakes, 1, reason: 'the first wake found message 1');
+      expect(c.phase, Phase.confirming);
+      final woke = calls.where((m) => m.method == 'wakeAndroid').toList();
+      expect(woke, hasLength(1));
+      expect(woke.single.arguments, {'package': signed.androidPackage, 'certs': signed.androidCertSha256});
+      // a wake is never a return
+      await fromPlatform('wake', wakeText);
+      expect(c.phase, Phase.confirming);
+      await c.takeReturn(ReturnText(w.approve().retText));
+      expect(c.phase, Phase.paired);
+      await c.disconnect();
+    });
+
+    test('a wallet that cannot be woken back never approves: the pairing ends and says so', () async {
+      for (final answer in ['notInstalled', 'untrusted', 'failed', null]) {
+        final c = controller(MemorySessionStore());
+        await c.startPairing();
+        final calls = platform(wake: answer);
+        expect(await c.handOffTo(signed), HandoffResult.opened);
+        final offer = calls.lastWhere((m) => m.method == 'openAndroid').arguments['offer'] as String;
+        final w = TestWallet(multi: true, now: () => now, name: 'Linked', handoffReturn: true);
+        await w.pair(offer, () => c.poll());
+        await pumpEventQueue();
+        expect(c.phase, Phase.unpaired, reason: '$answer');
+        expect(c.error, walletNotWokenWords, reason: '$answer');
+        await c.takeReturn(ReturnText(w.approve().retText));
+        expect(c.phase, Phase.unpaired, reason: '$answer: a late return is refused');
+        expect(await w.nextEvent(), isA<EventRevoked>(), reason: '$answer: the wallet is told');
+      }
+    });
+
+    test('a wallet whose entry takes no turns gets no return link: codes, no wake', () async {
+      const plain = WalletEntry(
+        name: 'Linked',
+        androidPackage: 'org.example.linked',
+        iosLinkPrefix: 'https://wallet.example/zeconnect/pair',
+        iosLinkConfirmed: true,
+        androidCertSha256: ['0000000000000000000000000000000000000000000000000000000000000000'],
+      );
+      final c = ConnectController(
+        route: server.route,
+        store: MemorySessionStore(),
+        mailbox: Mailbox(server.route),
+        clock: () => now,
+        pollEvery: const Duration(hours: 1),
+        handoff: WalletHandoff(platform: HandoffPlatform.android, registry: const [plain]),
+      );
+      await c.startPairing();
+      final qr = c.offerText;
+      final calls = platform();
+      expect(await c.handOffTo(plain), HandoffResult.opened);
+      expect(calls.map((m) => m.method), ['openAndroid'], reason: 'canReturn is not even asked');
+      expect(calls.single.arguments['offer'], qr, reason: 'the offer shown is handed over');
+      final w = TestWallet(multi: true, now: () => now, name: 'Linked', handoffReturn: true);
+      final code = await w.pair(qr!, () => c.poll());
+      expect((w.handoff, c.awaitingReturn), (false, false));
+      expect(c.confirmationCode, code);
+      expect(calls.where((m) => m.method == 'wakeAndroid'), isEmpty);
+      await c.confirmCodes();
+      expect(c.phase, Phase.paired);
+      await c.disconnect();
+    });
+
+    test('a wake while no hand-off is in progress changes nothing', () async {
+      final c = controller(MemorySessionStore());
+      await fromPlatform('wake', wakeText); // unpaired
+      expect(c.phase, Phase.unpaired);
+      await c.startPairing(); // offering by QR, nothing handed over
+      final w = TestWallet(multi: true, now: () => now);
+      final code = await w.pair(c.offerText!, () => c.poll());
+      await fromPlatform('wake', wakeText); // confirming by code
+      expect((c.phase, c.confirmationCode), (Phase.confirming, code));
+      await c.confirmCodes();
+      expect(c.phase, Phase.paired);
+      await c.disconnect();
     });
 
     test('a return while nothing awaits one changes nothing', () async {

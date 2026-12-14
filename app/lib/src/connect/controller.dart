@@ -281,6 +281,9 @@ const handoffApproveSeconds = 60;
 const otherAppApprovedWords =
     'The wallet approved a different app, not this one. Connect again.';
 
+/// Shown when the wallet could not be brought back for its approval (§2.2).
+const walletNotWokenWords = 'The wallet could not be opened to approve. Connect again.';
+
 /// Shown when the wallet was not approved within [handoffApproveSeconds].
 const handoffExpiredWords =
     'The wallet was not approved in time. Connect again.';
@@ -348,6 +351,7 @@ class ConnectController extends ChangeNotifier {
         _mailbox = mailbox ?? Mailbox(route),
         _clock = clock ?? (() => DateTime.now().millisecondsSinceEpoch ~/ 1000) {
     this.handoff.onReturn = (r) => takeReturn(r);
+    this.handoff.onWake = () => takeWake();
   }
 
   /// How this app reaches the mailbox: directory, Oblivious HTTP relay and
@@ -695,7 +699,9 @@ class ConnectController extends ChangeNotifier {
     if (phase != Phase.offering || handingOffTo != null) {
       return HandoffResult.failed;
     }
-    final link = await handoff.handoffReturnLink();
+    // §2.2 only with a wallet whose registry entry takes it: any other
+    // refuses a message 0 that names a return link.
+    final link = w.takesTurns ? await handoff.handoffReturnLink() : null;
     if (link != null) {
       if (!await _replaceOffer(link)) return HandoffResult.failed;
       handingOffTo = w;
@@ -754,6 +760,14 @@ class ConnectController extends ChangeNotifier {
     offerExpiry = o.expiry;
     notifyListeners();
     return true;
+  }
+
+  /// A wallet's wake (§2.2): message 1 is at the mailbox and it is this
+  /// app's turn, now in front. Reads it at once; a wake for no pairing, or
+  /// one that finds nothing, changes nothing.
+  Future<void> takeWake() async {
+    if (phase != Phase.offering || handingOffTo == null) return;
+    await poll();
   }
 
   /// A wallet's return (§2.2). Taken only while a pairing of §2.2 awaits
@@ -848,6 +862,17 @@ class ConnectController extends ChangeNotifier {
     // The wallet reads message 2 itself; nothing more is fetched before
     // this app is back in front.
     _releaseHandoff();
+    final to = handingOffTo;
+    if (paired.handoff && to != null && _msg2Sent && _returning == p) {
+      // §2.2: the wallet's turn. A wallet that cannot be woken never reads
+      // message 2, so the pairing is dropped.
+      final r = await handoff.wake(to);
+      if (r != HandoffResult.opened && _returning == p) {
+        await rejectCodes();
+        error = walletNotWokenWords;
+        notifyListeners();
+      }
+    }
   }
 
   /// Whether message 2 is at the mailbox. The wallet shows its code only

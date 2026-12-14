@@ -14,6 +14,7 @@ const confirmed = WalletEntry(
   iosLinkPrefix: 'https://wallet.example/zeconnect/pair',
   iosLinkConfirmed: true,
   androidCertSha256: [cert],
+  takesTurns: true,
 );
 
 /// Answers the handoff channel with [answer] and records each call.

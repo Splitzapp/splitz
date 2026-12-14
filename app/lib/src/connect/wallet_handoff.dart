@@ -28,6 +28,14 @@ const returnLink =
 /// codes (§2.2 is not offered).
 const iosReturnLinkConfirmed = false;
 
+/// The text of a wake (§2.2), as zeconnect's `wake_text()`: the fragment
+/// of a wake link, or the extra of a wake intent. It carries nothing.
+const wakeText = 'zeconnect1w';
+
+/// The link that wakes the side claiming [link] (§2.2), as zeconnect's
+/// `handoff_wake_link`.
+String wakeLink(String link) => '$link#$wakeText';
+
 /// `zeconnect1r:` and the base64url of 32 bytes, no padding (§2.2).
 final _retText = RegExp(r'^zeconnect1r:[A-Za-z0-9_-]{43}$');
 
@@ -43,6 +51,7 @@ class WalletEntry {
     required this.iosLinkPrefix,
     required this.iosLinkConfirmed,
     this.androidCertSha256 = const [],
+    this.takesTurns = false,
   });
 
   /// Shown as "Open in [name]".
@@ -64,6 +73,13 @@ class WalletEntry {
   /// offer is handed only to a package signed with one of them; with none,
   /// no Android button is shown and no offer is handed over.
   final List<String> androidCertSha256;
+
+  /// Whether the wallet takes the pairing of §2.2, turns included: it wakes
+  /// this app once message 1 is stored and reads message 2 when woken back.
+  /// Only then does a hand-off to it carry [returnLink]; otherwise codes are
+  /// compared (§2.1). A wallet without turns would refuse the message 0 of
+  /// such a pairing.
+  final bool takesTurns;
 }
 
 /// Vizor: application id `com.keplr.vizor` (android/app/build.gradle.kts
@@ -77,6 +93,7 @@ const vizor = WalletEntry(
   androidPackage: 'com.keplr.vizor',
   iosLinkPrefix: 'https://link.vizor.cash/zeconnect/pair',
   iosLinkConfirmed: false,
+  takesTurns: true,
 );
 
 const walletRegistry = <WalletEntry>[vizor];
@@ -96,6 +113,7 @@ List<WalletEntry> registryForBuild({required bool release, String devVizorCert =
           iosLinkPrefix: w.iosLinkPrefix,
           iosLinkConfirmed: w.iosLinkConfirmed,
           androidCertSha256: [devVizorCert],
+          takesTurns: w.takesTurns,
         )
       else
         w,
@@ -175,8 +193,22 @@ class WalletHandoff {
   /// Told of each return a wallet hands back (§2.2).
   void Function(WalletReturn r)? onReturn;
 
+  /// Told of each wake a wallet sends (§2.2): it is this app's turn to read
+  /// the mailbox. A wake carries nothing and anyone can send one; it is
+  /// never a return.
+  void Function()? onWake;
+
   Future<Object?> _fromPlatform(MethodCall call) async {
     final a = call.arguments;
+    final woken = switch ((call.method, a)) {
+      ('wake', String t) => t == wakeText,
+      ('returnLink', String u) => u == wakeLink(returnLink),
+      _ => false,
+    };
+    if (woken) {
+      onWake?.call();
+      return null;
+    }
     final r = switch ((call.method, a)) {
       ('returnText', String t) when isReturnText(t) => ReturnText(t),
       ('returnLink', String u) when u.startsWith('$returnLink#') =>
@@ -267,6 +299,39 @@ class WalletHandoff {
     } on MissingPluginException {
       return;
     }
+  }
+
+  /// Wakes [w] once message 2 is stored (§2.2): on Android the explicit
+  /// intent of [open] to the same package, checked against the same
+  /// certificates, carrying [wakeText] in place of an offer; on iOS
+  /// [WalletEntry.iosLinkPrefix] `#` [wakeText] as a Universal Link only.
+  /// Anything but `opened` means the wallet was not reached.
+  Future<HandoffResult> wake(WalletEntry w) async {
+    if (platform == HandoffPlatform.android && w.androidCertSha256.isEmpty) {
+      return HandoffResult.untrusted;
+    }
+    final Object? r;
+    try {
+      r = switch (platform) {
+        HandoffPlatform.android => await _channel.invokeMethod<String>('wakeAndroid', {
+            'package': w.androidPackage,
+            'certs': w.androidCertSha256,
+          }),
+        HandoffPlatform.ios => await _channel.invokeMethod<String>(
+            'openLink', {'link': wakeLink(w.iosLinkPrefix)}),
+        HandoffPlatform.none => null,
+      };
+    } on PlatformException {
+      return HandoffResult.failed;
+    } on MissingPluginException {
+      return HandoffResult.failed;
+    }
+    return switch (r) {
+      'opened' => HandoffResult.opened,
+      'notInstalled' => HandoffResult.notInstalled,
+      'untrusted' => HandoffResult.untrusted,
+      _ => HandoffResult.failed,
+    };
   }
 
   /// Hands [offerText] to [w]. `notInstalled` when nothing on the device

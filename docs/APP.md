@@ -173,6 +173,19 @@ the pairing ends (`WalletHandoff.release`); the system stops it at its
 three-minute limit otherwise. Below Android 15 it is not started. Its
 notification, "Connecting to <wallet>", names no wallet on a locked screen.
 
+With a wallet whose registry entry takes §2.2 (`WalletEntry.takesTurns`;
+Vizor), the apps take turns in the foreground instead: the wallet stores
+message 1 and wakes this app (`zeconnect.action.RETURN` with `zeconnect1w`
+on Android, the return link with `#zeconnect1w` on iOS); the app, now in
+front, reads message 1, stores message 2 and wakes the wallet
+(`WalletHandoff.wake`: the PAIR intent to the same package and
+certificates, or the wallet's link, carrying `zeconnect1w`). A wallet that
+cannot be woken ends the pairing (`walletNotWokenWords`). A wake carries
+nothing and is never taken as a return. Only such a wallet is sent the
+return link; any other is handed the offer shown and codes are compared.
+iOS forwards no incoming link to the app yet, so neither the return nor
+the wake reaches it there (`iosReturnLinkConfirmed`).
+
 ## 3. Bills and rates
 
 **Currency.** A bill is opened in an ISO 4217 currency (SPEC §2.1), never in

@@ -62,6 +62,7 @@ void main() {
     iosLinkPrefix: 'https://link.vizor.cash/zeconnect/pair',
     iosLinkConfirmed: false,
     androidCertSha256: ['00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff'],
+    takesTurns: true,
   );
 
   testWidgets('Android before 14: Open in Vizor sends the offer the QR code shows', (t) async {

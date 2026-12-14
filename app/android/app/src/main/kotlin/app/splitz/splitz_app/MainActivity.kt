@@ -24,7 +24,8 @@ import java.security.MessageDigest
  * On Android 14 and later the intent shares this app's identity
  * (`setShareIdentityEnabled`), so the wallet can name this app and return
  * to it (§2.2); [ReturnActivity] forwards the return here, and it goes to
- * Dart as `returnText`. While the wallet is in front this app keeps the
+ * Dart as `returnText`, and a wake (§2.2) as `wake`; `wakeAndroid` wakes the
+ * wallet back. While the wallet is in front this app keeps the
  * network through [HandoffService] (Android 15 and later), until Dart
  * calls `endHandoff`.
  */
@@ -56,7 +57,10 @@ class MainActivity : FlutterActivity() {
         super.onNewIntent(intent)
         if (intent.action != ReturnActivity.RETURN_ACTION) return
         val text = intent.getStringExtra(ReturnActivity.RETURN_EXTRA) ?: return
-        if (ReturnActivity.RETURN_TEXT.matches(text)) handoffChannel?.invokeMethod("returnText", text)
+        when {
+            ReturnActivity.RETURN_TEXT.matches(text) -> handoffChannel?.invokeMethod("returnText", text)
+            text == ReturnActivity.WAKE_TEXT -> handoffChannel?.invokeMethod("wake", text)
+        }
     }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
@@ -77,6 +81,16 @@ class MainActivity : FlutterActivity() {
                             result.error("bad_args", "package, offer, certs and name are required", null)
                         } else {
                             result.success(openWallet(pkg, offer, certs, name))
+                        }
+                    }
+                    // §2.2: the wallet's turn, once message 2 is stored.
+                    "wakeAndroid" -> {
+                        val pkg = call.argument<String>("package")
+                        val certs = call.argument<List<String>>("certs")
+                        if (pkg.isNullOrEmpty() || certs.isNullOrEmpty()) {
+                            result.error("bad_args", "package and certs are required", null)
+                        } else {
+                            result.success(wakeWallet(pkg, certs))
                         }
                     }
                     // The hand-off no longer needs the network in the
@@ -155,6 +169,27 @@ class MainActivity : FlutterActivity() {
             "opened"
         } catch (_: ActivityNotFoundException) {
             endHandoff()
+            "notInstalled"
+        }
+    }
+
+    /**
+     * The wallet's wake (§2.2): the intent of [openWallet] to the same
+     * package and certificates, with the wake text in place of the offer.
+     * "opened", "notInstalled" or "untrusted"; nothing is held.
+     */
+    private fun wakeWallet(pkg: String, certs: List<String>): String {
+        val intent = Intent(PAIR_ACTION).setPackage(pkg).putExtra(OFFER_EXTRA, ReturnActivity.WAKE_TEXT)
+        if (intent.resolveActivity(packageManager) == null) return "notInstalled"
+        if (!signedWithOneOf(pkg, certs)) return "untrusted"
+        return try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                startActivity(intent, ActivityOptions.makeBasic().setShareIdentityEnabled(true).toBundle())
+            } else {
+                startActivity(intent)
+            }
+            "opened"
+        } catch (_: ActivityNotFoundException) {
             "notInstalled"
         }
     }

@@ -25,6 +25,7 @@ const linked = WalletEntry(
   androidPackage: 'org.example.linked',
   iosLinkPrefix: 'https://wallet.example/zeconnect/pair',
   iosLinkConfirmed: true,
+  takesTurns: true,
 );
 
 /// Answers the handoff channel with [answer] and records each call.
