@@ -937,11 +937,6 @@ class RequestDetails extends StatelessWidget {
               const SizedBox(height: 8),
               OpenWalletButton(controller: controller),
             ],
-            if (r.code case final code?) ...[
-              const SizedBox(height: 8),
-              Text(requestCodeWords(code), key: Key('code-${hexOf(r.id)}')),
-              const Text(requestCodeCaveat),
-            ],
             if (r.reason.isNotEmpty) ...[
               const SizedBox(height: 8),
               Text(r.reason, key: const Key('reason')),

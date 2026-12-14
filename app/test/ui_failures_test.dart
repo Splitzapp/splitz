@@ -233,7 +233,7 @@ void main() {
 
   group('large text', () {
     for (final (scale, payees) in [(1.0, 1), (1.5, 4), (2.0, 1), (2.0, 4)]) {
-      testWidgets('request details at ${scale}x with $payees payees fit, the code reachable',
+      testWidgets('request details at ${scale}x with $payees payees fit, the txid reachable',
           (t) async {
         phone(t, scale: scale);
         final seen = await overflows(() async {
@@ -245,9 +245,10 @@ void main() {
           await t.pumpAndSettle();
         });
         expect(seen, isEmpty);
-        await t.scrollUntilVisible(find.textContaining('7KQ3'), 200,
+        // The txid is the last line of the details.
+        await t.scrollUntilVisible(find.byKey(const Key('txid')), 200,
             scrollable: find.byType(Scrollable).last);
-        expect(find.textContaining('7KQ3').hitTestable(), findsWidgets);
+        expect(find.byKey(const Key('txid')).hitTestable(), findsOneWidget);
       });
     }
 

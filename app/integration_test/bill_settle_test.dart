@@ -186,27 +186,16 @@ Future<EventPaymentRequest> settleFromScreen(
   final req = await wallet.nextRequest();
   expect({for (final p in req.payments) p.address: p.amountZat}, owed);
   expect(book.view(id)!.payments, isEmpty, reason: 'nothing recorded on send');
-  await expectCodeShown(t, wallet, req);
+  await expectNoCode(t);
   return req;
 }
 
-/// The bill shows the request code the wallet computes for [req] (CONNECT
-/// §6.2.1), and what the code does not show.
-Future<void> expectCodeShown(
-  WidgetTester t,
-  TestWallet wallet,
-  EventPaymentRequest req,
-) async {
-  await pumpUntil(t, find.byKey(const Key('requestCode')), scroll: true);
-  expect(
-    textOf(t, const Key('requestCode')),
-    'If your wallet shows a code for this request, it is '
-    '${wallet.requestCode(req.requestId)}.',
-  );
-  expect(
-    textOf(t, const Key('requestCodeCaveat')),
-    'The code only matches the two screens; check the amounts in your wallet.',
-  );
+/// The bill asks nobody to compare a code: Splitz shows no request code
+/// (CONNECT §6.2.1 makes it optional, and Vizor shows none).
+Future<void> expectNoCode(WidgetTester t) async {
+  await t.pump();
+  expect(find.textContaining('shows a code'), findsNothing);
+  expect(find.textContaining('code only matches'), findsNothing);
 }
 
 /// From Settle up back past the bill to the home screen, then disconnects.
@@ -386,7 +375,7 @@ void main() {
         textOf(t, const Key('splitProgress')),
         'Request 1 of 2: pays ${names[0].join(', ')}.',
       );
-      await expectCodeShown(t, wallet, first);
+      await expectNoCode(t);
 
       await wallet.answer(
         first.requestId,
@@ -400,7 +389,7 @@ void main() {
         find.text('Request 2 of 2: pays ${names[1].single}.'),
         scroll: true,
       );
-      await expectCodeShown(t, wallet, second);
+      await expectNoCode(t);
       await wallet.answer(
         second.requestId,
         ResultStatus.broadcast,

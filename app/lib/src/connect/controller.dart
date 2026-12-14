@@ -241,16 +241,6 @@ class TrackedRequest {
   }
 }
 
-/// What the app says beside a request whose code is [code] (CONNECT
-/// §6.2.1).
-String requestCodeWords(String code) =>
-    'If your wallet shows a code for this request, it is $code.';
-
-/// What a matching code does not show (CONNECT §6.2.1: not the payees,
-/// amounts or labels).
-const requestCodeCaveat =
-    'The code only matches the two screens; check the amounts in your wallet.';
-
 /// The most payments one request to [w] may carry: 1 for a wallet without
 /// `multiRecipient` (CONNECT §6.2 rule 4), its `max_payments` when it
 /// declared one (§6.1, rule 10), and null when it declared no limit or none

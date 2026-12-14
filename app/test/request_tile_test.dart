@@ -72,11 +72,10 @@ void main() {
 
     await open(t, r);
     expect(textOf(t, const Key('detail-broadcast')), 'Sent by the wallet.');
-    expect(
-      textOf(t, Key('code-${hexOf(r.id)}')),
-      'If your wallet shows a code for this request, it is 7KQ3.',
-    );
-    expect(find.text(requestCodeCaveat), findsOneWidget);
+    expect(find.byKey(Key('code-${hexOf(r.id)}')), findsNothing);
+    expect(find.textContaining('7KQ3'), findsNothing,
+        reason: 'the request code is not shown');
+    expect(find.textContaining('code'), findsNothing);
     expect(textOf(t, const Key('reason')), 'paid');
     expect(find.text('txid ${hexOf(bytes(0x51))}'), findsOneWidget);
     expect(find.text('0.001 ZEC → $orchardUa2'), findsOneWidget);

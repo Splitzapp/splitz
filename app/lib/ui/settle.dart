@@ -643,17 +643,13 @@ class _SettleScreenState extends State<SettleScreen> with BillActions {
   }
 
   /// The request out now: which of a settle-up's requests it is and who it
-  /// pays, and the code the wallet shows for it (CONNECT §6.2.1).
+  /// pays.
   List<Widget> _pendingRequest(BillView v) => [
     if (v.run case final run?)
       Note(
         'Request ${run.part} of ${run.parts}: pays ${v.pendingTo.join(', ')}.',
         textKey: const Key('splitProgress'),
       ),
-    if (v.requestCode case final code?) ...[
-      Note(requestCodeWords(code), textKey: const Key('requestCode')),
-      const Note(requestCodeCaveat, textKey: Key('requestCodeCaveat')),
-    ],
   ];
 
   List<Widget> _txidEntry(BillView v) => [

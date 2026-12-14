@@ -509,17 +509,17 @@ icon, a status word ("Sent", "Declined", "Not sent", …) over the first payee,
 and the total over the time it was sent (`TrackedRequest.totalZat`,
 `sentAt`; neither is kept for a restored request, so its row shows the word
 alone). A tap opens its details: each payment, the status sentence, the
-code, the wallet's reason, the txid and "Try again". The details and the
-bill's pending send show
-"If your wallet shows a code for this request, it is 7KQ3." and "The code
-only matches the two screens; check the amounts in your wallet." — CONNECT
-§6.2.1: a match shows the wallet's screen is this request from this
-session, not its payees, amounts or labels. Showing the code is a MAY on
-both sides, so the words do not promise the wallet shows one.
+wallet's reason, the txid and "Try again".
+
+No screen shows the code. Showing it is a MAY on both sides (CONNECT
+§6.2.1) and Vizor shows none, so a sentence asking the person to compare
+it would name a code their wallet never displays. The person checks the
+payees and amounts on the wallet's own approval screen. The code is still
+taken and kept, so a later screen can show it beside a wallet that does.
 
 A session restored from state written before request codes existed has no
-code key; the core refuses (`ConnectErrorExceptionState`) and nothing is
-shown. Requests still go.
+code key; the core refuses (`ConnectErrorExceptionState`) and no code is
+kept. Requests still go.
 
 ### 6.3 Opening the wallet
 

@@ -57,7 +57,7 @@ void main() {
 
   testWidgets(
     'five payees, a wallet taking two: "Paid in 3 requests", then which '
-    'request is out, who it pays, and the code the wallet shows',
+    'request is out, who it pays, and no code to compare',
     (t) async {
       // The test binding answers every HTTP request with 400; the mailbox
       // here is real.
@@ -151,16 +151,8 @@ void main() {
         textOf(t, const Key('splitProgress')),
         'Request 1 of 3: pays ${names[0].join(', ')}.',
       );
-      final code = w.requestCode(req.requestId);
-      expect(
-        textOf(t, const Key('requestCode')),
-        'If your wallet shows a code for this request, it is $code.',
-      );
-      expect(
-        textOf(t, const Key('requestCodeCaveat')),
-        'The code only matches the two screens; check the amounts in your '
-        'wallet.',
-      );
+      expect(find.textContaining('code'), findsNothing,
+          reason: 'no request code to compare (Vizor shows none)');
 
       // The request card on the home screen shows the same code.
       final tracked = c.requests.single;
@@ -169,14 +161,10 @@ void main() {
           home: Scaffold(body: RequestTile(request: tracked, controller: c)),
         ),
       );
-      // The row carries no code; it opens on a tap.
-      expect(find.byKey(Key('code-${hexOf(req.requestId)}')), findsNothing);
+      // The row opens on a tap, and shows no code there either.
       await t.tap(find.byKey(Key('request-${hexOf(req.requestId)}')));
       await t.pumpAndSettle();
-      expect(
-        textOf(t, Key('code-${hexOf(req.requestId)}')),
-        'If your wallet shows a code for this request, it is $code.',
-      );
+      expect(find.byKey(Key('code-${hexOf(req.requestId)}')), findsNothing);
 
       // Broadcast: the second request goes, and the bill says so.
       await t.pumpWidget(
@@ -190,18 +178,13 @@ void main() {
         ),
       );
       await until(t, c, () => book.view(id)!.run?.part == 2);
-      late EventPaymentRequest second;
-      await t.runAsync(() async => second = await w.nextRequest());
+      await t.runAsync(() => w.nextRequest());
       await t.pump();
       expect(
         textOf(t, const Key('splitProgress')),
         'Request 2 of 3: pays ${names[1].join(', ')}.',
       );
-      expect(
-        textOf(t, const Key('requestCode')),
-        'If your wallet shows a code for this request, it is '
-        '${w.requestCode(second.requestId)}.',
-      );
+      expect(find.textContaining('code'), findsNothing);
       c.dispose();
     },
   );
