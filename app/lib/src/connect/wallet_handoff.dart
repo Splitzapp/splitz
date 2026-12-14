@@ -11,6 +11,29 @@ import 'package:flutter/services.dart';
 const pairAction = 'zeconnect.action.PAIR';
 const offerExtra = 'zeconnect.extra.OFFER';
 
+/// The intent action and extra a wallet returns to this app with (§2.2).
+const returnAction = 'zeconnect.action.RETURN';
+const returnExtra = 'zeconnect.extra.RETURN';
+
+/// This app's `return_link` (CONNECT §2.2, §6.1), sent in a pairing handed
+/// to a wallet on this device. On Android the wallet returns by an
+/// explicit intent and never opens it; on iOS it is opened as a Universal
+/// Link, which needs this app's Associated Domains entitlement and the
+/// host's apple-app-site-association: [iosReturnLinkConfirmed].
+const returnLink =
+    'https://splitz-bill-relay.splitzbills.workers.dev/zeconnect/return';
+
+/// Whether this app's iOS build claims [returnLink] and its host serves the
+/// apple-app-site-association for it. Until then an iOS hand-off compares
+/// codes (§2.2 is not offered).
+const iosReturnLinkConfirmed = false;
+
+/// `zeconnect1r:` and the base64url of 32 bytes, no padding (§2.2).
+final _retText = RegExp(r'^zeconnect1r:[A-Za-z0-9_-]{43}$');
+
+/// Whether [text] has the form of a §2.2 return text.
+bool isReturnText(String text) => _retText.hasMatch(text);
+
 /// A wallet this app offers same-device pairing to. Shipped with the app,
 /// never learned from the network, an offer or the device.
 class WalletEntry {
@@ -81,13 +104,33 @@ enum HandoffPlatform { android, ios, none }
 
 enum HandoffResult { opened, notInstalled, untrusted, failed }
 
+/// What a wallet handed back (§2.2): on Android the return text from the
+/// intent extra, on iOS the Universal Link this app was opened with.
+sealed class WalletReturn {
+  const WalletReturn();
+}
+
+final class ReturnText extends WalletReturn {
+  const ReturnText(this.text);
+  final String text;
+}
+
+final class ReturnLinkOpened extends WalletReturn {
+  const ReturnLinkOpened(this.url);
+  final String url;
+}
+
 /// Hands an offer to a wallet through the platform.
 class WalletHandoff {
   WalletHandoff({
     required this.platform,
     this.registry = walletRegistry,
     MethodChannel channel = const MethodChannel(channelName),
-  }) : _channel = channel;
+  }) : _channel = channel {
+    if (platform != HandoffPlatform.none) {
+      _channel.setMethodCallHandler(_fromPlatform);
+    }
+  }
 
   factory WalletHandoff.forThisDevice() => WalletHandoff(
         platform: kIsWeb
@@ -104,6 +147,44 @@ class WalletHandoff {
   final HandoffPlatform platform;
   final List<WalletEntry> registry;
   final MethodChannel _channel;
+
+  /// Told of each return a wallet hands back (§2.2).
+  void Function(WalletReturn r)? onReturn;
+
+  Future<Object?> _fromPlatform(MethodCall call) async {
+    final a = call.arguments;
+    final r = switch ((call.method, a)) {
+      ('returnText', String t) when isReturnText(t) => ReturnText(t),
+      ('returnLink', String u) when u.startsWith('$returnLink#') =>
+        ReturnLinkOpened(u),
+      _ => null,
+    };
+    if (r != null) onReturn?.call(r);
+    return null;
+  }
+
+  /// The `return_link` to send in a pairing handed to a wallet on this
+  /// device, or null when the wallet could not return here (§2.2): Android
+  /// before API 34 cannot share this app's identity with the wallet, and
+  /// iOS until [iosReturnLinkConfirmed].
+  Future<String?> handoffReturnLink() async {
+    switch (platform) {
+      case HandoffPlatform.ios:
+        return iosReturnLinkConfirmed ? returnLink : null;
+      case HandoffPlatform.none:
+        return null;
+      case HandoffPlatform.android:
+        try {
+          // Only `true` is a yes; an answer of any other value or type is a no.
+          final Object? yes = await _channel.invokeMethod<Object?>('canReturn');
+          return yes == true ? returnLink : null;
+        } on PlatformException {
+          return null;
+        } on MissingPluginException {
+          return null;
+        }
+    }
+  }
 
   /// The wallets a button is shown for on this platform.
   List<WalletEntry> get wallets => switch (platform) {

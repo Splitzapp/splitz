@@ -1,5 +1,6 @@
 package app.splitz.splitz_app
 
+import android.app.ActivityOptions
 import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -20,6 +21,10 @@ import java.security.MessageDigest
  * activity for `zeconnect.action.PAIR` with the wallet's package set, the
  * offer in the `zeconnect.extra.OFFER` extra, and nothing else. The package
  * comes from the registry Dart ships; an intent without one is never sent.
+ * On Android 14 and later the intent shares this app's identity
+ * (`setShareIdentityEnabled`), so the wallet can name this app and return
+ * to it (§2.2); [ReturnActivity] forwards the return here, and it goes to
+ * Dart as `returnText`.
  */
 class MainActivity : FlutterActivity() {
     /**
@@ -38,11 +43,29 @@ class MainActivity : FlutterActivity() {
         super.onCreate(savedInstanceState)
     }
 
+    private var handoffChannel: MethodChannel? = null
+
+    /**
+     * A return forwarded by [ReturnActivity] while this app runs. One that
+     * starts the app instead is dropped: the pairing it answers lived in
+     * memory only.
+     */
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        if (intent.action != ReturnActivity.RETURN_ACTION) return
+        val text = intent.getStringExtra(ReturnActivity.RETURN_EXTRA) ?: return
+        if (ReturnActivity.RETURN_TEXT.matches(text)) handoffChannel?.invokeMethod("returnText", text)
+    }
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
-        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, CHANNEL)
+        handoffChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, CHANNEL).also { ch -> ch
             .setMethodCallHandler { call, result ->
                 when (call.method) {
+                    // Whether a wallet can learn this app's package and
+                    // return to it (§2.2): setShareIdentityEnabled and the
+                    // wallet's getLaunchedFromPackage are API 34.
+                    "canReturn" -> result.success(Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
                     "openAndroid" -> {
                         val pkg = call.argument<String>("package")
                         val offer = call.argument<String>("offer")
@@ -64,6 +87,7 @@ class MainActivity : FlutterActivity() {
                     else -> result.notImplemented()
                 }
             }
+        }
         // `backupExcluded`: whether this app is out of backup, as the
         // manifest's android:allowBackup="false" leaves FLAG_ALLOW_BACKUP
         // off. The same for every path; read only.
@@ -109,7 +133,11 @@ class MainActivity : FlutterActivity() {
         if (intent.resolveActivity(packageManager) == null) return "notInstalled"
         if (!signedWithOneOf(pkg, certs)) return "untrusted"
         return try {
-            startActivity(intent)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                startActivity(intent, ActivityOptions.makeBasic().setShareIdentityEnabled(true).toBundle())
+            } else {
+                startActivity(intent)
+            }
             "opened"
         } catch (_: ActivityNotFoundException) {
             "notInstalled"

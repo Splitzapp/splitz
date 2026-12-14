@@ -3,6 +3,8 @@
 /// and computes no amounts.
 library;
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart' show DateFormat;
 import 'package:splitz_host/splitz_host.dart' show shortForm;
@@ -177,81 +179,132 @@ class _HomeState extends State<Home> {
     );
   }
 
-  List<Widget> _offering(ConnectController c) => [
-    if (handoff.wallets.isNotEmpty) ...[
-      const Text('Wallet on this phone?'),
-      OpenInWallet(
-        handoff: handoff,
-        offerText: c.offerText!,
-        onOpened: c.noteHandoff,
-      ),
-      const SizedBox(height: 16),
-      const Text('Or scan this in your wallet:'),
-    ] else
-      const Text('Scan this in your wallet:'),
-    const SizedBox(height: 12),
-    Center(
-      child: QrImageView(
-        data: c.offerText!,
-        size: 260,
-        backgroundColor: Colors.white,
-      ),
-    ),
-    const SizedBox(height: 12),
-    // Not selectable: the offer is the pairing's secret and does not go on
-    // the clipboard (CONNECT §2.1).
-    Text(
-      c.offerText!,
-      key: const Key('offerText'),
-      style: const TextStyle(fontFamily: 'monospace', fontSize: 11),
-    ),
-    const SizedBox(height: 12),
-    const Text('Waiting for the wallet…'),
-    TextButton(onPressed: c.cancelPairing, child: const Text('Cancel')),
-  ];
-
-  List<Widget> _confirming(ConnectController c) => [
-    Text('Paired with ${c.wallet!.walletName}?'),
+  /// A pairing of §2.2: the offer went to the wallet on this phone, and
+  /// neither a QR code nor a confirmation code is shown for it.
+  List<Widget> _handingOff(ConnectController c, String wallet) => [
+    Text('Approve Splitz in $wallet.', key: const Key('approveInWallet')),
     const SizedBox(height: 8),
-    const Text('Check that your wallet shows the same code:'),
-    const SizedBox(height: 12),
-    Center(
-      child: Text(
-        c.confirmationCode!,
-        key: const Key('confirmCode'),
-        style: const TextStyle(fontSize: 32, letterSpacing: 4),
-      ),
+    Text(
+      "$wallet shows Splitz's name. Approve it there and you're back here, connected.",
     ),
     const SizedBox(height: 16),
-    if (!c.canConfirm)
-      const Text('Sending to your wallet…', key: Key('msg2Pending')),
-    FilledButton(
-      key: const Key('codesMatch'),
-      onPressed: c.canConfirm ? c.confirmCodes : null,
-      child: const Text('The codes match'),
-    ),
-    TextButton(
-      key: const Key('codesDiffer'),
-      onPressed: c.canReject ? c.rejectCodes : null,
-      child: const Text('They are different'),
+    HandoffCountdown(
+      controller: c,
+      onCancel: c.awaitingReturn ? c.rejectCodes : c.cancelPairing,
     ),
   ];
+
+  List<Widget> _offering(ConnectController c) => [
+    if (c.handingOffTo != null)
+      ..._handingOff(c, c.handingOffTo!.name)
+    else ...[
+      if (handoff.wallets.isNotEmpty) ...[
+        const Text('Wallet on this phone?'),
+        OpenInWallet(wallets: handoff.wallets, open: c.handOffTo),
+        const SizedBox(height: 16),
+        const Text('Or scan this in your wallet:'),
+      ] else
+        const Text('Scan this in your wallet:'),
+      const SizedBox(height: 12),
+      Center(
+        child: QrImageView(
+          data: c.offerText!,
+          size: 260,
+          backgroundColor: Colors.white,
+        ),
+      ),
+      const SizedBox(height: 12),
+      // Not selectable: the offer is the pairing's secret and does not go on
+      // the clipboard (CONNECT §2.1).
+      Text(
+        c.offerText!,
+        key: const Key('offerText'),
+        style: const TextStyle(fontFamily: 'monospace', fontSize: 11),
+      ),
+      const SizedBox(height: 12),
+      const Text('Waiting for the wallet…'),
+      TextButton(onPressed: c.cancelPairing, child: const Text('Cancel')),
+    ],
+  ];
+
+  List<Widget> _confirming(ConnectController c) => c.awaitingReturn
+      ? _handingOff(c, c.handingOffTo?.name ?? c.wallet!.walletName)
+      : [
+          Text('Paired with ${c.wallet!.walletName}?'),
+          const SizedBox(height: 8),
+          const Text('Check that your wallet shows the same code:'),
+          const SizedBox(height: 12),
+          Center(
+            child: Text(
+              c.confirmationCode!,
+              key: const Key('confirmCode'),
+              style: const TextStyle(fontSize: 32, letterSpacing: 4),
+            ),
+          ),
+          const SizedBox(height: 16),
+          if (!c.canConfirm)
+            const Text('Sending to your wallet…', key: Key('msg2Pending')),
+          FilledButton(
+            key: const Key('codesMatch'),
+            onPressed: c.canConfirm ? c.confirmCodes : null,
+            child: const Text('The codes match'),
+          ),
+          TextButton(
+            key: const Key('codesDiffer'),
+            onPressed: c.canReject ? c.rejectCodes : null,
+            child: const Text('They are different'),
+          ),
+        ];
+}
+
+/// The Cancel button of a pairing handed to a wallet on this phone, with
+/// the seconds left to approve it there ([ConnectController.handoffSecondsLeft]).
+class HandoffCountdown extends StatefulWidget {
+  const HandoffCountdown({
+    super.key,
+    required this.controller,
+    required this.onCancel,
+  });
+  final ConnectController controller;
+  final VoidCallback onCancel;
+
+  @override
+  State<HandoffCountdown> createState() => _HandoffCountdownState();
+}
+
+class _HandoffCountdownState extends State<HandoffCountdown> {
+  Timer? _tick;
+
+  @override
+  void initState() {
+    super.initState();
+    _tick = Timer.periodic(const Duration(seconds: 1), (_) => setState(() {}));
+  }
+
+  @override
+  void dispose() {
+    _tick?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final left = widget.controller.handoffSecondsLeft ?? 0;
+    final clock = '${left ~/ 60}:${(left % 60).toString().padLeft(2, '0')}';
+    return OutlinedButton(
+      key: const Key('handoffCancel'),
+      onPressed: widget.onCancel,
+      child: Text('Cancel · $clock'),
+    );
+  }
 }
 
 /// "Open in `wallet`" for each wallet the registry offers on this platform.
-/// The wallet opens with the offer and shows the same confirmation code.
+/// [open] hands the pairing over ([ConnectController.handOffTo]).
 class OpenInWallet extends StatefulWidget {
-  const OpenInWallet({
-    super.key,
-    required this.handoff,
-    required this.offerText,
-    this.onOpened,
-  });
-  final WalletHandoff handoff;
-  final String offerText;
-
-  /// Told of the wallet the offer was handed to, once it opened.
-  final void Function(WalletEntry wallet)? onOpened;
+  const OpenInWallet({super.key, required this.wallets, required this.open});
+  final List<WalletEntry> wallets;
+  final Future<HandoffResult> Function(WalletEntry wallet) open;
 
   @override
   State<OpenInWallet> createState() => _OpenInWalletState();
@@ -261,8 +314,7 @@ class _OpenInWalletState extends State<OpenInWallet> {
   String? _problem;
 
   Future<void> _open(WalletEntry w) async {
-    final r = await widget.handoff.open(w, widget.offerText);
-    if (r == HandoffResult.opened) widget.onOpened?.call(w);
+    final r = await widget.open(w);
     if (!mounted) return;
     setState(
       () => _problem = switch (r) {
@@ -279,7 +331,7 @@ class _OpenInWalletState extends State<OpenInWallet> {
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      for (final w in widget.handoff.wallets)
+      for (final w in widget.wallets)
         FilledButton(
           key: Key('openIn-${w.name}'),
           onPressed: () => _open(w),

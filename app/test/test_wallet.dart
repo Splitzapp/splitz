@@ -16,7 +16,19 @@ class TestWallet {
     this.network = Network.test,
     this.swaps = false,
     this.name = 'Test Wallet',
+    this.handoffReturn = false,
   });
+
+  /// Declares `handoffReturn` (CONNECT §2.2, §6.1).
+  final bool handoffReturn;
+
+  /// Set after [pair] when the pairing is one of §2.2: the app shows no
+  /// code, and [approve] gives the return.
+  bool handoff = false;
+  WalletPairing? _pairing;
+
+  /// The return of §2.2 once the person approves.
+  HandoffReturn approve() => _pairing!.approveHandoff();
 
   /// The `walletName` this wallet declares (CONNECT §6.1).
   final String name;
@@ -55,7 +67,7 @@ class TestWallet {
         queries: queries,
         maxPayments: maxPayments,
         swaps: swaps,
-        handoffReturn: false,
+        handoffReturn: handoffReturn,
       ),
     );
     final scanned = p.offer();
@@ -70,6 +82,8 @@ class TestWallet {
       if (m2 != null) {
         final paired = p.onMsg2(Fetched(id: scanned.msg2Id, frame: m2), now());
         session = p.session();
+        handoff = paired.handoff;
+        _pairing = p;
         return paired.confirmationCode;
       }
       await Future<void>.delayed(const Duration(milliseconds: 50));

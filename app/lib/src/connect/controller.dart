@@ -273,6 +273,18 @@ String newSessionId() {
 String hexOf(Uint8List b) =>
     b.map((x) => x.toRadixString(16).padLeft(2, '0')).join();
 
+/// Seconds a pairing handed to a wallet on this device has, from its offer,
+/// to be approved there (§2.2); the offer expires with it.
+const handoffApproveSeconds = 60;
+
+/// Shown when a wallet's return does not match this pairing (§2.2).
+const otherAppApprovedWords =
+    'The wallet approved a different app, not this one. Connect again.';
+
+/// Shown when the wallet was not approved within [handoffApproveSeconds].
+const handoffExpiredWords =
+    'The wallet was not approved in time. Connect again.';
+
 /// Words for a refusal, shown to the person.
 /// Shown when a release build refuses a wallet on the regtest network.
 const regtestRefusedWords =
@@ -334,7 +346,9 @@ class ConnectController extends ChangeNotifier {
   })  : handoff = handoff ?? WalletHandoff(platform: HandoffPlatform.none),
         offerRoute = offerRoute ?? route,
         _mailbox = mailbox ?? Mailbox(route),
-        _clock = clock ?? (() => DateTime.now().millisecondsSinceEpoch ~/ 1000);
+        _clock = clock ?? (() => DateTime.now().millisecondsSinceEpoch ~/ 1000) {
+    this.handoff.onReturn = (r) => takeReturn(r);
+  }
 
   /// How this app reaches the mailbox: directory, Oblivious HTTP relay and
   /// gateway key hash (CONNECT §2, §3.1).
@@ -401,6 +415,26 @@ class ConnectController extends ChangeNotifier {
 
   /// The wallet the current offer was handed to on this device, if any.
   String? _offerHandedTo;
+
+  /// The wallet a pairing of §2.2 is being handed to: its offer carries
+  /// [returnLink], and no QR code or confirmation code is shown for it.
+  WalletEntry? handingOffTo;
+
+  /// Set while confirming a pairing of §2.2: the wallet shows no code, and
+  /// its return ([takeReturn]) confirms the pairing.
+  bool awaitingReturn = false;
+
+  /// The pairing of §2.2 after message 1, kept to check the wallet's return.
+  AppPairing? _returning;
+
+  /// Seconds left to approve a pairing of §2.2 in the wallet; null when none
+  /// is being handed over.
+  int? get handoffSecondsLeft {
+    final e = offerExpiry;
+    if (handingOffTo == null || e == null) return null;
+    final left = e - _clock();
+    return left < 0 ? 0 : left;
+  }
 
   /// Records that the current offer was handed to [w] on this device. Only
   /// while offering; a later hand-off replaces it.
@@ -624,9 +658,128 @@ class ConnectController extends ChangeNotifier {
     _timer?.cancel();
     _pairing?.close();
     _pairing = null;
+    _endHandoff();
     offerText = null;
     offerExpiry = null;
     phase = Phase.unpaired;
+    notifyListeners();
+  }
+
+  void _endHandoff() {
+    _returning?.close();
+    _returning = null;
+    handingOffTo = null;
+    awaitingReturn = false;
+  }
+
+  /// Hands a pairing to [w] on this device (CONNECT §2.1). When the wallet
+  /// can return here (§2.2: Android 14 and later, or iOS once this app's
+  /// return link is claimed) the offer shown is replaced by one that
+  /// carries [returnLink] and lasts [handoffApproveSeconds], and no QR
+  /// code is shown for it; otherwise the offer shown is handed over and
+  /// codes are compared. A wallet that does not take the return link also
+  /// leads to codes. When [w] does not open, a plain offer is shown again.
+  Future<HandoffResult> handOffTo(WalletEntry w) async {
+    if (phase != Phase.offering || handingOffTo != null) {
+      return HandoffResult.failed;
+    }
+    final link = await handoff.handoffReturnLink();
+    if (link != null) {
+      if (!await _replaceOffer(link)) return HandoffResult.failed;
+      handingOffTo = w;
+      notifyListeners();
+    }
+    final r = await handoff.open(w, offerText!);
+    if (r == HandoffResult.opened) {
+      noteHandoff(w);
+    } else if (link != null && handingOffTo == w && phase == Phase.offering) {
+      handingOffTo = null;
+      await _replaceOffer(null);
+    }
+    return r;
+  }
+
+  /// Replaces the offer shown, while offering, by a new one: with [link],
+  /// one of §2.2 lasting [handoffApproveSeconds]; without, a plain one of
+  /// 300 s. The phase stays offering throughout. False when the new offer
+  /// could not be made or stored, or the offer changed meanwhile: the one
+  /// shown is kept.
+  Future<bool> _replaceOffer(String? link) async {
+    final old = _pairing;
+    final AppPairing p;
+    try {
+      p = link == null
+          ? AppPairing.create(offerRoute, appHello, _clock(), 300)
+          : AppPairing.create(
+              offerRoute,
+              AppHello(appName: appHello.appName, maxZat: appHello.maxZat, returnLink: link),
+              _clock(),
+              handoffApproveSeconds);
+    } on Object catch (e) {
+      _fail(e);
+      return false;
+    }
+    try {
+      final m0 = p.msg0();
+      await _mailbox.put(m0.id, m0.frame);
+    } on Object catch (e) {
+      p.close();
+      _fail(e);
+      return false;
+    }
+    if (phase != Phase.offering || _pairing != old) {
+      p.close();
+      return false;
+    }
+    old?.close();
+    _pairing = p;
+    final o = p.offer();
+    offerText = o.text;
+    offerExpiry = o.expiry;
+    notifyListeners();
+    return true;
+  }
+
+  /// A wallet's return (§2.2). Taken only while a pairing of §2.2 awaits
+  /// it; a return that does not match this pairing ends it, and the person
+  /// is told the wallet approved a different app.
+  Future<void> takeReturn(WalletReturn r) async {
+    final p = _returning;
+    if (!awaitingReturn || p == null || _unconfirmed == null || _confirming) {
+      return;
+    }
+    if (_clock() > (offerExpiry ?? 0)) {
+      await _expireHandoff();
+      return;
+    }
+    bool ok;
+    try {
+      ok = switch (r) {
+        ReturnText(:final text) => p.confirmHandoffExtra(text),
+        ReturnLinkOpened(:final url) => p.confirmHandoffLink(url),
+      };
+    } on ConnectErrorException {
+      ok = false;
+    }
+    if (!ok) {
+      await rejectCodes();
+      error = otherAppApprovedWords;
+      notifyListeners();
+      return;
+    }
+    // Called from the platform, unawaited: a failed save is shown, and the
+    // pairing waits on until the offer's expiry ends it.
+    try {
+      await _confirmSession();
+    } on Object catch (e) {
+      error = 'Could not save the connection: $e';
+      notifyListeners();
+    }
+  }
+
+  Future<void> _expireHandoff() async {
+    await rejectCodes();
+    error = handoffExpiredWords;
     notifyListeners();
   }
 
@@ -665,6 +818,14 @@ class ConnectController extends ChangeNotifier {
     _msg2Sent = false;
     wallet = paired.wallet;
     confirmationCode = paired.confirmationCode;
+    if (paired.handoff) {
+      _returning = p;
+      awaitingReturn = true;
+      _startTimer(); // [poll] ends the pairing at the offer's expiry
+    } else {
+      p.close();
+      handingOffTo = null; // the wallet took no return link: codes
+    }
     phase = Phase.confirming;
     notifyListeners();
     await _putWithRetry(paired.msg2);
@@ -712,8 +873,13 @@ class ConnectController extends ChangeNotifier {
 
   /// The person saw the same code on both screens.
   Future<void> confirmCodes() async {
+    if (awaitingReturn || !_msg2Sent) return;
+    await _confirmSession();
+  }
+
+  Future<void> _confirmSession() async {
     final s = _unconfirmed;
-    if (s == null || !_msg2Sent || _confirming) return;
+    if (s == null || _confirming) return;
     final sid = newSessionId();
     final handed = _offerHandedTo;
     final app = handed != null && wallet?.walletName == handed ? handed : null;
@@ -727,6 +893,7 @@ class ConnectController extends ChangeNotifier {
     sessionId = sid;
     walletApp = app;
     _offerHandedTo = null;
+    _endHandoff();
     _session = s;
     _unconfirmed = null;
     phase = Phase.paired;
@@ -756,6 +923,7 @@ class ConnectController extends ChangeNotifier {
     sessionId = null;
     walletApp = null;
     _offerHandedTo = null;
+    _endHandoff();
     _unconfirmed = null;
     _msg2Sent = false;
     wallet = null;
@@ -1109,6 +1277,10 @@ class ConnectController extends ChangeNotifier {
     _polling = true;
     try {
       final reaches = phase == Phase.offering || phase == Phase.paired;
+      if (awaitingReturn && phase == Phase.confirming) {
+        if (_clock() > (offerExpiry ?? 0)) await _expireHandoff();
+        return;
+      }
       if (phase == Phase.offering) {
         await _pollPairing();
       } else if (phase == Phase.paired) {
@@ -1398,6 +1570,8 @@ class ConnectController extends ChangeNotifier {
   void dispose() {
     _disposed = true;
     _timer?.cancel();
+    _pairing?.close();
+    _returning?.close();
     _mailbox.close();
     super.dispose();
   }

@@ -33,7 +33,7 @@ List<MethodCall> answering(Object? Function(MethodCall) answer) {
 }
 
 Future<void> pumpButtons(WidgetTester t, WalletHandoff h) => t.pumpWidget(MaterialApp(
-    home: Scaffold(body: OpenInWallet(handoff: h, offerText: offer))));
+    home: Scaffold(body: OpenInWallet(wallets: h.wallets, open: (w) => h.open(w, offer)))));
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();

@@ -1,0 +1,384 @@
+// Same-device pairing without a code (zeconnect CONNECT §2.2), app side:
+// a pairing handed to a wallet on this phone carries the return link, lasts
+// handoffApproveSeconds, and is confirmed only by the wallet's return.
+import 'dart:io' show HttpOverrides;
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:splitz_app/src/connect/controller.dart';
+import 'package:splitz_app/src/connect/mailbox.dart';
+import 'package:splitz_app/src/connect/native.dart';
+import 'package:splitz_app/src/connect/wallet_handoff.dart';
+import 'package:splitz_app/src/ffi/zeconnect_ffi.dart';
+import 'package:splitz_app/ui/home.dart';
+
+import 'fixtures.dart';
+import 'local_mailbox.dart';
+import 'test_wallet.dart';
+
+const port = int.fromEnvironment('SPLITZ_HANDOFF_RETURN_PORT', defaultValue: 18898);
+
+const signed = WalletEntry(
+  name: 'Linked',
+  androidPackage: 'org.example.linked',
+  iosLinkPrefix: 'https://wallet.example/zeconnect/pair',
+  iosLinkConfirmed: true,
+  androidCertSha256: ['0000000000000000000000000000000000000000000000000000000000000000'],
+);
+
+const channel = MethodChannel(WalletHandoff.channelName);
+
+/// Answers the handoff channel: `canReturn` with [canReturn], `openAndroid`
+/// with [open]. Records each call.
+List<MethodCall> platform({bool canReturn = true, String open = 'opened'}) {
+  final calls = <MethodCall>[];
+  TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(channel,
+      (call) async {
+    calls.add(call);
+    return switch (call.method) {
+      'canReturn' => canReturn,
+      'openAndroid' => open,
+      _ => null,
+    };
+  });
+  addTearDown(() => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+      .setMockMethodCallHandler(channel, null));
+  return calls;
+}
+
+/// Delivers [method]([args]) from the platform to the Dart side.
+Future<void> fromPlatform(String method, Object? args) =>
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.handlePlatformMessage(
+        channel.name, channel.codec.encodeMethodCall(MethodCall(method, args)), (_) {});
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  group('return text form', () {
+    test('zeconnect1r: and 43 base64url characters', () {
+      expect(isReturnText('zeconnect1r:${'A' * 42}_'), isTrue);
+      expect(isReturnText('zeconnect1r:${'A' * 42}-'), isTrue);
+      for (final bad in [
+        'zeconnect1r:${'A' * 42}',
+        'zeconnect1r:${'A' * 44}',
+        'zeconnect1r:${'A' * 42}=',
+        'zeconnect1r:${'A' * 42}+',
+        'zeconnect1:${'A' * 43}',
+        ' zeconnect1r:${'A' * 43}',
+        'zeconnect1r:${'A' * 43}\n',
+        '',
+      ]) {
+        expect(isReturnText(bad), isFalse, reason: bad);
+      }
+    });
+
+    test('the platform hands over only a well-formed text or this app\'s own link', () async {
+      platform();
+      final h = WalletHandoff(platform: HandoffPlatform.android, registry: const [signed]);
+      final got = <WalletReturn>[];
+      h.onReturn = got.add;
+      final text = 'zeconnect1r:${'b' * 43}';
+      await fromPlatform('returnText', text);
+      await fromPlatform('returnLink', '$returnLink#$text');
+      expect(got, hasLength(2));
+      expect((got[0] as ReturnText).text, text);
+      expect((got[1] as ReturnLinkOpened).url, '$returnLink#$text');
+      for (final (m, a) in <(String, Object?)>[
+        ('returnText', 'zeconnect1r:short'),
+        ('returnText', 7),
+        ('returnText', null),
+        ('returnLink', 'https://other.example/zeconnect/return#$text'),
+        ('returnLink', '${returnLink}x#$text'),
+        ('somethingElse', text),
+      ]) {
+        await fromPlatform(m, a);
+      }
+      expect(got, hasLength(2));
+    });
+
+    test('a return link is sent on Android 14+, and on iOS only once confirmed', () async {
+      final calls = platform(canReturn: true);
+      final a = WalletHandoff(platform: HandoffPlatform.android, registry: const [signed]);
+      expect(await a.handoffReturnLink(), returnLink);
+      expect(calls.single.method, 'canReturn');
+      platform(canReturn: false);
+      expect(await a.handoffReturnLink(), isNull);
+      expect(iosReturnLinkConfirmed, isFalse);
+      expect(await WalletHandoff(platform: HandoffPlatform.ios).handoffReturnLink(), isNull);
+      expect(await WalletHandoff(platform: HandoffPlatform.none).handoffReturnLink(), isNull);
+    });
+  });
+
+  group('controller', () {
+    late LocalMailbox server;
+    var now = 1800000000;
+
+    setUpAll(() async {
+      loadConnectLibrary();
+      server = await startLocalMailbox(const String.fromEnvironment('SPLITZ_MAILBOX_BIN'), port);
+    });
+    tearDownAll(() => server.kill());
+    setUp(() => HttpOverrides.global = null);
+
+    ConnectController controller(SessionStore store) => ConnectController(
+          route: server.route,
+          store: store,
+          mailbox: Mailbox(server.route),
+          clock: () => now,
+          pollEvery: const Duration(hours: 1),
+          handoff: WalletHandoff(platform: HandoffPlatform.android, registry: const [signed]),
+        );
+
+    /// Starts pairing and hands it to [signed]; the wallet reads the offer
+    /// the platform was given and completes the handshake.
+    Future<TestWallet> handOver(ConnectController c, {bool declares = true}) async {
+      await c.startPairing();
+      final calls = platform();
+      expect(await c.handOffTo(signed), HandoffResult.opened);
+      final offer = calls.lastWhere((m) => m.method == 'openAndroid').arguments['offer'] as String;
+      final w = TestWallet(multi: true, now: () => now, name: 'Linked', handoffReturn: declares);
+      await w.pair(offer, () => c.poll());
+      return w;
+    }
+
+    test('the wallet\'s return confirms the pairing; no code is confirmed; the session works',
+        () async {
+      final store = MemorySessionStore();
+      final c = controller(store);
+      await c.startPairing();
+      final qrOffer = c.offerText;
+      expect(c.offerExpiry! - now, 300);
+      expect(c.handoffSecondsLeft, isNull, reason: 'the QR offer has no countdown');
+      final calls = platform();
+      final seen = <Phase>[];
+      void watch() => seen.add(c.phase);
+      c.addListener(watch);
+      expect(await c.handOffTo(signed), HandoffResult.opened);
+      c.removeListener(watch);
+      expect(seen, isNotEmpty);
+      expect(seen.toSet(), {Phase.offering}, reason: 'the screen never falls back while the offer is replaced');
+      expect(calls.map((m) => m.method), ['canReturn', 'openAndroid']);
+      final offer = calls.last.arguments['offer'] as String;
+      expect(offer, isNot(qrOffer), reason: 'a fresh offer carries the return link');
+      expect(c.offerText, offer);
+      expect(c.offerExpiry! - now, handoffApproveSeconds);
+      expect(c.handingOffTo, signed);
+      expect(c.handoffSecondsLeft, 60);
+
+      final w = TestWallet(multi: true, now: () => now, name: 'Linked', handoffReturn: true);
+      await w.pair(offer, () => c.poll());
+      expect(w.handoff, isTrue);
+      expect(c.phase, Phase.confirming);
+      expect(c.awaitingReturn, isTrue);
+      await c.confirmCodes();
+      expect(c.phase, Phase.confirming, reason: 'no code is compared in §2.2');
+      expect(store.encoded, isNull, reason: 'nothing stored before the return');
+
+      now += 30;
+      expect(c.handoffSecondsLeft, 30);
+      await c.takeReturn(ReturnText(w.approve().retText));
+      expect(c.phase, Phase.paired);
+      expect(c.awaitingReturn, isFalse);
+      expect(c.handingOffTo, isNull);
+      expect(c.walletApp, 'Linked');
+      expect(StoredSession.decode(store.encoded!).app, 'Linked');
+      await c.requestPayment([const PaymentSpec(address: orchardUa2, amountZat: 5, label: null)]);
+      expect(await w.nextEvent(), isA<EventPaymentRequest>());
+      await c.disconnect();
+    });
+
+    test('the iOS form of the return (the link) confirms it too', () async {
+      final c = controller(MemorySessionStore());
+      final w = await handOver(c);
+      await c.takeReturn(ReturnLinkOpened(w.approve().link));
+      expect(c.phase, Phase.paired);
+      await c.disconnect();
+    });
+
+    test('a return from another pairing, or a forged one, ends it and says so', () async {
+      final other = controller(MemorySessionStore());
+      final foreign = (await handOver(other)).approve();
+      for (final r in <WalletReturn>[
+        ReturnText(foreign.retText),
+        ReturnLinkOpened(foreign.link),
+        ReturnText('zeconnect1r:${'A' * 43}'),
+      ]) {
+        final store = MemorySessionStore();
+        final c = controller(store);
+        final w = await handOver(c);
+        await c.takeReturn(r);
+        expect(c.phase, Phase.unpaired, reason: '$r');
+        expect(c.error, otherAppApprovedWords);
+        expect(store.encoded, isNull);
+        expect(await w.nextEvent(), isA<EventRevoked>(), reason: 'the wallet forgets it');
+      }
+      await other.rejectCodes();
+    });
+
+    test('not approved within the time: poll ends it, and a late return is refused', () async {
+      for (final late in [false, true]) {
+        final store = MemorySessionStore();
+        final c = controller(store);
+        final w = await handOver(c);
+        now += handoffApproveSeconds + 1;
+        expect(c.handoffSecondsLeft, 0);
+        if (late) {
+          await c.takeReturn(ReturnText(w.approve().retText));
+        } else {
+          await c.poll();
+        }
+        expect(c.phase, Phase.unpaired, reason: 'late: $late');
+        expect(c.error, handoffExpiredWords);
+        expect(store.encoded, isNull);
+        expect(await w.nextEvent(), isA<EventRevoked>());
+      }
+    });
+
+    test('at the last second a return is still taken', () async {
+      final c = controller(MemorySessionStore());
+      final w = await handOver(c);
+      now += handoffApproveSeconds;
+      await c.poll();
+      expect(c.phase, Phase.confirming);
+      await c.takeReturn(ReturnText(w.approve().retText));
+      expect(c.phase, Phase.paired);
+      await c.disconnect();
+    });
+
+    test('a save that fails on the return, through the platform, is shown and the pairing waits',
+        () async {
+      final store = _FailSaveStore();
+      final c = controller(store);
+      final w = await handOver(c);
+      store.fail = true;
+      // As the platform delivers it: the callback is not awaited.
+      await fromPlatform('returnText', w.approve().retText);
+      await pumpEventQueue();
+      expect(c.phase, Phase.confirming);
+      expect(c.awaitingReturn, isTrue);
+      expect(c.error, startsWith('Could not save the connection'));
+      expect(store.encoded, isNull);
+      store.fail = false;
+      await c.takeReturn(ReturnText(w.approve().retText));
+      expect(c.phase, Phase.paired);
+      await c.disconnect();
+    });
+
+    test('a wallet that takes no return link: codes are compared', () async {
+      final c = controller(MemorySessionStore());
+      final w = await handOver(c, declares: false);
+      expect(w.handoff, isFalse);
+      expect(c.awaitingReturn, isFalse);
+      expect(c.handingOffTo, isNull, reason: 'the code screen shows');
+      expect(c.confirmationCode, isNotNull);
+      await c.confirmCodes();
+      expect(c.phase, Phase.paired);
+      await c.disconnect();
+    });
+
+    test('before Android 14 the shown offer is handed over and codes are compared', () async {
+      final c = controller(MemorySessionStore());
+      await c.startPairing();
+      final shown = c.offerText!;
+      final calls = platform(canReturn: false);
+      expect(await c.handOffTo(signed), HandoffResult.opened);
+      expect(calls.last.arguments['offer'], shown);
+      expect(c.handingOffTo, isNull);
+      expect(c.offerExpiry! - now, 300);
+      final w = TestWallet(multi: true, now: () => now, handoffReturn: true);
+      await w.pair(shown, () => c.poll());
+      expect(w.handoff, isFalse, reason: 'the offer carried no return link');
+      expect(c.awaitingReturn, isFalse);
+      await c.rejectCodes();
+    });
+
+    test('a wallet that does not open: a plain offer is shown again', () async {
+      final c = controller(MemorySessionStore());
+      await c.startPairing();
+      platform(open: 'notInstalled');
+      expect(await c.handOffTo(signed), HandoffResult.notInstalled);
+      expect(c.phase, Phase.offering);
+      expect(c.handingOffTo, isNull);
+      expect(c.offerExpiry! - now, 300);
+      final w = TestWallet(multi: true, now: () => now, handoffReturn: true);
+      await w.pair(c.offerText!, () => c.poll());
+      expect(w.handoff, isFalse, reason: 'the QR offer carries no return link');
+      await c.rejectCodes();
+    });
+
+    test('cancelled while the fresh offer is stored: nothing is handed over', () async {
+      final c = controller(MemorySessionStore());
+      await c.startPairing();
+      final calls = platform();
+      final f = c.handOffTo(signed);
+      c.cancelPairing();
+      expect(await f, HandoffResult.failed);
+      expect(calls.map((m) => m.method), ['canReturn']);
+      expect(c.phase, Phase.unpaired);
+      expect(c.offerText, isNull);
+      expect(c.handingOffTo, isNull);
+    });
+
+    test('a return while nothing awaits one changes nothing', () async {
+      final c = controller(MemorySessionStore());
+      final r = ReturnText('zeconnect1r:${'A' * 43}');
+      await c.takeReturn(r); // unpaired
+      expect(c.phase, Phase.unpaired);
+      await c.startPairing();
+      await c.takeReturn(r); // offering
+      expect(c.phase, Phase.offering);
+      final w = TestWallet(multi: true, now: () => now);
+      await w.pair(c.offerText!, () => c.poll());
+      await c.takeReturn(r); // confirming by code
+      expect(c.phase, Phase.confirming);
+      await c.confirmCodes();
+      await c.takeReturn(r); // paired
+      expect(c.phase, Phase.paired);
+      expect(c.error, isNull);
+      await c.disconnect();
+    });
+
+    test('a second hand-off while one is in progress is refused', () async {
+      final c = controller(MemorySessionStore());
+      await handOver(c);
+      expect(await c.handOffTo(signed), HandoffResult.failed);
+      expect(c.awaitingReturn, isTrue);
+      await c.rejectCodes();
+      expect(c.phase, Phase.unpaired);
+    });
+
+    testWidgets('the cancel button counts down the seconds left', (t) async {
+      final c = ConnectController(
+          route: server.route,
+          store: MemorySessionStore(),
+          clock: () => now,
+          handoff: WalletHandoff(platform: HandoffPlatform.none));
+      c.handingOffTo = signed;
+      c.offerExpiry = now + 75;
+      var cancelled = false;
+      await t.pumpWidget(MaterialApp(
+          home: Scaffold(
+              body: HandoffCountdown(controller: c, onCancel: () => cancelled = true))));
+      expect(find.text('Cancel · 1:15'), findsOneWidget);
+      now += 16;
+      await t.pump(const Duration(seconds: 1));
+      expect(find.text('Cancel · 0:59'), findsOneWidget);
+      now += 100;
+      await t.pump(const Duration(seconds: 1));
+      expect(find.text('Cancel · 0:00'), findsOneWidget);
+      await t.tap(find.byKey(const Key('handoffCancel')));
+      expect(cancelled, isTrue);
+      await t.pumpWidget(const SizedBox());
+    });
+  });
+}
+
+class _FailSaveStore extends MemorySessionStore {
+  bool fail = false;
+  @override
+  Future<void> save(StoredSession state) async {
+    if (fail) throw PlatformException(code: '-25308', message: 'interaction not allowed');
+    return super.save(state);
+  }
+}

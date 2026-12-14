@@ -43,7 +43,8 @@ void main() {
         route: server.route,
         store: MemorySessionStore(),
         mailbox: Mailbox(server.route),
-        pollEvery: const Duration(hours: 1));
+        pollEvery: const Duration(hours: 1),
+        handoff: h);
     final book = BillBook(
         storage: InMemoryBillStorage(),
         secrets: await t.runAsync(seeded) as SecretStore);
@@ -63,22 +64,54 @@ void main() {
     androidCertSha256: ['00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff'],
   );
 
-  testWidgets('Android: Open in Vizor sends the offer the QR code shows', (t) async {
+  testWidgets('Android before 14: Open in Vizor sends the offer the QR code shows', (t) async {
     final calls = <MethodCall>[];
     t.binding.defaultBinaryMessenger.setMockMethodCallHandler(
         const MethodChannel(WalletHandoff.channelName), (call) async {
       calls.add(call);
-      return 'opened';
+      return call.method == 'canReturn' ? false : 'opened';
     });
     final c = await offering(t, WalletHandoff(platform: HandoffPlatform.android, registry: [signed]));
     expect(find.text('Open in Vizor'), findsOneWidget);
     expect(find.byType(QrImageView), findsOneWidget);
     await t.tap(find.byKey(const Key('openIn-Vizor')));
     await t.pump();
-    expect(calls.single.arguments,
+    expect(calls.map((m) => m.method), ['canReturn', 'openAndroid']);
+    expect(calls.last.arguments,
         {'package': 'com.keplr.vizor', 'offer': c.offerText, 'certs': signed.androidCertSha256});
     expect(c.offerText, startsWith('zeconnect1:'));
     expect(c.phase, Phase.offering);
+    c.dispose();
+  });
+
+  testWidgets('Android 14+: Open in Vizor hands over a fresh offer and shows no QR, '
+      'only the countdown', (t) async {
+    final calls = <MethodCall>[];
+    t.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        const MethodChannel(WalletHandoff.channelName), (call) async {
+      calls.add(call);
+      return call.method == 'canReturn' ? true : 'opened';
+    });
+    final c = await offering(t, WalletHandoff(platform: HandoffPlatform.android, registry: [signed]));
+    final qrOffer = c.offerText;
+    await t.tap(find.byKey(const Key('openIn-Vizor')));
+    // The fresh offer's message 0 goes to the real mailbox: real time.
+    for (var i = 0; i < 100 && calls.length < 2; i++) {
+      await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+      await t.pump();
+    }
+    expect(calls.map((m) => m.method), ['canReturn', 'openAndroid']);
+    expect(calls.last.arguments['offer'], c.offerText);
+    expect(c.offerText, isNot(qrOffer));
+    expect(c.handingOffTo, signed);
+    expect(find.byType(QrImageView), findsNothing);
+    expect(find.byKey(const Key('offerText')), findsNothing);
+    expect(find.byKey(const Key('approveInWallet')), findsOneWidget);
+    expect(find.textContaining('Cancel · '), findsOneWidget);
+    await t.tap(find.byKey(const Key('handoffCancel')));
+    await t.pump();
+    expect(c.phase, Phase.unpaired);
+    await t.pumpWidget(const SizedBox());
     c.dispose();
   });
 
