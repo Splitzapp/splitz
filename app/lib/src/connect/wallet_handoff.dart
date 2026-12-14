@@ -81,6 +81,29 @@ const vizor = WalletEntry(
 
 const walletRegistry = <WalletEntry>[vizor];
 
+/// The registry this build offers. A build other than release also takes
+/// `--dart-define=SPLITZ_DEV_VIZOR_CERT=<64 lower-case hex digits>`, the
+/// signing-certificate digest of a locally built Vizor, so a device test
+/// can hand it an offer; a release build ignores it.
+List<WalletEntry> registryForBuild({required bool release, String devVizorCert = _devVizorCert}) {
+  if (release || !RegExp(r'^[0-9a-f]{64}$').hasMatch(devVizorCert)) return walletRegistry;
+  return [
+    for (final w in walletRegistry)
+      if (w == vizor)
+        WalletEntry(
+          name: w.name,
+          androidPackage: w.androidPackage,
+          iosLinkPrefix: w.iosLinkPrefix,
+          iosLinkConfirmed: w.iosLinkConfirmed,
+          androidCertSha256: [devVizorCert],
+        )
+      else
+        w,
+  ];
+}
+
+const _devVizorCert = String.fromEnvironment('SPLITZ_DEV_VIZOR_CERT');
+
 final _linkPrefix = RegExp(
     r'^https://[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*(/[A-Za-z0-9._~-]+)+$');
 
@@ -140,6 +163,7 @@ class WalletHandoff {
                 TargetPlatform.iOS => HandoffPlatform.ios,
                 _ => HandoffPlatform.none,
               },
+        registry: registryForBuild(release: kReleaseMode),
       );
 
   static const channelName = 'app.splitz/wallet_handoff';

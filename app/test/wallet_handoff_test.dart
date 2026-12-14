@@ -48,6 +48,19 @@ void main() {
       expect(vizor.androidCertSha256, isEmpty);
     });
 
+    test('a dev Vizor certificate is taken only outside release, and only well-formed', () {
+      final d = 'ab' * 32;
+      final dev = registryForBuild(release: false, devVizorCert: d);
+      expect(dev.single.name, 'Vizor');
+      expect(dev.single.androidCertSha256, [d]);
+      expect(dev.single.androidPackage, vizor.androidPackage);
+      expect(registryForBuild(release: true, devVizorCert: d), same(walletRegistry));
+      for (final bad in ['', 'AB' * 32, 'ab' * 31, '${'ab' * 32}0', 'zz' * 32]) {
+        expect(registryForBuild(release: false, devVizorCert: bad), same(walletRegistry), reason: bad);
+      }
+      expect(registryForBuild(release: false), same(walletRegistry), reason: 'no define in tests');
+    });
+
     test('every Android certificate digest is 64 lower-case hex digits', () {
       for (final w in walletRegistry) {
         for (final c in w.androidCertSha256) {
