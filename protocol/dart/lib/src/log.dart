@@ -1125,7 +1125,8 @@ FoldResult foldLog(List<Object?> rawEntries,
         ? _destination(participants[id]!)
         : _destination(_mapOf(e['participant']));
     final after = _destination(p);
-    if (before != after) {
+    // A first destination for somebody who had none replaces nothing.
+    if (before != null && before != after) {
       replaced.add(ReplacedAddress(id, before, after));
     }
     participants[id] = p;

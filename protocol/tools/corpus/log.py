@@ -1152,6 +1152,20 @@ FOLD_CASES += [
        "participant": {"id": "ben", "name": "Ben", "payouts": [
            {"type": "swap", "asset": "USDC", "chain": "base",
             "address": "0xmallory"}]}}], C["id"]),
+    ("a_first_address_for_somebody_who_had_none_is_not_reported",
+     [C, J_ANA,
+      dict(J_BEN, participant={"id": "ben", "name": "Ben"}),
+      {"v": 1, "id": "jb2", "author": "ben", "kind": "joinBill", "at": AT(8),
+       "participant": {"id": "ben", "name": "Ben", "payouts": [
+           {"type": "swap", "asset": "USDC", "chain": "base",
+            "address": "0xben"}]}}], C["id"]),
+    ("and_an_address_taken_away_is",
+     [C, J_ANA,
+      dict(J_BEN, participant={"id": "ben", "name": "Ben", "payouts": [
+          {"type": "swap", "asset": "USDC", "chain": "base",
+           "address": "0xben"}]}),
+      {"v": 1, "id": "jb2", "author": "ben", "kind": "joinBill", "at": AT(8),
+       "participant": {"id": "ben", "name": "Ben"}}], C["id"]),
 ]
 
 

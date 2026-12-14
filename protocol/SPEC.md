@@ -1528,7 +1528,9 @@ spellings of one instant.
    to §10.4. **A participant who rejoins replaces their earlier record** rather
    than being refused as a duplicate, and a replaced destination — the `payTo`,
    or the `address` of the first payout when the record declares any — MUST be
-   recorded and reported to the caller.
+   recorded and reported to the caller. A destination is replaced when the
+   participant already had one: a first destination for somebody who had none
+   replaces nothing and is not recorded; a destination changed or removed is.
 
 5. Apply every non-voided `addExpense` and `recordPayment`, replaced by their
    amendments if any. **An expense id MUST be unique among the expenses

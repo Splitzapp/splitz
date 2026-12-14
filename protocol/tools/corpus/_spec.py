@@ -2580,7 +2580,8 @@ def fold(entries, bill_id=None, verify=None):
             before = _destination(participants[pid])
         else:
             before = _destination(_as_dict(e.get("participant")))
-        if before != _destination(p):
+        # A first destination for somebody who had none replaces nothing.
+        if before is not None and before != _destination(p):
             replaced.append({"id": pid, "from": before, "to": _destination(p)})
         participants[pid] = p
 

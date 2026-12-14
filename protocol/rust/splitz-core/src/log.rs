@@ -1321,7 +1321,8 @@ pub fn fold_log_verified(
             None => entry.get("participant").and_then(destination),
         };
         let after = destination(&p);
-        if before != after {
+        // A first destination for somebody who had none replaces nothing.
+        if before.is_some() && before != after {
             replaced.push(ReplacedAddress {
                 id: id.clone(),
                 from: before,

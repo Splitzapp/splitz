@@ -1,6 +1,6 @@
 {
   "description": "Entries, merge and folding. SPEC.md sections 9.4 and 10.",
-  "count": 265,
+  "count": 267,
   "cases": [
     {
       "name": "a_bill_with_one_expense",
@@ -27015,6 +27015,226 @@
             "id": "ben",
             "from": "0xben",
             "to": "0xmallory"
+          }
+        ],
+        "paymentAuthors": {},
+        "paymentDigests": {},
+        "expenseEntries": {},
+        "expenseAuthors": {},
+        "paymentEntries": {},
+        "rateEntry": null,
+        "rateAuthor": null,
+        "closeEntry": null,
+        "closedOver": "kpiDjGACNsHeHsWKfKFecA",
+        "withdrawn": [],
+        "setAside": [],
+        "balances": {
+          "ana": 0,
+          "ben": 0
+        }
+      }
+    },
+    {
+      "name": "a_first_address_for_somebody_who_had_none_is_not_reported",
+      "log": [
+        {
+          "v": 1,
+          "author": "ana",
+          "kind": "createBill",
+          "at": "2026-10-28T19:00:00.000Z",
+          "name": "Dinner",
+          "currency": "EUR",
+          "splitMode": "equal",
+          "creatorKey": "a2tra2tra2tra2tra2tra2tra2tra2tra2tra2tra2s",
+          "nonce": "bm5ubm5ubm5ubm5ubm5ubg",
+          "id": "g0a5mrH6D5nx5bJ7KrgwVA"
+        },
+        {
+          "v": 1,
+          "id": "PTdfEJ_Bx2dEWYejZqabfQ",
+          "author": "ana",
+          "kind": "joinBill",
+          "at": "2026-10-28T19:01:00.000Z",
+          "participant": {
+            "id": "ana",
+            "name": "Ana",
+            "payTo": "u13j3q8q8f9hx2nx0w9l52dqksy4png7fgm0lqjh8ahn9enyvz5z9xnwzdcdjmpf756s2y88rnyr9px4f4k9w03sl6fr4vwsqcvg8ggfjx"
+          }
+        },
+        {
+          "v": 1,
+          "id": "mCs3stEnvY6c9pi1dd130A",
+          "author": "ben",
+          "kind": "joinBill",
+          "at": "2026-10-28T19:02:00.000Z",
+          "participant": {
+            "id": "ben",
+            "name": "Ben"
+          }
+        },
+        {
+          "v": 1,
+          "id": "PYB8ieiq2J0xB2bP2qOcRg",
+          "author": "ben",
+          "kind": "joinBill",
+          "at": "2026-10-28T19:08:00.000Z",
+          "participant": {
+            "id": "ben",
+            "name": "Ben",
+            "payouts": [
+              {
+                "type": "swap",
+                "asset": "USDC",
+                "chain": "base",
+                "address": "0xben"
+              }
+            ]
+          }
+        }
+      ],
+      "billId": "g0a5mrH6D5nx5bJ7KrgwVA",
+      "expect": {
+        "bill": {
+          "v": 1,
+          "id": "g0a5mrH6D5nx5bJ7KrgwVA",
+          "name": "Dinner",
+          "currency": "EUR",
+          "splitMode": "equal",
+          "participants": [
+            {
+              "id": "ana",
+              "name": "Ana",
+              "payTo": "u13j3q8q8f9hx2nx0w9l52dqksy4png7fgm0lqjh8ahn9enyvz5z9xnwzdcdjmpf756s2y88rnyr9px4f4k9w03sl6fr4vwsqcvg8ggfjx"
+            },
+            {
+              "id": "ben",
+              "name": "Ben",
+              "payouts": [
+                {
+                  "type": "swap",
+                  "asset": "USDC",
+                  "chain": "base",
+                  "address": "0xben"
+                }
+              ]
+            }
+          ],
+          "expenses": [],
+          "payments": [],
+          "confirmedPayments": []
+        },
+        "creator": "ana",
+        "identities": {
+          "bound": {}
+        },
+        "replacedAddresses": [],
+        "paymentAuthors": {},
+        "paymentDigests": {},
+        "expenseEntries": {},
+        "expenseAuthors": {},
+        "paymentEntries": {},
+        "rateEntry": null,
+        "rateAuthor": null,
+        "closeEntry": null,
+        "closedOver": "kpiDjGACNsHeHsWKfKFecA",
+        "withdrawn": [],
+        "setAside": [],
+        "balances": {
+          "ana": 0,
+          "ben": 0
+        }
+      }
+    },
+    {
+      "name": "and_an_address_taken_away_is",
+      "log": [
+        {
+          "v": 1,
+          "author": "ana",
+          "kind": "createBill",
+          "at": "2026-10-28T19:00:00.000Z",
+          "name": "Dinner",
+          "currency": "EUR",
+          "splitMode": "equal",
+          "creatorKey": "a2tra2tra2tra2tra2tra2tra2tra2tra2tra2tra2s",
+          "nonce": "bm5ubm5ubm5ubm5ubm5ubg",
+          "id": "g0a5mrH6D5nx5bJ7KrgwVA"
+        },
+        {
+          "v": 1,
+          "id": "PTdfEJ_Bx2dEWYejZqabfQ",
+          "author": "ana",
+          "kind": "joinBill",
+          "at": "2026-10-28T19:01:00.000Z",
+          "participant": {
+            "id": "ana",
+            "name": "Ana",
+            "payTo": "u13j3q8q8f9hx2nx0w9l52dqksy4png7fgm0lqjh8ahn9enyvz5z9xnwzdcdjmpf756s2y88rnyr9px4f4k9w03sl6fr4vwsqcvg8ggfjx"
+          }
+        },
+        {
+          "v": 1,
+          "id": "ORWjlUF9PCkZBDIayhmkDw",
+          "author": "ben",
+          "kind": "joinBill",
+          "at": "2026-10-28T19:02:00.000Z",
+          "participant": {
+            "id": "ben",
+            "name": "Ben",
+            "payouts": [
+              {
+                "type": "swap",
+                "asset": "USDC",
+                "chain": "base",
+                "address": "0xben"
+              }
+            ]
+          }
+        },
+        {
+          "v": 1,
+          "id": "zwmkC4mcD4XQf3ALxvSCDQ",
+          "author": "ben",
+          "kind": "joinBill",
+          "at": "2026-10-28T19:08:00.000Z",
+          "participant": {
+            "id": "ben",
+            "name": "Ben"
+          }
+        }
+      ],
+      "billId": "g0a5mrH6D5nx5bJ7KrgwVA",
+      "expect": {
+        "bill": {
+          "v": 1,
+          "id": "g0a5mrH6D5nx5bJ7KrgwVA",
+          "name": "Dinner",
+          "currency": "EUR",
+          "splitMode": "equal",
+          "participants": [
+            {
+              "id": "ana",
+              "name": "Ana",
+              "payTo": "u13j3q8q8f9hx2nx0w9l52dqksy4png7fgm0lqjh8ahn9enyvz5z9xnwzdcdjmpf756s2y88rnyr9px4f4k9w03sl6fr4vwsqcvg8ggfjx"
+            },
+            {
+              "id": "ben",
+              "name": "Ben"
+            }
+          ],
+          "expenses": [],
+          "payments": [],
+          "confirmedPayments": []
+        },
+        "creator": "ana",
+        "identities": {
+          "bound": {}
+        },
+        "replacedAddresses": [
+          {
+            "id": "ben",
+            "from": "0xben",
+            "to": null
           }
         ],
         "paymentAuthors": {},
