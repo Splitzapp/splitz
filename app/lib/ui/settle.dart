@@ -448,11 +448,13 @@ class _SettleScreenState extends State<SettleScreen> with BillActions {
     );
   }
 
-  /// The button at the foot: pay everyone through the paired wallet. A
-  /// settle-up is paid only from a connected wallet; with none, the button
+  /// The button at the foot: pay everyone through the paired wallet. ZEC
+  /// and USDC are paid only from a connected wallet; with none, the button
   /// starts connecting one and returns to home, where the pairing shows.
   Widget? _actions(BillView v, SendStatus status, bool paired) {
-    if (status != SendStatus.none || v.toPay.isEmpty) return null;
+    if (status != SendStatus.none) return null;
+    if (!paired && v.toPay.isEmpty && v.swapsToPay.isEmpty) return null;
+    if (paired && v.toPay.isEmpty) return null;
     return BottomActions(
       children: [
         FilledButton(
@@ -1034,6 +1036,13 @@ class SwapSheet extends StatefulWidget {
 }
 
 class _SwapSheetState extends State<SwapSheet> {
+  /// Starts connecting a wallet and returns to home, where the pairing
+  /// shows.
+  void _connect() {
+    unawaited(widget.controller!.startPairing());
+    Navigator.of(context).popUntil((r) => r.isFirst);
+  }
+
   String? _refusal;
   bool _busy = false;
 
@@ -1132,13 +1141,26 @@ class _SwapSheetState extends State<SwapSheet> {
                   'It stays owed until ${d.to} confirms the ${d.payout.asset} arrived.',
                   textAlign: TextAlign.center,
                 ),
-              ] else
+              ] else if (widget.controller?.phase == Phase.paired) ...[
                 NoticeCard(
                   textKey: const Key('swapNoWallet'),
                   message: 'Paying in ${d.payout.asset} needs a connected '
-                      'wallet that swaps. Connect one, or ask ${d.to} to be '
-                      'paid in ZEC or cash first.',
+                      'wallet that swaps, and this one does not. Ask ${d.to} '
+                      'to be paid in ZEC or cash instead.',
                 ),
+              ] else ...[
+                NoticeCard(
+                  textKey: const Key('swapNoWallet'),
+                  message: 'Paying in ${d.payout.asset} needs a connected '
+                      'wallet that swaps.',
+                ),
+                if (widget.controller != null)
+                  FilledButton(
+                    key: const Key('swapConnect'),
+                    onPressed: _connect,
+                    child: const Text('Connect a wallet'),
+                  ),
+              ],
               if (_refusal != null)
                 NoticeCard(
                   textKey: const Key('swapRefusal'),

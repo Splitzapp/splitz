@@ -5,6 +5,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:splitz_app/src/bills/bill_book.dart';
+import 'package:splitz_app/src/connect/controller.dart';
 import 'package:splitz_app/src/connect/native.dart';
 import 'package:splitz_app/src/ffi/zeconnect_ffi.dart' show Network;
 import 'package:splitz_app/ui/bills.dart';
@@ -12,6 +13,7 @@ import 'package:splitz_app/ui/payouts.dart' show usdcChains;
 import 'package:splitz_host/splitz_host.dart';
 
 import 'bill_book_test.dart' show seeded;
+import 'counting_pairing.dart';
 import 'bill_ui_test.dart' show settle, tall, textOf, unpaired;
 import 'fixtures.dart';
 import 'new_bill_flow.dart';
@@ -19,7 +21,7 @@ import 'new_bill_flow.dart';
 const bobUsdc = '0x1111111111111111111111111111111111111111';
 
 /// The bills list over a mainnet book.
-Future<BillBook> billsOnScreen(WidgetTester t) async {
+Future<BillBook> billsOnScreen(WidgetTester t, {ConnectController? controller}) async {
   tall(t);
   final book = BillBook(
     storage: InMemoryBillStorage(),
@@ -29,7 +31,7 @@ Future<BillBook> billsOnScreen(WidgetTester t) async {
   await t.runAsync(book.load);
   await t.pumpWidget(
     MaterialApp(
-      home: Scaffold(body: BillsPanel(book: book, controller: unpaired())),
+      home: Scaffold(body: BillsPanel(book: book, controller: controller ?? unpaired())),
     ),
   );
   return book;
@@ -37,8 +39,8 @@ Future<BillBook> billsOnScreen(WidgetTester t) async {
 
 /// Creates "Trip" on screen: Bob paid in USDC on Base, Cat in cash. Ann
 /// (this device) owes each 10.00 at 1391.88, and the bill's screen is open.
-Future<(BillBook, String)> tripOnScreen(WidgetTester t) async {
-  final book = await billsOnScreen(t);
+Future<(BillBook, String)> tripOnScreen(WidgetTester t, {ConnectController? controller}) async {
+  final book = await billsOnScreen(t, controller: controller);
   await t.tap(find.byKey(const Key('newBill')));
   await t.pumpAndSettle();
   await newBillOnScreen(
@@ -160,14 +162,50 @@ void main() {
     );
     expect(
       textOf(t, const Key('swapNoWallet')),
-      'Paying in USDC needs a connected wallet that swaps. Connect one, or '
-      'ask Bob to be paid in ZEC or cash first.',
+      'Paying in USDC needs a connected wallet that swaps.',
     );
+    expect(find.byKey(const Key('swapConnect')), findsOneWidget);
     expect(find.byKey(const Key('swapWithWallet')), findsNothing);
     expect(find.byKey(const Key('swapQuote')), findsNothing);
     expect(find.byKey(const Key('swapRefund')), findsNothing);
     expect(book.view(id)!.payments, isEmpty);
     expect(book.view(id)!.closed, isFalse, reason: 'nothing closed the bill');
+  });
+
+  testWidgets('owing only USDC and cash with no wallet: the foot of the '
+      'screen and the swap sheet each connect one', (t) async {
+    final c = CountingPairing();
+    final (book, id) = await tripOnScreen(t, controller: c);
+    await openSettle(t);
+    expect(book.view(id)!.toPay, isEmpty, reason: 'nobody is owed ZEC');
+    expect(find.text('Connect a wallet to settle up'), findsOneWidget);
+    await t.tap(find.byKey(const Key('paySwap0')));
+    await settle(t);
+    await t.tap(find.byKey(const Key('swapConnect')));
+    await settle(t);
+    expect(c.starts, 1);
+    expect(find.byType(SettleScreen), findsNothing, reason: 'back to the first screen');
+    expect(find.byType(BillsPanel), findsOneWidget);
+    expect(book.view(id)!.payments, isEmpty);
+  });
+
+  testWidgets('a paired wallet that does not swap: the sheet says to ask for '
+      'ZEC or cash, offers no connect, and the foot has no button', (t) async {
+    final c = CountingPairing()..phase = Phase.paired;
+    expect(c.takesSwaps, isFalse);
+    final (book, id) = await tripOnScreen(t, controller: c);
+    await openSettle(t);
+    expect(find.byKey(const Key('settleUp')), findsNothing);
+    await t.tap(find.byKey(const Key('paySwap0')));
+    await settle(t);
+    expect(
+      textOf(t, const Key('swapNoWallet')),
+      'Paying in USDC needs a connected wallet that swaps, and this one does '
+      'not. Ask Bob to be paid in ZEC or cash instead.',
+    );
+    expect(find.byKey(const Key('swapConnect')), findsNothing);
+    expect(c.starts, 0);
+    expect(book.view(id)!.payments, isEmpty);
   });
 
   testWidgets('paying Cat in cash records it once confirmed on screen', (

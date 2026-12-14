@@ -693,10 +693,13 @@ unpayable notice; the request carries everybody paid in ZEC (§4).
 
 **Swaps are the wallet's (SWAP §2).** Splitz contacts no swap
 provider: no quote, no deposit address, no status. A "You → Bob" row
-reading "In USDC on Base, by a swap from ZEC" opens `SwapSheet`. Without a
-paired wallet that declared `swaps` (`ConnectController.takesSwaps`) the
-sheet says paying in USDC needs one, or that Bob can be asked to be paid in
-ZEC or cash first, and offers nothing else. With one it offers
+reading "In USDC on Base, by a swap from ZEC" opens `SwapSheet`. With no
+wallet paired, the sheet says paying in USDC needs a connected wallet that
+swaps and offers "Connect a wallet", which starts pairing and returns to
+home; the settle screen's foot offers the same while anything is owed in
+ZEC or USDC (§4.2). With a paired wallet that did not declare `swaps`
+(`ConnectController.takesSwaps`) the sheet says Bob can be asked to be paid
+in ZEC or cash instead, and offers nothing else. With one it offers
 "Send with <wallet>" (`BillBook.swapThroughWallet`):
 
 1. Refused while a send from the bill is unresolved; closes the bill first

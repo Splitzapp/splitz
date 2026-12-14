@@ -6,7 +6,6 @@
 
 import 'dart:async' show unawaited;
 import 'dart:io' show FileSystemException, HttpOverrides;
-import 'dart:typed_data' show Uint8List;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -21,6 +20,7 @@ import 'package:splitz_core/splitz_core.dart' as protocol;
 import 'package:splitz_host/splitz_host.dart';
 
 import 'bill_book_test.dart' show AddedPerson, seeded;
+import 'counting_pairing.dart';
 import 'bill_sync_test.dart' show CountingRelay;
 import 'bill_ui_test.dart' show settle, tall, textOf, unpaired;
 import 'fixtures.dart';
@@ -248,7 +248,7 @@ void main() {
       late BillBook book;
       late String id;
       await t.runAsync(() async => (book, id) = await annOwes());
-      final c = _CountingPairing();
+      final c = CountingPairing();
       await t.pumpWidget(MaterialApp(home: const Text('home', key: Key('homeRoot'))));
       final nav = t.state<NavigatorState>(find.byType(Navigator));
       unawaited(nav.push(MaterialPageRoute<void>(builder: (_) => SettleScreen(book: book, controller: c, billId: id))));
@@ -342,14 +342,3 @@ class ListingFails extends InMemoryBillStorage {
   }
 }
 
-/// A controller that counts [startPairing] instead of pairing.
-class _CountingPairing extends ConnectController {
-  _CountingPairing()
-      : super(
-          route: MailboxRoute(relay: 'http://127.0.0.1:1', ohttpRelay: 'http://127.0.0.1:1/', keysHash: Uint8List(32)),
-          store: MemorySessionStore(),
-        );
-  int starts = 0;
-  @override
-  Future<void> startPairing() async => starts++;
-}
