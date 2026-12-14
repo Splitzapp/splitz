@@ -206,7 +206,7 @@ void main() {
     // (settle_rules_test.dart taps it).
     final button = t.widget<FilledButton>(find.byKey(const Key('settleUp')));
     expect(button.onPressed, isNotNull);
-    expect(find.text('Connect a wallet to settle up'), findsOneWidget);
+    expect(find.text('Connect Zcash wallet to settle up'), findsOneWidget);
   });
 
   testWidgets('a payee sees the record\'s ZEC, rate and transaction, then confirms', (
@@ -226,12 +226,8 @@ void main() {
     final payment = lines[i].payment;
     expect(textOf(t, Key('confirmWho$i')), 'Ann recorded paying you 5.00 USD.');
     expect(find.byKey(Key('confirmFor$i')), findsNothing);
-    expect(textOf(t, Key('confirmZec$i')), 'ZEC sent: 0.00359227 ZEC');
-    expect(
-      textOf(t, Key('confirmRate$i')),
-      'Priced at: 1 ZEC = 1391.88 USD',
-    );
-    expect(textOf(t, Key('confirmTx$i')), 'Transaction: $txA');
+    expect(textOf(t, Key('confirmZec$i')), '0.00359227 ZEC at 1 ZEC = 1391.88 USD');
+    expect(textOf(t, Key('confirmTx$i')), 'Tx ${txA.substring(0, 12)}…');
     final shown = visibleText(t);
     expect(
       checkPayeeReview(
@@ -247,7 +243,7 @@ void main() {
         payment: payment,
         visibleText: [
           for (final s in shown)
-            if (!s.startsWith('Transaction:') && !s.contains(txA)) s,
+            if (!s.contains(txA.substring(0, 10))) s,
         ],
         absentWords: notStatedWords,
       ).map((f) => f.rule),

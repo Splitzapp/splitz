@@ -252,11 +252,11 @@ void main() {
   });
 
   group('buttons', () {
-    testWidgets('Android shows Open in a wallet with a certificate digest and says '
+    testWidgets('Android shows a button for a wallet with a certificate digest and says '
         'when it is not installed', (t) async {
       final calls = answering((_) => 'notInstalled');
       await pumpButtons(t, WalletHandoff(platform: HandoffPlatform.android, registry: [confirmed]));
-      expect(find.text('Open in Linked'), findsOneWidget);
+      expect(find.text('Linked'), findsOneWidget);
       expect(find.byKey(const Key('handoffProblem')), findsNothing);
       await t.tap(find.byKey(const Key('openIn-Linked')));
       await t.pump();
@@ -264,10 +264,10 @@ void main() {
       expect(find.text("Linked isn't installed."), findsOneWidget);
     });
 
-    testWidgets('Android shows no Open in Vizor while its digest is unknown', (t) async {
+    testWidgets('Android shows no Vizor button while its digest is unknown', (t) async {
       final calls = answering((_) => 'opened');
       await pumpButtons(t, WalletHandoff(platform: HandoffPlatform.android));
-      expect(find.text('Open in Vizor'), findsNothing);
+      expect(find.byKey(const Key('openIn-Vizor')), findsNothing);
       expect(calls, isEmpty);
     });
 

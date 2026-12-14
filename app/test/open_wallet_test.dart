@@ -1,6 +1,8 @@
 // "Open <wallet>" while a request or swap waits: shown only for a wallet
 // this device handed its offer to (CONNECT §2.1) and that gave the same
-// name, kept with the pairing, and opened by its Android application id.
+// name, kept with the pairing, and opened by its Android application id or,
+// on iOS, its confirmed wake link. A request that reaches the mailbox opens
+// it at once.
 import 'dart:convert';
 import 'dart:io' show File, HttpOverrides;
 
@@ -81,15 +83,24 @@ void main() {
   });
 
   group('WalletHandoff.launchable and launch', () {
-    test('Android: a registry wallet by name; any other name, null, or iOS: none', () {
+    test('Android: a registry wallet by name; iOS: only with a confirmed link; '
+        'any other name or null: none', () {
       final a = WalletHandoff(platform: HandoffPlatform.android, registry: const [linked]);
       expect(a.launchable('Linked'), linked);
       expect(a.launchable('linked'), isNull);
       expect(a.launchable('Vizor'), isNull);
       expect(a.launchable(null), isNull);
-      // iOS has no way to open a wallet without an offer, even a confirmed one.
       final i = WalletHandoff(platform: HandoffPlatform.ios, registry: const [linked]);
-      expect(i.launchable('Linked'), isNull);
+      expect(i.launchable('Linked'), linked);
+      expect(i.launchable('Vizor'), isNull);
+      const unconfirmed = WalletEntry(
+        name: 'Linked',
+        androidPackage: 'org.example.linked',
+        iosLinkPrefix: 'https://wallet.example/zeconnect/pair',
+        iosLinkConfirmed: false,
+      );
+      expect(WalletHandoff(platform: HandoffPlatform.ios, registry: const [unconfirmed])
+          .launchable('Linked'), isNull);
       expect(WalletHandoff(platform: HandoffPlatform.none, registry: const [linked])
           .launchable('Linked'), isNull);
     });
@@ -107,8 +118,22 @@ void main() {
       expect(await h.launch(linked), HandoffResult.failed);
       answer = PlatformException(code: 'x');
       expect(await h.launch(linked), HandoffResult.failed);
-      expect(await WalletHandoff(platform: HandoffPlatform.ios, registry: const [linked])
+    });
+
+    test('iOS: launch opens the wake link, which carries nothing, and reads the answer', () async {
+      final h = WalletHandoff(platform: HandoffPlatform.ios, registry: const [linked]);
+      var answer = 'opened' as Object?;
+      final calls = answering((_) => answer);
+      expect(await h.launch(linked), HandoffResult.opened);
+      expect(calls.single.method, 'openLink');
+      expect(calls.single.arguments,
+          {'link': 'https://wallet.example/zeconnect/pair#zeconnect1w'});
+      answer = 'notInstalled';
+      expect(await h.launch(linked), HandoffResult.notInstalled);
+      calls.clear();
+      expect(await WalletHandoff(platform: HandoffPlatform.none, registry: const [linked])
           .launch(linked), HandoffResult.failed);
+      expect(calls, isEmpty);
     });
   });
 
@@ -166,7 +191,36 @@ void main() {
       await c.disconnect();
     });
 
-    test('paired by scanning, with no hand-off: nothing to open', () async {
+    for (final (os, platform, method) in [
+      ('Android', HandoffPlatform.android, 'launchAndroid'),
+      ('iOS', HandoffPlatform.ios, 'openLink'),
+    ]) {
+      test('$os: a request that reaches the mailbox opens the wallet once; '
+          'one the mailbox did not take does not', () async {
+        final c = controller(MemorySessionStore(), platform);
+        await pair(c, 'Linked', handedTo: linked);
+        final calls = answering((_) => 'opened');
+        expect(await c.requestPayment(
+            [const PaymentSpec(address: orchardUa2, amountZat: 1, label: null)]), isNull);
+        expect(calls.map((m) => m.method), [method]);
+        expect(c.requests.first.state, isNot(RequestPhase.sendFailed));
+        calls.clear();
+        server.kill();
+        await Future<void>.delayed(const Duration(milliseconds: 300));
+        try {
+          await c.requestPayment(
+              [const PaymentSpec(address: orchardUa2, amountZat: 2, label: null)]);
+          expect(c.requests.first.state, RequestPhase.sendFailed);
+          expect(calls, isEmpty);
+        } finally {
+          server = await startLocalMailbox(
+              const String.fromEnvironment('SPLITZ_MAILBOX_BIN'), port);
+        }
+        await c.disconnect();
+      });
+    }
+
+    test('paired by scanning, with no hand-off: a sent request opens nothing', () async {
       final store = MemorySessionStore();
       final c = controller(store, HandoffPlatform.android);
       await pair(c, 'Linked');
@@ -175,6 +229,7 @@ void main() {
       expect(StoredSession.decode(store.encoded!).app, isNull);
       final calls = answering((_) => 'opened');
       expect(await c.openWallet(), HandoffResult.failed);
+      await c.requestPayment([const PaymentSpec(address: orchardUa2, amountZat: 1, label: null)]);
       expect(calls, isEmpty);
       await c.disconnect();
     });
@@ -200,7 +255,7 @@ void main() {
       await c.disconnect();
     });
 
-    test('disconnect forgets it; on iOS a handed-to wallet is still not openable', () async {
+    test('disconnect forgets it; on iOS a handed-to wallet with a confirmed link is openable', () async {
       final store = MemorySessionStore();
       final c = controller(store, HandoffPlatform.android);
       await pair(c, 'Linked', handedTo: linked);
@@ -210,7 +265,7 @@ void main() {
       final ios = controller(MemorySessionStore(), HandoffPlatform.ios);
       await pair(ios, 'Linked', handedTo: linked);
       expect(ios.walletApp, 'Linked');
-      expect(ios.openableWallet, isNull);
+      expect(ios.openableWallet, linked);
       await ios.disconnect();
     });
 

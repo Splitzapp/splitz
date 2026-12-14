@@ -98,6 +98,10 @@ const vizor = WalletEntry(
 
 const walletRegistry = <WalletEntry>[vizor];
 
+/// Zcash wallets listed on the connect screen as unable to connect: none
+/// implements zeconnect.
+const otherWallets = <String>['Zodl', 'Zingo', 'Zkool'];
+
 /// The registry this build offers. A build other than release also takes
 /// `--dart-define=SPLITZ_DEV_VIZOR_CERT=<64 lower-case hex digits>`, the
 /// signing-certificate digest of a locally built Vizor, so a device test
@@ -288,24 +292,34 @@ class WalletHandoff {
       };
 
   /// The registry wallet named [name] when this platform can bring it to
-  /// the front ([launch]): Android only, by its application id. iOS has no
-  /// way to open a wallet without an offer, so it has none.
+  /// the front ([launch]): on Android by its application id; on iOS by its
+  /// wake link (§2.2), which carries nothing and which a paired wallet
+  /// takes as no more than being opened, once its link is confirmed.
   WalletEntry? launchable(String? name) {
-    if (platform != HandoffPlatform.android || name == null) return null;
+    if (name == null) return null;
     for (final w in registry) {
-      if (w.name == name) return w;
+      if (w.name != name) continue;
+      return switch (platform) {
+        HandoffPlatform.android => w,
+        HandoffPlatform.ios => w.iosLinkConfirmed ? w : null,
+        HandoffPlatform.none => null,
+      };
     }
     return null;
   }
 
-  /// Brings [w] to the front with its own launch activity: no offer, no
+  /// Brings [w] to the front: Android by its own launch activity, iOS by
+  /// its wake link as a Universal Link only. No offer, no
   /// data. `notInstalled` when its package has none on this device.
   Future<HandoffResult> launch(WalletEntry w) async {
-    if (platform != HandoffPlatform.android) return HandoffResult.failed;
+    if (launchable(w.name) == null) return HandoffResult.failed;
     final Object? r;
     try {
-      r = await _channel
-          .invokeMethod<String>('launchAndroid', {'package': w.androidPackage});
+      r = platform == HandoffPlatform.ios
+          ? await _channel.invokeMethod<String>(
+              'openLink', {'link': wakeLink(w.iosLinkPrefix)})
+          : await _channel.invokeMethod<String>(
+              'launchAndroid', {'package': w.androidPackage});
     } on PlatformException {
       return HandoffResult.failed;
     } on MissingPluginException {

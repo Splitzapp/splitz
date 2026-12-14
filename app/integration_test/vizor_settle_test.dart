@@ -64,8 +64,8 @@ void main() {
     await t.pumpWidget(SplitzApp(controller: controller, book: book));
 
     await t.tap(find.byKey(const Key('pair')));
-    await pumpUntil(t, find.byKey(const Key('offerText')));
-    await publish('offer', textOf(t, const Key('offerText')));
+    await pumpUntil(t, find.byKey(const Key('connectTitle')));
+    await publish('offer', controller.offerText!);
     await pumpUntil(t, find.byKey(const Key('confirmCode')), seconds: 600);
     await publish('code', textOf(t, const Key('confirmCode')));
     for (var i = 0; i < 600 && find.byKey(const Key('msg2Pending')).evaluate().isNotEmpty; i++) {

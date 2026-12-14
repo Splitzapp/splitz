@@ -250,8 +250,8 @@ void main() {
     await t.pumpWidget(SplitzApp(controller: controller, book: book));
 
     await t.tap(find.byKey(const Key('pair')));
-    await pumpUntil(t, find.byKey(const Key('offerText')));
-    final offer = textOf(t, const Key('offerText'));
+    await pumpUntil(t, find.byKey(const Key('connectTitle')));
+    final offer = controller.offerText!;
     expect(offer, startsWith('zeconnect1:'));
 
     final wallet = TestWallet(multi: true, now: unixNow);

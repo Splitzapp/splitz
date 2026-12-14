@@ -659,7 +659,7 @@ void main() {
     await settle(t);
     final line = book.view(id)!.toConfirm.single;
     expect(line.payment.method, swapMethod);
-    expect(textOf(t, const Key('confirmTx0')), 'Swap reference: corr-w');
+    expect(textOf(t, const Key('confirmTx0')), 'Swap corr-w, not a Zcash transaction');
     expect(find.byKey(const Key('askArrival0')), findsNothing);
     expect(find.byKey(const Key('withdrawSwap0')), findsOneWidget);
     final shown = visibleText(t);

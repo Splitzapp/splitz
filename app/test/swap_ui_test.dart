@@ -178,7 +178,7 @@ void main() {
     final (book, id) = await tripOnScreen(t, controller: c);
     await openSettle(t);
     expect(book.view(id)!.toPay, isEmpty, reason: 'nobody is owed ZEC');
-    expect(find.text('Connect a wallet to settle up'), findsOneWidget);
+    expect(find.text('Connect Zcash wallet to settle up'), findsOneWidget);
     await t.tap(find.byKey(const Key('paySwap0')));
     await settle(t);
     await t.tap(find.byKey(const Key('swapConnect')));

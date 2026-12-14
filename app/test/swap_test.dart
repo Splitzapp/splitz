@@ -170,30 +170,23 @@ void main() {
       return v;
     }
 
-    const warning = 'The rate was set by Bob, who this request pays.';
+    bool namesAuthor(BillView v) => v.rateWarnings.any((w) => w.contains('set by'));
 
-    test('a swap payee who set the rate is warned of: the deposit is priced at it', () async {
-      final v = await bobPricedIt(usdcBase);
-      expect(v.swapsToPay.single.to, 'Bob');
-      expect(v.rateWarnings, contains(warning));
-    });
-
-    test('a ZEC payee who set the rate is warned of, as before', () async {
-      final v = await bobPricedIt(const protocol.Payout(type: 'zec', address: orchardUa2));
-      expect(v.toPay.single.to, 'Bob');
-      expect(v.rateWarnings, contains(warning));
-    });
-
-    test('a cash payee who set the rate is not: cash is paid in dollars', () async {
-      final v = await bobPricedIt(const protocol.Payout(type: 'cash'));
-      expect(v.cashToPay.single.to, 'Bob');
-      expect(v.rateWarnings, isNot(contains(warning)));
-    });
+    for (final (what, payout) in [
+      ('a ZEC payee', const protocol.Payout(type: 'zec', address: orchardUa2)),
+      ('a swap payee', usdcBase),
+      ('a cash payee', const protocol.Payout(type: 'cash')),
+    ]) {
+      test('$what who set the rate is not named on the settle screen', () async {
+        final v = await bobPricedIt(payout);
+        expect(namesAuthor(v), isFalse, reason: v.rateWarnings.join(' | '));
+      });
+    }
 
     test('a rate this device set warns of nobody', () async {
       final (book, id) = await annOwesBob();
       expect(book.view(id)!.folded.rateAuthor, book.me);
-      expect(book.view(id)!.rateWarnings.where((w) => w.startsWith('The rate was set by')), isEmpty);
+      expect(namesAuthor(book.view(id)!), isFalse);
     });
   });
 

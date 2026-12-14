@@ -16,7 +16,7 @@ import 'package:splitz_host/splitz_host.dart' show shortForm;
 
 import '../src/bills/bill_book.dart';
 import '../src/connect/controller.dart';
-import '../src/settle_form.dart' show zecText;
+import '../src/settle_form.dart' show shortReference, zecText;
 import 'chrome.dart';
 import 'open_wallet.dart';
 import 'payouts.dart';
@@ -434,7 +434,7 @@ class _SettleScreenState extends State<SettleScreen> with BillActions {
                         '${switch (p.method) {
                           'cash' => ' in cash',
                           'swap' => ' by a swap${p.note == null ? '' : ' (${p.note})'}',
-                          _ => p.reference == null ? '' : ' (tx ${p.reference})',
+                          _ => p.reference == null ? '' : ' (tx ${shortReference(p.reference!)})',
                         }}'
                         '${v.bill.confirmedPayments.contains(p.id) ? '' : ', unconfirmed'}',
                     titleKey: Key('payment$i'),
@@ -466,7 +466,7 @@ class _SettleScreenState extends State<SettleScreen> with BillActions {
                   : null,
           child: Text(
             !paired
-                ? 'Connect a wallet to settle up'
+                ? 'Connect Zcash wallet to settle up'
                 : v.closed
                     ? 'Settle up from your wallet'
                     : v.iCreated
@@ -573,28 +573,16 @@ class _SettleScreenState extends State<SettleScreen> with BillActions {
             )
           else ...[
             Text(
-              'ZEC sent: ${p.zatoshi == null ? notStatedWords : zecText(p.zatoshi!)}',
+              '${p.zatoshi == null ? notStatedWords : zecText(p.zatoshi!)} at '
+              '${p.paidAtRate == null ? notStatedWords : rateText(p.paidAtRate!)}',
               key: Key('confirmZec$i'),
             ),
             Text(
-              'Priced at: ${p.paidAtRate == null ? notStatedWords : rateText(p.paidAtRate!)}',
-              key: Key('confirmRate$i'),
+              swap
+                  ? 'Swap ${p.reference ?? notStatedWords}, not a Zcash transaction'
+                  : 'Tx ${p.reference == null ? notStatedWords : shortReference(p.reference!)}',
+              key: Key('confirmTx$i'),
             ),
-            if (swap) ...[
-              Text(
-                'Swap reference: ${p.reference ?? notStatedWords}',
-                key: Key('confirmTx$i'),
-              ),
-              Text(
-                'Paid by a swap from ZEC${p.note == null ? '' : ': ${p.note}'}. '
-                'The swap provider\'s reference is not a Zcash transaction.',
-                key: Key('confirmSwap$i'),
-              ),
-            ] else
-              Text(
-                'Transaction: ${p.reference ?? notStatedWords}',
-                key: Key('confirmTx$i'),
-              ),
           ],
           for (final (j, w) in v.concernWords(line).indexed)
             Text(w, key: Key('confirmConcern$i-$j'), style: TextStyle(color: error)),
@@ -619,8 +607,8 @@ class _SettleScreenState extends State<SettleScreen> with BillActions {
                 : cash
                 ? 'Confirm only once you have the cash.'
                 : swap
-                ? 'Confirm only once the USDC has arrived.'
-                : 'Confirm only once your wallet shows this transaction arrived.',
+                ? 'Confirm once the USDC arrives.'
+                : 'Confirm once it shows in your wallet.',
             style: Theme.of(context).textTheme.bodySmall,
           ),
           const SizedBox(height: 6),
@@ -1154,7 +1142,7 @@ class _SwapSheetState extends State<SwapSheet> {
                   FilledButton(
                     key: const Key('swapConnect'),
                     onPressed: _connect,
-                    child: const Text('Connect a wallet'),
+                    child: const Text('Connect Zcash wallet'),
                   ),
               ],
               if (_refusal != null)

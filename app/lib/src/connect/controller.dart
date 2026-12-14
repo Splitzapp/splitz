@@ -1214,8 +1214,16 @@ class ConnectController extends ChangeNotifier {
     r.state = RequestPhase.sending;
     notifyListeners();
     await _flushOutbox();
-    if (_outbox.contains(f)) r.state = RequestPhase.sendFailed;
+    if (_outbox.contains(f)) {
+      r.state = RequestPhase.sendFailed;
+      notifyListeners();
+      return;
+    }
     notifyListeners();
+    // The request is at the mailbox: bring the wallet on this phone to the
+    // front, where it reads it and shows its approval screen. Where it
+    // cannot be opened, "Open <wallet>" stays on the settle screen.
+    await openWallet();
   }
 
   /// Stores one outbox frame at the mailbox and drops it from the outbox.

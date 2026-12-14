@@ -29,3 +29,9 @@ const zecExponent = 8;
 
 /// [zat] as ZEC text for display.
 String zecText(int zat) => '${renderAmount(zat)} ZEC';
+
+/// A transaction or swap reference cut to its first 12 characters and an
+/// ellipsis; one of 16 characters or fewer whole. A payee's review shows a
+/// reference by a prefix of at least 10 (splitz_host `checkPayeeReview`).
+String shortReference(String ref) =>
+    ref.runes.length <= 16 ? ref : '${String.fromCharCodes(ref.runes.take(12))}…';

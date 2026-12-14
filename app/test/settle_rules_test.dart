@@ -261,7 +261,7 @@ void main() {
       }
       final button = t.widget<FilledButton>(find.byKey(const Key('settleUp')));
       expect(button.onPressed, isNotNull);
-      expect(find.text('Connect a wallet to settle up'), findsOneWidget);
+      expect(find.text('Connect Zcash wallet to settle up'), findsOneWidget);
       await t.tap(find.byKey(const Key('settleUp')));
       await settle(t);
       expect(c.starts, 1);

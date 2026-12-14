@@ -1,6 +1,6 @@
 // The offering screen with a real offer from the core over the real
-// mailbox: "Open in Vizor" hands the wallet exactly the offer the QR code
-// shows, and the QR stays for a wallet on another device.
+// mailbox: the connect screen lists the wallets on this phone, tapping
+// Vizor hands it the offer, and no QR code or offer text is ever shown.
 //
 //   flutter test test/home_handoff_test.dart \
 //     --dart-define=SPLITZ_LIBRARY=$PWD/../../zeconnect/ffi/target/debug/libzeconnect_ffi.dylib \
@@ -65,7 +65,7 @@ void main() {
     takesTurns: true,
   );
 
-  testWidgets('Android before 14: Open in Vizor sends the offer the QR code shows', (t) async {
+  testWidgets('Android before 14: tapping Vizor sends it the offer; no QR', (t) async {
     final calls = <MethodCall>[];
     t.binding.defaultBinaryMessenger.setMockMethodCallHandler(
         const MethodChannel(WalletHandoff.channelName), (call) async {
@@ -73,8 +73,11 @@ void main() {
       return call.method == 'canReturn' ? false : 'opened';
     });
     final c = await offering(t, WalletHandoff(platform: HandoffPlatform.android, registry: [signed]));
-    expect(find.text('Open in Vizor'), findsOneWidget);
-    expect(find.byType(QrImageView), findsOneWidget);
+    expect(find.text('Connect Zcash wallet'), findsOneWidget);
+    expect(find.byKey(const Key('openIn-Vizor')), findsOneWidget);
+    expect(find.byKey(const Key('noConnect-Vizor')), findsNothing);
+    expect(find.byType(QrImageView), findsNothing);
+    expect(find.textContaining('zeconnect1:'), findsNothing);
     await t.tap(find.byKey(const Key('openIn-Vizor')));
     await t.pump();
     expect(calls.map((m) => m.method), ['canReturn', 'openAndroid']);
@@ -85,7 +88,7 @@ void main() {
     c.dispose();
   });
 
-  testWidgets('Android 14+: Open in Vizor hands over a fresh offer and shows no QR, '
+  testWidgets('Android 14+: tapping Vizor hands over a fresh offer and shows no QR, '
       'only the countdown', (t) async {
     final calls = <MethodCall>[];
     t.binding.defaultBinaryMessenger.setMockMethodCallHandler(
@@ -116,28 +119,22 @@ void main() {
     c.dispose();
   });
 
-  testWidgets('Android: no button while Vizor\'s digest is unknown; the QR remains', (t) async {
-    final c = await offering(t, WalletHandoff(platform: HandoffPlatform.android));
-    expect(find.textContaining('Open in'), findsNothing);
-    expect(find.byType(QrImageView), findsOneWidget);
-    c.dispose();
-  });
-
-  testWidgets('the offer is shown but cannot be selected or copied', (t) async {
-    final c = await offering(t, WalletHandoff(platform: HandoffPlatform.android));
-    final shown = t.widget(find.byKey(const Key('offerText')));
-    expect(shown, isA<Text>());
-    expect((shown as Text).data, c.offerText);
-    expect(find.byType(SelectableText), findsNothing);
-    expect(find.byType(SelectionArea), findsNothing);
-    c.dispose();
-  });
-
-  testWidgets('iOS: no button while Vizor\'s link is unconfirmed; the QR remains', (t) async {
-    final c = await offering(t, WalletHandoff(platform: HandoffPlatform.ios));
-    expect(find.textContaining('Open in'), findsNothing);
-    expect(find.text('Scan this in your wallet:'), findsOneWidget);
-    expect(find.byType(QrImageView), findsOneWidget);
-    c.dispose();
-  });
+  for (final (os, platform) in [('Android', HandoffPlatform.android), ('iOS', HandoffPlatform.ios)]) {
+    testWidgets('$os: Vizor without a confirmed hand-off is listed, not tappable, '
+        'beside the wallets that cannot connect; no QR, no offer text', (t) async {
+      final c = await offering(t, WalletHandoff(platform: platform));
+      expect(find.text('Connect Zcash wallet'), findsOneWidget);
+      expect(find.byKey(const Key('openIn-Vizor')), findsNothing);
+      for (final name in ['Vizor', ...otherWallets]) {
+        final tile = find.byKey(Key('noConnect-$name'));
+        expect(tile, findsOneWidget, reason: name);
+        expect(t.widget<ListTile>(tile).enabled, isFalse, reason: name);
+      }
+      expect(find.byType(QrImageView), findsNothing);
+      expect(find.byKey(const Key('offerText')), findsNothing);
+      expect(find.textContaining('zeconnect1:'), findsNothing);
+      expect(c.offerText, startsWith('zeconnect1:'));
+      c.dispose();
+    });
+  }
 }

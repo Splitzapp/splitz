@@ -53,7 +53,7 @@ Future<(TestWallet, BillBook, String)> owingTwo(
 
   // Pair.
   await t.tap(find.byKey(const Key('pair')));
-  await pumpUntil(t, find.byKey(const Key('offerText')));
+  await pumpUntil(t, find.byKey(const Key('connectTitle')));
   final wallet = TestWallet(
     multi: true,
     now: unixNow,
@@ -61,7 +61,7 @@ Future<(TestWallet, BillBook, String)> owingTwo(
     maxPayments: maxPayments,
   );
   await wallet.pair(
-    textOf(t, const Key('offerText')),
+    controller.offerText!,
     () => t.pump(const Duration(milliseconds: 200)),
   );
   await pumpUntil(t, find.byKey(const Key('confirmCode')));

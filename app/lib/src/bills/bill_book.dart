@@ -763,8 +763,10 @@ class BillView {
   ];
 
   /// What a payer is warned about the rate before settling (§14.2): how far
-  /// it sits from the live price, or that there is none to compare with, and
-  /// that somebody this request pays set it. Empty when the bill has no rate.
+  /// it sits from the live price, or that there is none to compare with.
+  /// Who set the rate is not said: the rate is on the screen, and the live
+  /// comparison is the check that has a figure. Empty when the bill has no
+  /// rate.
   List<String> get rateWarnings {
     final r = rate;
     if (r == null) return const [];
@@ -778,15 +780,6 @@ class BillView {
         'The rate is ${off.abs()}% ${off > 0 ? 'above' : 'below'} the live '
         'price, ${rateText(protocol.ExchangeRate(currency: currency, minorUnitsPerZec: l, at: ''))}.',
       );
-    }
-    // Everyone paid at the rate: the request's ZEC outputs and a swap's
-    // deposit, both priced at it (§7, §9.2); cash is paid in the bill's
-    // currency and is not.
-    final author = folded.rateAuthor;
-    if (author != null &&
-        ((owed?.request.recipients.contains(author) ?? false) ||
-            swapsToPay.any((l) => l.id == author))) {
-      out.add('The rate was set by ${nameOf(author)}, who this request pays.');
     }
     return out;
   }

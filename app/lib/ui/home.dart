@@ -8,7 +8,6 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart' show DateFormat;
 import 'package:splitz_host/splitz_host.dart' show shortForm;
-import 'package:qr_flutter/qr_flutter.dart';
 
 import '../src/bills/bill_book.dart';
 import '../src/bills/prices.dart';
@@ -39,7 +38,7 @@ class Home extends StatefulWidget {
 }
 
 class _HomeState extends State<Home> {
-  /// Pairing is shown at the top: "Connect a wallet" scrolls there.
+  /// Pairing is shown at the top: "Connect Zcash wallet" scrolls there.
   final _scroll = ScrollController();
 
   ConnectController get controller => widget.controller;
@@ -128,7 +127,7 @@ class _HomeState extends State<Home> {
                     error: true,
                   ),
                 // Pairing under way is shown first, where the person who
-                // just tapped "Connect a wallet" is looking.
+                // just tapped "Connect Zcash wallet" is looking.
                 if (c.phase == Phase.offering) ...[
                   ..._offering(c),
                   const SizedBox(height: 16),
@@ -194,35 +193,29 @@ class _HomeState extends State<Home> {
     ),
   ];
 
+  /// The wallets on this phone, with no QR code: a pairing is handed to a
+  /// wallet on this device (CONNECT §2.1). Wallets this build cannot hand an
+  /// offer to are listed, not tappable.
   List<Widget> _offering(ConnectController c) => [
     if (c.handingOffTo != null)
       ..._handingOff(c, c.handingOffTo!.name)
     else ...[
-      if (handoff.wallets.isNotEmpty) ...[
-        const Text('Wallet on this phone?'),
-        OpenInWallet(wallets: handoff.wallets, open: c.handOffTo),
-        const SizedBox(height: 16),
-        const Text('Or scan this in your wallet:'),
-      ] else
-        const Text('Scan this in your wallet:'),
+      Text('Connect Zcash wallet', key: const Key('connectTitle'),
+          style: Theme.of(context).textTheme.titleMedium),
+      const SizedBox(height: 4),
+      const Text('Pick the wallet on this phone.'),
       const SizedBox(height: 12),
-      Center(
-        child: QrImageView(
-          data: c.offerText!,
-          size: 260,
-          backgroundColor: Colors.white,
+      OpenInWallet(wallets: handoff.wallets, open: c.handOffTo),
+      for (final name in [
+        if (!handoff.wallets.any((w) => w.name == vizor.name)) vizor.name,
+        ...otherWallets,
+      ])
+        ListTile(
+          key: Key('noConnect-$name'),
+          enabled: false,
+          title: Text(name),
+          subtitle: const Text("Can't connect to Splitz yet"),
         ),
-      ),
-      const SizedBox(height: 12),
-      // Not selectable: the offer is the pairing's secret and does not go on
-      // the clipboard (CONNECT §2.1).
-      Text(
-        c.offerText!,
-        key: const Key('offerText'),
-        style: const TextStyle(fontFamily: 'monospace', fontSize: 11),
-      ),
-      const SizedBox(height: 12),
-      const Text('Waiting for the wallet…'),
       TextButton(onPressed: c.cancelPairing, child: const Text('Cancel')),
     ],
   ];
@@ -299,7 +292,7 @@ class _HandoffCountdownState extends State<HandoffCountdown> {
   }
 }
 
-/// "Open in `wallet`" for each wallet the registry offers on this platform.
+/// A button named for each wallet the registry offers on this platform.
 /// [open] hands the pairing over ([ConnectController.handOffTo]).
 class OpenInWallet extends StatefulWidget {
   const OpenInWallet({super.key, required this.wallets, required this.open});
@@ -321,7 +314,7 @@ class _OpenInWalletState extends State<OpenInWallet> {
         HandoffResult.opened => null,
         HandoffResult.notInstalled => "${w.name} isn't installed.",
         HandoffResult.untrusted =>
-          "The ${w.name} on this phone isn't the real app. Scan the code from ${w.name} instead.",
+          "The ${w.name} on this phone isn't the real app.",
         HandoffResult.failed => 'Could not open ${w.name}.',
       },
     );
@@ -335,7 +328,7 @@ class _OpenInWalletState extends State<OpenInWallet> {
         FilledButton(
           key: Key('openIn-${w.name}'),
           onPressed: () => _open(w),
-          child: Text('Open in ${w.name}'),
+          child: Text(w.name),
         ),
       if (_problem != null)
         Text(
@@ -475,7 +468,7 @@ class WalletCard extends StatelessWidget {
             OutlinedButton(
               key: const Key('pair'),
               onPressed: onConnect,
-              child: const Text('Connect a wallet'),
+              child: const Text('Connect Zcash wallet'),
             ),
           ],
         ],
@@ -580,7 +573,7 @@ class _Welcome extends StatelessWidget {
             child: OutlinedButton(
               key: const Key('pair'),
               onPressed: controller.startPairing,
-              child: const Text('Connect a wallet'),
+              child: const Text('Connect Zcash wallet'),
             ),
           ),
         ],

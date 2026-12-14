@@ -29,7 +29,7 @@ class _OpenWalletButtonState extends State<OpenWalletButton> {
         HandoffResult.opened => null,
         HandoffResult.notInstalled => "${w.name} isn't installed.",
         HandoffResult.untrusted =>
-          "The ${w.name} on this phone isn't the real app. Scan the code from ${w.name} instead.",
+          "The ${w.name} on this phone isn't the real app.",
         HandoffResult.failed => 'Could not open ${w.name}.',
       },
     );
