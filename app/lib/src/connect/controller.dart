@@ -275,7 +275,7 @@ String hexOf(Uint8List b) =>
 
 /// Seconds a pairing handed to a wallet on this device has, from its offer,
 /// to be approved there (§2.2); the offer expires with it.
-const handoffApproveSeconds = 60;
+const handoffApproveSeconds = 120;
 
 /// Shown when a wallet's return does not match this pairing (§2.2).
 const otherAppApprovedWords =

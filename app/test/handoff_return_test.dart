@@ -192,7 +192,7 @@ void main() {
       expect(c.offerText, offer);
       expect(c.offerExpiry! - now, handoffApproveSeconds);
       expect(c.handingOffTo, signed);
-      expect(c.handoffSecondsLeft, 60);
+      expect(c.handoffSecondsLeft, 120);
 
       final w = TestWallet(multi: true, now: () => now, name: 'Linked', handoffReturn: true);
       await w.pair(offer, () => c.poll());
@@ -204,7 +204,7 @@ void main() {
       expect(store.encoded, isNull, reason: 'nothing stored before the return');
 
       now += 30;
-      expect(c.handoffSecondsLeft, 30);
+      expect(c.handoffSecondsLeft, handoffApproveSeconds - 30);
       await c.takeReturn(ReturnText(w.approve().retText));
       expect(c.phase, Phase.paired);
       expect(c.awaitingReturn, isFalse);
