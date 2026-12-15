@@ -312,7 +312,7 @@ void main() {
     await t.tap(find.byKey(Key('confirm$i')));
     await settle(t);
     expect(find.text('I received it'), findsNothing);
-    expect(textOf(t, const Key('balance-ann')), 'Ann: even');
+    expect(textOf(t, const Key('balance-ann')), 'Ann: settled');
     expect(book.view(id)!.bill.confirmedPayments, {payment.id});
   });
 
@@ -481,8 +481,8 @@ void main() {
 
     await t.tap(find.byKey(const Key('confirm0')));
     await settle(t);
-    expect(textOf(t, const Key('balance-ann')), 'Ann: even');
-    expect(textOf(t, Key('balance-${book.me}')), 'Bob: even');
+    expect(textOf(t, const Key('balance-ann')), 'Ann: settled');
+    expect(textOf(t, Key('balance-${book.me}')), 'Bob: settled');
     expect(find.byKey(const Key('plan0')), findsNothing);
   });
 

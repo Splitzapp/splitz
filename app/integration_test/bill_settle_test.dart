@@ -255,7 +255,7 @@ void main() {
         -200,
         scrollable: find.byType(Scrollable).first,
       );
-      expect(textOf(t, Key('balance-$who')), endsWith(': even'));
+      expect(textOf(t, Key('balance-$who')), endsWith(': settled'));
     }
     expect(find.byKey(const Key('plan0')), findsNothing);
 

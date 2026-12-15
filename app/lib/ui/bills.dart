@@ -94,7 +94,7 @@ class BillsPanel extends StatelessWidget {
       builder: (context, _) => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const SectionLabel('Bills'),
+          if (book.bills.isEmpty) const SectionLabel('Bills'),
           if (book.error != null)
             NoticeCard(
               textKey: const Key('billsError'),
@@ -108,23 +108,29 @@ class BillsPanel extends StatelessWidget {
               child: const Text('Erase the bills this device cannot open'),
             ),
           if (book.loaded && book.bills.isEmpty) const Note('No bills yet.'),
-          for (final (i, b) in book.bills.indexed)
-            _BillCard(
-              key: Key('bill$i'),
-              view: b,
-              open: (screen) => Navigator.of(
-                context,
-              ).push(MaterialPageRoute<void>(builder: (_) => screen)),
-              bill: BillScreen(
-                book: book,
-                controller: controller,
-                billId: b.id,
-              ),
-              settle: SettleScreen(
-                book: book,
-                controller: controller,
-                billId: b.id,
-              ),
+          if (book.bills.isNotEmpty)
+            ListCard(
+              title: 'Bills',
+              children: [
+                for (final (i, b) in book.bills.indexed)
+                  _BillCard(
+                    key: Key('bill$i'),
+                    view: b,
+                    open: (screen) => Navigator.of(
+                      context,
+                    ).push(MaterialPageRoute<void>(builder: (_) => screen)),
+                    bill: BillScreen(
+                      book: book,
+                      controller: controller,
+                      billId: b.id,
+                    ),
+                    settle: SettleScreen(
+                      book: book,
+                      controller: controller,
+                      billId: b.id,
+                    ),
+                  ),
+              ],
             ),
           if (newBillButton) ...[
             const SizedBox(height: 8),
@@ -134,7 +140,8 @@ class BillsPanel extends StatelessWidget {
                 onPressed: book.loaded
                     ? () => Navigator.of(context).push(
                         MaterialPageRoute<void>(
-                          builder: (_) => NewBillScreen(book: book, controller: controller),
+                          builder: (_) =>
+                              NewBillScreen(book: book, controller: controller),
                         ),
                       )
                     : null,
@@ -314,7 +321,13 @@ class _NewBillScreenState extends State<NewBillScreen> {
     return Scaffold(
       appBar: AppBar(title: const Text('New bill')),
       bottomNavigationBar: BottomActions(
-        notice: _refusal == null ? null : NoticeCard(textKey: const Key('billRefusal'), message: _refusal!, error: true),
+        notice: _refusal == null
+            ? null
+            : NoticeCard(
+                textKey: const Key('billRefusal'),
+                message: _refusal!,
+                error: true,
+              ),
         children: [
           FilledButton(
             key: const Key('createBill'),
@@ -340,7 +353,9 @@ class _NewBillScreenState extends State<NewBillScreen> {
             enableIMEPersonalizedLearning: false,
             key: const Key('myName'),
             controller: _me,
-            decoration: const InputDecoration(labelText: 'Your name on this bill'),
+            decoration: const InputDecoration(
+              labelText: 'Your name on this bill',
+            ),
           ),
           const SizedBox(height: 8),
           TextField(
@@ -396,9 +411,7 @@ class _BillScreenState extends State<BillScreen> with BillActions {
       initial: const protocol.Payout(type: 'zec', address: ''),
     );
     if (!mounted) return;
-    await run(
-      () => book.addPerson(billId: billId, name: name, payout: payout),
-    );
+    await run(() => book.addPerson(billId: billId, name: name, payout: payout));
   }
 
   Future<void> _editAddress(BillView v, String id) async {
@@ -406,7 +419,8 @@ class _BillScreenState extends State<BillScreen> with BillActions {
     final payout = await askPayout(
       context,
       name: v.nameOf(id),
-      initial: who?.payouts.firstOrNull ??
+      initial:
+          who?.payouts.firstOrNull ??
           protocol.Payout(type: 'zec', address: who?.publishedAddress ?? ''),
     );
     if (payout != null) {
@@ -427,7 +441,9 @@ class _BillScreenState extends State<BillScreen> with BillActions {
   Future<void> _showAnswer(String billId) => run(() async {
     final answer = await book.answerFor(billId);
     if (answer == null) {
-      throw const BillRefusal('Whoever shared this bill already has everything in your answer.');
+      throw const BillRefusal(
+        'Whoever shared this bill already has everything in your answer.',
+      );
     }
     if (mounted) _push(AnswerScreen(answer: answer));
   });
@@ -466,7 +482,8 @@ class _BillScreenState extends State<BillScreen> with BillActions {
                 key: const Key('shareBill'),
                 tooltip: 'Share bill',
                 icon: const Icon(Icons.ios_share),
-                onPressed: () => _push(ShareBillScreen(book: book, billId: v.id)),
+                onPressed: () =>
+                    _push(ShareBillScreen(book: book, billId: v.id)),
               ),
               if (v.iCreated ||
                   v.canRecordFrom.isNotEmpty ||
@@ -616,9 +633,13 @@ class _BillScreenState extends State<BillScreen> with BillActions {
                 chips: [
                   for (final p in v.bill.participants)
                     ActionChip(
-                      key: Key(p.id == v.me ? 'person-${p.id}' : 'editAddress-${p.id}'),
+                      key: Key(
+                        p.id == v.me ? 'person-${p.id}' : 'editAddress-${p.id}',
+                      ),
                       label: Text(
-                        p.id == v.me ? '${v.nameOf(p.id)} (you)' : v.nameOf(p.id),
+                        p.id == v.me
+                            ? '${v.nameOf(p.id)} (you)'
+                            : v.nameOf(p.id),
                         key: Key('payout-${p.id}'),
                       ),
                       tooltip: payoutText(p),
@@ -626,44 +647,49 @@ class _BillScreenState extends State<BillScreen> with BillActions {
                     ),
                 ],
               ),
-              const SectionLabel('Expenses'),
-              if (v.bill.expenses.isEmpty)
+              if (v.bill.expenses.isEmpty) ...[
+                const SectionLabel('Expenses'),
                 const Padding(
                   padding: EdgeInsets.symmetric(vertical: 24),
                   child: Text('Nothing on it yet.'),
-                )
-              else
-                for (final (i, e) in v.bill.expenses.indexed.toList().reversed)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 8),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                e.description.isEmpty
-                                    ? 'Expense'
-                                    : e.description,
-                                key: Key('expense$i'),
+                ),
+              ] else
+                ListCard(
+                  title: 'Expenses',
+                  children: [
+                    for (final (i, e)
+                        in v.bill.expenses.indexed.toList().reversed)
+                      RowCard(
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    e.description.isEmpty
+                                        ? 'Expense'
+                                        : e.description,
+                                    key: Key('expense$i'),
+                                  ),
+                                  Text(
+                                    '${v.nameOf(e.paidBy)} paid',
+                                    key: Key('expensePaidBy$i'),
+                                    style: muted,
+                                  ),
+                                ],
                               ),
-                              Text(
-                                '${v.nameOf(e.paidBy)} paid',
-                                key: Key('expensePaidBy$i'),
-                                style: muted,
-                              ),
-                            ],
-                          ),
+                            ),
+                            Text(
+                              fiatText(e.amount, v.currency),
+                              key: Key('expenseAmount$i'),
+                              style: theme.textTheme.bodyLarge,
+                            ),
+                          ],
                         ),
-                        Text(
-                          fiatText(e.amount, v.currency),
-                          key: Key('expenseAmount$i'),
-                          style: theme.textTheme.bodyLarge,
-                        ),
-                      ],
-                    ),
-                  ),
+                      ),
+                  ],
+                ),
             ],
           ),
         );
@@ -771,26 +797,28 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> with BillActions {
                   ),
               ],
             ),
-            SectionLabel(
-              'Who shared this? Split equally.',
+            ListCard(
+              title: 'Who shared this? Split equally.',
               trailing: '${among.length} of ${ids.length}',
+              children: [
+                for (final id in ids)
+                  CheckboxListTile(
+                    key: Key('among-$id'),
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 16),
+                    title: Text(v.nameOf(id)),
+                    value: among.contains(id),
+                    onChanged: (on) => setState(() {
+                      final next = {...among};
+                      if (on ?? false) {
+                        next.add(id);
+                      } else {
+                        next.remove(id);
+                      }
+                      _among = next;
+                    }),
+                  ),
+              ],
             ),
-            for (final id in ids)
-              CheckboxListTile(
-                key: Key('among-$id'),
-                contentPadding: EdgeInsets.zero,
-                title: Text(v.nameOf(id)),
-                value: among.contains(id),
-                onChanged: (on) => setState(() {
-                  final next = {...among};
-                  if (on ?? false) {
-                    next.add(id);
-                  } else {
-                    next.remove(id);
-                  }
-                  _among = next;
-                }),
-              ),
           ],
         ),
       );
@@ -800,10 +828,8 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> with BillActions {
 
 /// Asks for the name of somebody to add. Answers the trimmed name, or null
 /// when cancelled or left empty.
-Future<String?> askName(BuildContext context) => showDialog<String>(
-  context: context,
-  builder: (_) => const _NameDialog(),
-);
+Future<String?> askName(BuildContext context) =>
+    showDialog<String>(context: context, builder: (_) => const _NameDialog());
 
 class _NameDialog extends StatefulWidget {
   const _NameDialog();

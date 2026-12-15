@@ -237,7 +237,9 @@ class _SettleScreenState extends State<SettleScreen> with BillActions {
       ),
     );
     if (yes == true) {
-      await run(() => book.recordCash(billId: v.id, to: d.id, shownMinor: d.minor));
+      await run(
+        () => book.recordCash(billId: v.id, to: d.id, shownMinor: d.minor),
+      );
     }
   }
 
@@ -287,62 +289,83 @@ class _SettleScreenState extends State<SettleScreen> with BillActions {
                   v.cashToPay.isEmpty &&
                   v.awaiting.isEmpty &&
                   v.rate != null)
-                const Note('You owe nothing on this bill.', textKey: Key('owesNothing')),
+                const Note(
+                  'You owe nothing on this bill.',
+                  textKey: Key('owesNothing'),
+                ),
               ..._rateSection(v),
-              if ((v.toPay.isNotEmpty || v.swapsToPay.isNotEmpty || v.cashToPay.isNotEmpty) &&
+              if ((v.toPay.isNotEmpty ||
+                      v.swapsToPay.isNotEmpty ||
+                      v.cashToPay.isNotEmpty) &&
                   !payable)
                 Note(
                   'Paying waits for ${v.nameOf(v.folded.creatorId)} to close the bill.',
                   textKey: const Key('waitsForClose'),
                 ),
-              for (final (i, d) in v.toPay.indexed)
-                PayRow(
-                  title: 'You → ${d.to}',
-                  detail: '${zecText(d.zat)} to ${shortForm(d.address)}',
-                  detailKey: Key('toPay$i'),
-                  figure: fiatText(d.minor, cur),
+              if (v.toPay.isNotEmpty ||
+                  v.swapsToPay.isNotEmpty ||
+                  v.cashToPay.isNotEmpty ||
+                  v.plan.any((d) => d.from != v.nameOf(v.me)) ||
+                  v.awaiting.isNotEmpty)
+                ListCard(
+                  children: [
+                    for (final (i, d) in v.toPay.indexed)
+                      PayRow(
+                        title: 'You → ${d.to}',
+                        detail: '${zecText(d.zat)} to ${shortForm(d.address)}',
+                        detailKey: Key('toPay$i'),
+                        figure: fiatText(d.minor, cur),
+                      ),
+                    for (final (i, d) in v.swapsToPay.indexed)
+                      PayRow(
+                        key: status == SendStatus.none && !swapHeld && payable
+                            ? Key('paySwap$i')
+                            : null,
+                        title: 'You → ${d.to}',
+                        detail:
+                            'In ${d.payout.asset} on ${chainName(d.payout.chain!)}, '
+                            'by a swap from ZEC',
+                        detailKey: Key('swapTo$i'),
+                        figure: fiatText(d.minor, cur),
+                        onTap: status == SendStatus.none && !swapHeld && payable
+                            ? () => _openSwap(v, d)
+                            : null,
+                      ),
+                    for (final (i, d) in v.cashToPay.indexed)
+                      PayRow(
+                        key: status == SendStatus.none && payable
+                            ? Key('payCash$i')
+                            : null,
+                        title: 'You → ${d.to}',
+                        detail: '${d.to} asked for cash',
+                        detailKey: Key('cashTo$i'),
+                        figure: fiatText(d.minor, cur),
+                        onTap: status == SendStatus.none && payable
+                            ? () => _paidCash(v, d)
+                            : null,
+                      ),
+                    for (final (i, d) in v.plan.indexed)
+                      if (d.from != v.nameOf(v.me))
+                        PayRow(
+                          title: '${d.from} → ${d.to}',
+                          titleKey: Key('plan$i'),
+                          figure: fiatText(d.minor, cur),
+                        ),
+                    for (final (i, a) in v.awaiting.indexed)
+                      PayRow(
+                        title: 'You → ${a.paidTo.map(v.nameOf).join(', ')}',
+                        detail: 'Waiting for ${v.nameOf(a.to)} to confirm',
+                        detailKey: Key('awaiting$i'),
+                        figure: fiatText(a.paid, cur),
+                      ),
+                  ],
                 ),
               if (v.toPay.isNotEmpty)
-                Note('Priced at ${rateText(v.owed!.rate)}', textKey: const Key('pricedAt')),
-              for (final (i, d) in v.swapsToPay.indexed)
-                PayRow(
-                  key: status == SendStatus.none && !swapHeld && payable ? Key('paySwap$i') : null,
-                  title: 'You → ${d.to}',
-                  detail:
-                      'In ${d.payout.asset} on ${chainName(d.payout.chain!)}, '
-                      'by a swap from ZEC',
-                  detailKey: Key('swapTo$i'),
-                  figure: fiatText(d.minor, cur),
-                  onTap: status == SendStatus.none && !swapHeld && payable
-                      ? () => _openSwap(v, d)
-                      : null,
+                Note(
+                  'Priced at ${rateText(v.owed!.rate)}',
+                  textKey: const Key('pricedAt'),
                 ),
               if (swapHeld) ..._heldSwap(v),
-              for (final (i, d) in v.cashToPay.indexed)
-                PayRow(
-                  key: status == SendStatus.none && payable ? Key('payCash$i') : null,
-                  title: 'You → ${d.to}',
-                  detail: '${d.to} asked for cash',
-                  detailKey: Key('cashTo$i'),
-                  figure: fiatText(d.minor, cur),
-                  onTap: status == SendStatus.none && payable
-                      ? () => _paidCash(v, d)
-                      : null,
-                ),
-              for (final (i, d) in v.plan.indexed)
-                if (d.from != v.nameOf(v.me))
-                  PayRow(
-                    title: '${d.from} → ${d.to}',
-                    titleKey: Key('plan$i'),
-                    figure: fiatText(d.minor, cur),
-                  ),
-              for (final (i, a) in v.awaiting.indexed)
-                PayRow(
-                  title: 'You → ${a.paidTo.map(v.nameOf).join(', ')}',
-                  detail: 'Waiting for ${v.nameOf(a.to)} to confirm',
-                  detailKey: Key('awaiting$i'),
-                  figure: fiatText(a.paid, cur),
-                ),
               if (status == SendStatus.none && v.requests.length > 1) ...[
                 Note(
                   'Paid in ${v.requests.length} requests: this one pays '
@@ -359,7 +382,11 @@ class _SettleScreenState extends State<SettleScreen> with BillActions {
                 ),
               ],
               for (final (i, w) in v.rateWarnings.indexed)
-                NoticeCard(textKey: Key('rateWarning$i'), message: w, error: true),
+                NoticeCard(
+                  textKey: Key('rateWarning$i'),
+                  message: w,
+                  error: true,
+                ),
               for (final (i, n) in v.replaced.indexed)
                 NoticeCard(
                   textKey: Key('replaced$i'),
@@ -369,7 +396,8 @@ class _SettleScreenState extends State<SettleScreen> with BillActions {
               for (final (i, u) in v.unexplained.indexed)
                 NoticeCard(
                   textKey: Key('unexplained$i'),
-                  message: '${fiatText(u.minor, cur)} of what you pay ${u.to} is '
+                  message:
+                      '${fiatText(u.minor, cur)} of what you pay ${u.to} is '
                       '$unexplainedWords'
                       '${u.refundsBy.isEmpty ? '.' : ': a refund written by ${u.refundsBy.join(' and ')} moves it onto you.'}',
                   error: true,
@@ -381,7 +409,11 @@ class _SettleScreenState extends State<SettleScreen> with BillActions {
                   error: true,
                 ),
               if (book.stoppedFor(v.id) case final words?)
-                NoticeCard(textKey: const Key('splitStopped'), message: words, error: true),
+                NoticeCard(
+                  textKey: const Key('splitStopped'),
+                  message: words,
+                  error: true,
+                ),
               if (status != SendStatus.none) ...[
                 ..._pendingRequest(v),
                 OpenWalletButton(controller: widget.controller),
@@ -398,11 +430,14 @@ class _SettleScreenState extends State<SettleScreen> with BillActions {
                 SendStatus.none => const <Widget>[],
               },
               ?refusalCard(),
-              if (v.toConfirm.isNotEmpty) ...[
-                const SectionLabel('Payments to confirm'),
-                for (final (i, line) in v.toConfirm.indexed)
-                  _payeeReview(v, i, line),
-              ],
+              if (v.toConfirm.isNotEmpty)
+                ListCard(
+                  title: 'Payments to confirm',
+                  children: [
+                    for (final (i, line) in v.toConfirm.indexed)
+                      _payeeReview(v, i, line),
+                  ],
+                ),
               if (v.canRecordFrom.isNotEmpty)
                 PayRow(
                   key: const Key('openReceived'),
@@ -417,30 +452,37 @@ class _SettleScreenState extends State<SettleScreen> with BillActions {
                     ),
                   ),
                 ),
-              const SectionLabel('Balances'),
-              for (final b in v.balances)
-                PayRow(
-                  title: b.minor == 0
-                      ? '${b.name}: even'
-                      : '${b.name} ${b.owes ? 'owes' : 'is owed'} ${fiatText(b.minor, cur)}',
-                  titleKey: Key('balance-${b.id}'),
+              ListCard(
+                title: 'Balances',
+                children: [
+                  for (final b in v.balances)
+                    PayRow(
+                      title: b.minor == 0
+                          ? '${b.name}: settled'
+                          : '${b.name} ${b.owes ? 'owes' : 'is owed'} ${fiatText(b.minor, cur)}',
+                      titleKey: Key('balance-${b.id}'),
+                    ),
+                ],
+              ),
+              if (v.payments.isNotEmpty)
+                ListCard(
+                  title: 'Payments',
+                  children: [
+                    for (final (i, p) in v.payments.indexed)
+                      PayRow(
+                        title:
+                            '${v.nameOf(p.from)} paid ${v.nameOf(p.to)} ${fiatText(p.amount, p.currency)}'
+                            '${switch (p.method) {
+                              'cash' => ' in cash',
+                              'swap' => ' by a swap${p.note == null ? '' : ' (${p.note})'}',
+                              _ => p.reference == null ? '' : ' (tx ${shortReference(p.reference!)})',
+                            }}'
+                            '${v.bill.confirmedPayments.contains(p.id) ? '' : ', unconfirmed'}',
+                        titleKey: Key('payment$i'),
+                        below: _ownPayment(v, i, p),
+                      ),
+                  ],
                 ),
-              if (v.payments.isNotEmpty) ...[
-                const SectionLabel('Payments'),
-                for (final (i, p) in v.payments.indexed)
-                  PayRow(
-                    title:
-                        '${v.nameOf(p.from)} paid ${v.nameOf(p.to)} ${fiatText(p.amount, p.currency)}'
-                        '${switch (p.method) {
-                          'cash' => ' in cash',
-                          'swap' => ' by a swap${p.note == null ? '' : ' (${p.note})'}',
-                          _ => p.reference == null ? '' : ' (tx ${shortReference(p.reference!)})',
-                        }}'
-                        '${v.bill.confirmedPayments.contains(p.id) ? '' : ', unconfirmed'}',
-                    titleKey: Key('payment$i'),
-                    below: _ownPayment(v, i, p),
-                  ),
-              ],
             ],
           ),
         );
@@ -460,7 +502,8 @@ class _SettleScreenState extends State<SettleScreen> with BillActions {
           ? null
           : const NoticeCard(
               textKey: Key('connectToSettle'),
-              message: 'Connect a Zcash wallet to settle up. It pays everyone '
+              message:
+                  'Connect a Zcash wallet to settle up. It pays everyone '
                   'at once; Splitz never holds your keys.',
             ),
       children: [
@@ -469,16 +512,16 @@ class _SettleScreenState extends State<SettleScreen> with BillActions {
           onPressed: !paired
               ? _connect
               : v.closed || v.iCreated
-                  ? () => _settle(v)
-                  : null,
+              ? () => _settle(v)
+              : null,
           child: Text(
             !paired
                 ? 'Connect Zcash wallet'
                 : v.closed
-                    ? 'Review payment'
-                    : v.iCreated
-                        ? 'Close bill and settle up from your wallet'
-                        : 'Settling waits for ${v.nameOf(v.folded.creatorId)} to close the bill',
+                ? 'Review payment'
+                : v.iCreated
+                ? 'Close bill and settle up from your wallet'
+                : 'Settling waits for ${v.nameOf(v.folded.creatorId)} to close the bill',
           ),
         ),
       ],
@@ -493,7 +536,10 @@ class _SettleScreenState extends State<SettleScreen> with BillActions {
         Row(
           children: [
             Expanded(
-              child: Note('Rate: ${rateText(v.rate!)}', textKey: const Key('rate')),
+              child: Note(
+                'Rate: ${rateText(v.rate!)}',
+                textKey: const Key('rate'),
+              ),
             ),
             if (v.iCreated && !editing)
               TextButton(
@@ -524,7 +570,9 @@ class _SettleScreenState extends State<SettleScreen> with BillActions {
           key: const Key('rateInput'),
           controller: _rate,
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          decoration: InputDecoration(hintText: 'Price of 1 ZEC in ${v.currency}'),
+          decoration: InputDecoration(
+            hintText: 'Price of 1 ZEC in ${v.currency}',
+          ),
         ),
         Align(
           alignment: Alignment.centerRight,
@@ -597,7 +645,11 @@ class _SettleScreenState extends State<SettleScreen> with BillActions {
               key: Key('confirmTx$i'),
             ),
           for (final (j, w) in v.concernWords(line).indexed)
-            Text(w, key: Key('confirmConcern$i-$j'), style: TextStyle(color: error)),
+            Text(
+              w,
+              key: Key('confirmConcern$i-$j'),
+              style: TextStyle(color: error),
+            ),
           if (!cash &&
               !swap &&
               !vouching &&
@@ -683,7 +735,8 @@ class _SettleScreenState extends State<SettleScreen> with BillActions {
     if (book.canAsk(v.id, widget.controller))
       TextButton(
         key: const Key('askWallet'),
-        onPressed: () => ask(() => book.checkWithWallet(v.id, widget.controller)),
+        onPressed: () =>
+            ask(() => book.checkWithWallet(v.id, widget.controller)),
         child: const Text('Check with wallet'),
       ),
   ];
@@ -695,15 +748,19 @@ class _SettleScreenState extends State<SettleScreen> with BillActions {
     final s = book.swapSendOf(v.id);
     final heard = book.heardFor(v.id);
     final words = switch (s) {
-      null => 'A swap from this bill was sent to your wallet and its record '
-          'will not read. Check your wallet before paying this again.',
-      SwapSend(requestId: null) => 'A swap from this bill was being sent to '
-          'your wallet when the app stopped. Check your wallet before paying '
-          'this again.',
-      SwapSend(answer: WalletAnswer.builtUnsent) => 'Your wallet built the '
-          'deposit for this swap and has not sent it. It may still go.',
-      _ => 'Waiting for your wallet to answer the swap'
-          '${s.code == null ? '' : ' (code ${s.code})'}.',
+      null =>
+        'A swap from this bill was sent to your wallet and its record '
+            'will not read. Check your wallet before paying this again.',
+      SwapSend(requestId: null) =>
+        'A swap from this bill was being sent to '
+            'your wallet when the app stopped. Check your wallet before paying '
+            'this again.',
+      SwapSend(answer: WalletAnswer.builtUnsent) =>
+        'Your wallet built the '
+            'deposit for this swap and has not sent it. It may still go.',
+      _ =>
+        'Waiting for your wallet to answer the swap'
+            '${s.code == null ? '' : ' (code ${s.code})'}.',
     };
     return [
       NoticeCard(textKey: const Key('swapHeld'), message: heard ?? words),
@@ -714,7 +771,8 @@ class _SettleScreenState extends State<SettleScreen> with BillActions {
           if (s?.requestId != null)
             TextButton(
               key: const Key('swapHeldCheck'),
-              onPressed: () => ask(() => book.checkSwapWithWallet(v.id, widget.controller)),
+              onPressed: () =>
+                  ask(() => book.checkSwapWithWallet(v.id, widget.controller)),
               child: const Text('Check with wallet'),
             ),
           if (book.swapSendClearable(v.id))
@@ -741,7 +799,10 @@ class _SettleScreenState extends State<SettleScreen> with BillActions {
           'owed again and may be paid twice.',
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Keep')),
+          TextButton(
+            onPressed: () => Navigator.pop(c, false),
+            child: const Text('Keep'),
+          ),
           TextButton(
             key: const Key('withdrawSwapYes'),
             onPressed: () => Navigator.pop(c, true),
@@ -763,7 +824,10 @@ class _SettleScreenState extends State<SettleScreen> with BillActions {
           'sent and you pay again, they are paid twice.',
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Keep')),
+          TextButton(
+            onPressed: () => Navigator.pop(c, false),
+            child: const Text('Keep'),
+          ),
           TextButton(
             key: const Key('swapHeldClearYes'),
             onPressed: () => Navigator.pop(c, true),
@@ -830,10 +894,12 @@ class _SettleScreenState extends State<SettleScreen> with BillActions {
     ),
     ..._heldAnswer(v),
     ..._txidEntry(v),
-    if (book.clearAnswer(v.id) case final answer? when clearWords(answer) != null)
+    if (book.clearAnswer(v.id) case final answer?
+        when clearWords(answer) != null)
       TextButton(
         key: const Key('clearInterrupted'),
-        onPressed: () => run(() => book.clearInterrupted(v.id, widget.controller)),
+        onPressed: () =>
+            run(() => book.clearInterrupted(v.id, widget.controller)),
         child: Text(clearWords(answer)!),
       ),
   ];
@@ -950,7 +1016,9 @@ class _ReceivedScreenState extends State<ReceivedScreen> with BillActions {
               enableIMEPersonalizedLearning: false,
               key: const Key('receivedAmount'),
               controller: _received,
-              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
               decoration: InputDecoration(hintText: 'Amount in ${v.currency}'),
             ),
             const SectionLabel('How'),
@@ -971,7 +1039,8 @@ class _ReceivedScreenState extends State<ReceivedScreen> with BillActions {
                   label: const Text('In cash'),
                   showCheckmark: false,
                   selected: _receivedHow == PaidHow.cash,
-                  onSelected: (_) => setState(() => _receivedHow = PaidHow.cash),
+                  onSelected: (_) =>
+                      setState(() => _receivedHow = PaidHow.cash),
                 ),
               ],
             ),
@@ -1059,7 +1128,11 @@ class _SwapSheetState extends State<SwapSheet> {
   /// debt or payout while the sheet is open, and what is shown and sent is
   /// that one. The line the sheet opened with once it is gone.
   OtherLaneLine _line() =>
-      widget.book.view(widget.bill.id)?.swapsToPay.where((l) => l.id == widget.line.id).firstOrNull ??
+      widget.book
+          .view(widget.bill.id)
+          ?.swapsToPay
+          .where((l) => l.id == widget.line.id)
+          .firstOrNull ??
       widget.line;
 
   Future<void> _walletSwap() => _act(() async {
@@ -1087,7 +1160,9 @@ class _SwapSheetState extends State<SwapSheet> {
     final v = widget.bill;
     final theme = Theme.of(context);
     final chain = chainName(d.payout.chain!);
-    final wallet = (widget.controller?.takesSwaps ?? false) ? widget.controller!.wallet!.walletName : null;
+    final wallet = (widget.controller?.takesSwaps ?? false)
+        ? widget.controller!.wallet!.walletName
+        : null;
     return SafeArea(
       child: Padding(
         padding: EdgeInsets.fromLTRB(
@@ -1140,14 +1215,16 @@ class _SwapSheetState extends State<SwapSheet> {
               ] else if (widget.controller?.phase == Phase.paired) ...[
                 NoticeCard(
                   textKey: const Key('swapNoWallet'),
-                  message: 'Paying in ${d.payout.asset} needs a connected '
+                  message:
+                      'Paying in ${d.payout.asset} needs a connected '
                       'wallet that swaps, and this one does not. Ask ${d.to} '
                       'to be paid in ZEC or cash instead.',
                 ),
               ] else ...[
                 NoticeCard(
                   textKey: const Key('swapNoWallet'),
-                  message: 'Paying in ${d.payout.asset} needs a connected '
+                  message:
+                      'Paying in ${d.payout.asset} needs a connected '
                       'wallet that swaps.',
                 ),
                 if (widget.controller != null)

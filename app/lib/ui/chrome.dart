@@ -8,7 +8,6 @@ library;
 
 import 'package:flutter/material.dart';
 
-
 /// How many lines a field's helper or refusal may take before it is cut.
 ///
 /// A field's note defaults to one line, which on a narrow phone keeps only
@@ -39,7 +38,10 @@ class BottomActions extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         spacing: 8,
-        children: [?notice, for (final c in children) Center(child: c)],
+        children: [
+          ?notice,
+          for (final c in children) Center(child: c),
+        ],
       ),
     ),
   );
@@ -62,7 +64,84 @@ class SecondaryButton extends StatelessWidget {
       OutlinedButton(onPressed: onPressed, child: child);
 }
 
-/// A rounded row on the raised surface, tappable when [onTap] is given.
+/// Rows of one list on a single raised card, under an optional [title]:
+/// the ground surface, corners of 24, and in light mode a faint shadow
+/// (Vizor's activity list, app_shadows.dart). A [RowCard] inside draws no
+/// card of its own.
+class ListCard extends StatelessWidget {
+  const ListCard({
+    super.key,
+    this.title,
+    this.trailing,
+    required this.children,
+  });
+
+  final String? title;
+
+  /// A figure at the far end of the title.
+  final String? trailing;
+  final List<Widget> children;
+
+  static const _radius = BorderRadius.all(Radius.circular(24));
+  static const _shade = Color(0x0D141818);
+  static const _shadow = [
+    BoxShadow(color: _shade, blurRadius: 1),
+    BoxShadow(color: _shade, offset: Offset(0, 1), blurRadius: 2),
+    BoxShadow(color: _shade, offset: Offset(0, 2), blurRadius: 4),
+    BoxShadow(color: _shade, blurRadius: 1),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: theme.colorScheme.surfaceContainerLowest,
+          borderRadius: _radius,
+          boxShadow: theme.brightness == Brightness.light ? _shadow : null,
+        ),
+        child: ClipRRect(
+          borderRadius: _radius,
+          child: Material(
+            type: MaterialType.transparency,
+            child: _InListCard(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (title != null)
+                      SectionLabel(
+                        title!,
+                        trailing: trailing,
+                        padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+                      ),
+                    ...children,
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _InListCard extends InheritedWidget {
+  const _InListCard({required super.child});
+
+  static bool of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<_InListCard>() != null;
+
+  @override
+  bool updateShouldNotify(_InListCard oldWidget) => false;
+}
+
+/// A rounded row on the raised surface, tappable when [onTap] is given;
+/// inside a [ListCard], a row of that card.
 class RowCard extends StatelessWidget {
   const RowCard({
     super.key,
@@ -80,18 +159,29 @@ class RowCard extends StatelessWidget {
   final EdgeInsets padding;
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 4),
-    child: Material(
-      color: color ?? Theme.of(context).colorScheme.surfaceContainerLowest,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(padding: padding, child: child),
-      ),
-    ),
-  );
+  Widget build(BuildContext context) => _InListCard.of(context)
+      ? Material(
+          color: color ?? Colors.transparent,
+          child: InkWell(
+            onTap: onTap,
+            child: Padding(padding: padding, child: child),
+          ),
+        )
+      : Padding(
+          padding: const EdgeInsets.symmetric(vertical: 4),
+          child: Material(
+            color:
+                color ?? Theme.of(context).colorScheme.surfaceContainerLowest,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(24),
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: onTap,
+              child: Padding(padding: padding, child: child),
+            ),
+          ),
+        );
 }
 
 /// A row inside a [RowCard]: a title over a line of detail, a figure on the
@@ -345,10 +435,16 @@ class WholeWords extends StatelessWidget {
 /// A heading over a group, bold in the secondary text colour, with an
 /// optional figure at the other end.
 class SectionLabel extends StatelessWidget {
-  const SectionLabel(this.text, {super.key, this.trailing});
+  const SectionLabel(
+    this.text, {
+    super.key,
+    this.trailing,
+    this.padding = const EdgeInsets.only(top: 16, bottom: 8),
+  });
 
   final String text;
   final String? trailing;
+  final EdgeInsets padding;
 
   @override
   Widget build(BuildContext context) {
@@ -356,7 +452,7 @@ class SectionLabel extends StatelessWidget {
       color: Theme.of(context).colorScheme.onSurfaceVariant,
     );
     return Padding(
-      padding: const EdgeInsets.only(top: 16, bottom: 8),
+      padding: padding,
       child: Row(
         children: [
           Expanded(

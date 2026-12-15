@@ -80,7 +80,8 @@ class _HomeState extends State<Home> {
                 onPressed: book.loaded
                     ? () => Navigator.of(context).push(
                         MaterialPageRoute<void>(
-                          builder: (_) => NewBillScreen(book: book, controller: controller),
+                          builder: (_) =>
+                              NewBillScreen(book: book, controller: controller),
                         ),
                       )
                     : null,
@@ -154,12 +155,17 @@ class _HomeState extends State<Home> {
                   const SectionLabel('Pay addresses directly'),
                   DirectPayPanel(controller: c, book: book),
                   const SizedBox(height: 16),
-                ] else if (c.requests.isNotEmpty)
-                  const SectionLabel('Direct payments'),
+                ],
                 // Listed paired or not: kept direct payments outlive the
                 // pairing they went out over.
-                for (final r in c.requests)
-                  RequestTile(request: r, controller: c),
+                if (c.requests.isNotEmpty)
+                  ListCard(
+                    title: c.phase == Phase.paired ? null : 'Direct payments',
+                    children: [
+                      for (final r in c.requests)
+                        RequestTile(request: r, controller: c),
+                    ],
+                  ),
                 if (c.phase == Phase.paired) ...[
                   const SizedBox(height: 16),
                   Center(
@@ -196,8 +202,11 @@ class _HomeState extends State<Home> {
     if (c.handingOffTo != null)
       ..._handingOff(c, c.handingOffTo!.name)
     else ...[
-      Text('Connect Zcash wallet', key: const Key('connectTitle'),
-          style: Theme.of(context).textTheme.titleMedium),
+      Text(
+        'Connect Zcash wallet',
+        key: const Key('connectTitle'),
+        style: Theme.of(context).textTheme.titleMedium,
+      ),
       const SizedBox(height: 4),
       const Text('Pick the wallet on this phone.'),
       const SizedBox(height: 12),
@@ -566,8 +575,12 @@ class _Welcome extends StatelessWidget {
         Container(
           width: 40,
           height: 40,
+          // On the list's card: the page colour in light mode, a step
+          // lighter than the card in dark.
           decoration: BoxDecoration(
-            color: theme.colorScheme.surfaceContainerLowest,
+            color: theme.brightness == Brightness.light
+                ? theme.colorScheme.surface
+                : theme.colorScheme.outlineVariant,
             shape: BoxShape.circle,
           ),
           child: Icon(icon, size: 20, color: theme.colorScheme.onSurface),
@@ -599,7 +612,8 @@ class _Welcome extends StatelessWidget {
               key: const Key('newBill'),
               onPressed: () => Navigator.of(context).push(
                 MaterialPageRoute<void>(
-                  builder: (_) => NewBillScreen(book: book, controller: controller),
+                  builder: (_) =>
+                      NewBillScreen(book: book, controller: controller),
                 ),
               ),
               child: const Text('Start your first bill'),
@@ -640,23 +654,31 @@ class _Welcome extends StatelessWidget {
                 letterSpacing: -1.2,
               ),
             ),
-            const SizedBox(height: 40),
-            point(
-              Icons.notes,
-              'Add what everyone spent',
-              'Splitz works out who pays whom.',
-            ),
-            const SizedBox(height: 20),
-            point(
-              Icons.account_balance_wallet_outlined,
-              'Pay in shielded ZEC',
-              'Everyone at once, from a connected wallet.',
-            ),
-            const SizedBox(height: 20),
-            point(
-              Icons.shield_outlined,
-              'Splitz never holds your keys',
-              'Your wallet signs. Bills stay encrypted on your phone.',
+            const SizedBox(height: 32),
+            ListCard(
+              children: [
+                RowCard(
+                  child: point(
+                    Icons.notes,
+                    'Add what everyone spent',
+                    'Splitz works out who pays whom.',
+                  ),
+                ),
+                RowCard(
+                  child: point(
+                    Icons.account_balance_wallet_outlined,
+                    'Pay in shielded ZEC',
+                    'Everyone at once, from a connected wallet.',
+                  ),
+                ),
+                RowCard(
+                  child: point(
+                    Icons.shield_outlined,
+                    'Splitz never holds your keys',
+                    'Your wallet signs. Bills stay encrypted on your phone.',
+                  ),
+                ),
+              ],
             ),
             if (controller.error != null) ...[
               const SizedBox(height: 20),
@@ -847,7 +869,7 @@ class RequestTile extends StatelessWidget {
         ),
       ),
       child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
+        padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 16),
         child: Row(
           children: [
             Icon(icon, size: 22, color: bad ? scheme.error : scheme.primary),
