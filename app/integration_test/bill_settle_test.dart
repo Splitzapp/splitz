@@ -27,7 +27,7 @@ import '../test/fixtures.dart';
 import '../test/paid_by.dart';
 import '../test/test_wallet.dart';
 import 'pair_settle_test.dart'
-    show addSomeoneShown, backShown, enterShown, pumpUntil, tapShown, tapWhenEnabled, textOf, unixNow, waitForMailbox;
+    show addSomeoneShown, backShown, closeShown, enterShown, pumpUntil, tapShown, tapWhenEnabled, textOf, unixNow, waitForMailbox;
 
 /// Pairs, opens a USD bill on screen where I owe Bob and Cat, and returns
 /// the wallet, the book and the bill id, on the bill's screen. The wallet
@@ -102,13 +102,6 @@ Future<String> openOwingBill(
   await t.pumpAndSettle();
   final id = book.bills.firstWhere((b) => b.bill.name == name).id;
 
-  // Priced from the snapshot: Coinbase and Binance agree, Binance's figure.
-  await tapShown(t, find.byKey(const Key('openSettle')));
-  await t.pumpAndSettle();
-  expect(textOf(t, const Key('rate')), 'Rate: 1 ZEC = 1391.88 USD');
-  await t.pageBack();
-  await t.pumpAndSettle();
-
   // Opens Add expense from the bill and picks who paid.
   Future<void> paidBy(String who) async {
     await tapShown(t, find.byKey(const Key('openAddExpense')));
@@ -154,8 +147,11 @@ Future<String> openOwingBill(
     expect(book.view(id)!.bill.expenses.length, 3);
   }
   await t.pumpAndSettle();
+  await closeShown(t);
   await tapShown(t, find.byKey(const Key('openSettle')));
   await t.pumpAndSettle();
+  // Priced from the snapshot: Coinbase and Binance agree, Binance's figure.
+  expect(textOf(t, const Key('rate')), 'Rate: 1 ZEC = 1391.88 USD');
   return id;
 }
 

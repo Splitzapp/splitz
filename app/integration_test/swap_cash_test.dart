@@ -21,7 +21,7 @@ import 'package:splitz_app/ui/theme.dart';
 import 'package:splitz_host/splitz_host.dart';
 
 import '../test/paid_by.dart';
-import 'pair_settle_test.dart' show addSomeoneShown, backShown, enterShown, holdShots, pumpUntil, tapShown, textOf;
+import 'pair_settle_test.dart' show closeShown, addSomeoneShown, backShown, enterShown, holdShots, pumpUntil, tapShown, textOf;
 
 const bobUsdc = '0x1111111111111111111111111111111111111111';
 
@@ -109,6 +109,7 @@ void main() {
     expect((t.widget(find.byKey(const Key('editAddress-cat'))) as ActionChip).tooltip, 'Cash');
     await shot(t, '11-bill-payouts');
 
+    await closeShown(t);
     await tapShown(t, find.byKey(const Key('openSettle')));
     await wait(t);
     expect(

@@ -26,7 +26,7 @@ import 'package:splitz_core/splitz_core.dart' as protocol;
 import 'package:splitz_host/splitz_host.dart';
 
 import '../test/test_wallet.dart';
-import 'pair_settle_test.dart' show pumpUntil, tapShown, unixNow, waitForMailbox;
+import 'pair_settle_test.dart' show closeShown, pumpUntil, tapShown, unixNow, waitForMailbox;
 import 'swap_cash_test.dart' show shot, wait;
 
 const bobUsdc = '0x1111111111111111111111111111111111111111';
@@ -78,6 +78,7 @@ void main() {
     await t.pumpAndSettle();
     await t.tap(find.text('Goa trip'));
     await wait(t);
+    await closeShown(t);
     await tapShown(t, find.byKey(const Key('openSettle')));
     await wait(t);
     await tapShown(t, find.byKey(const Key('paySwap0')));

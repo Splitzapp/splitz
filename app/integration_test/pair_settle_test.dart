@@ -129,6 +129,15 @@ Future<void> addSomeoneShown(WidgetTester t, String name, PaidBy? paid) async {
   await t.pumpAndSettle();
 }
 
+/// Closes the open bill from its menu, as its creator does before anyone
+/// pays (SPEC §10.9): Settle up is enabled only on a closed bill.
+Future<void> closeShown(WidgetTester t) async {
+  await tapShown(t, find.byKey(const Key('billMenu')));
+  await t.pumpAndSettle();
+  await tapShown(t, find.byKey(const Key('closeBill')));
+  await t.pumpAndSettle();
+}
+
 /// Taps the app bar's back arrow.
 Future<void> backShown(WidgetTester t) async {
   await tapShown(t, find.byType(BackButton));
