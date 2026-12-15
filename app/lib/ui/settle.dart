@@ -456,6 +456,13 @@ class _SettleScreenState extends State<SettleScreen> with BillActions {
     if (!paired && v.toPay.isEmpty && v.swapsToPay.isEmpty) return null;
     if (paired && v.toPay.isEmpty) return null;
     return BottomActions(
+      notice: paired
+          ? null
+          : const NoticeCard(
+              textKey: Key('connectToSettle'),
+              message: 'Connect a Zcash wallet to settle up. It pays everyone '
+                  'at once; Splitz never holds your keys.',
+            ),
       children: [
         FilledButton(
           key: const Key('settleUp'),
@@ -466,7 +473,7 @@ class _SettleScreenState extends State<SettleScreen> with BillActions {
                   : null,
           child: Text(
             !paired
-                ? 'Connect Zcash wallet to settle up'
+                ? 'Connect Zcash wallet'
                 : v.closed
                     ? 'Settle up from your wallet'
                     : v.iCreated

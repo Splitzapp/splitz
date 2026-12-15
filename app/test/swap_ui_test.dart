@@ -69,7 +69,15 @@ Future<(BillBook, String)> tripOnScreen(WidgetTester t, {ConnectController? cont
   return (book, id);
 }
 
+/// Settle up, closing the bill first from its menu as its creator does:
+/// Settle up waits for the close (SPEC §10.9).
 Future<void> openSettle(WidgetTester t) async {
+  if (find.byKey(const Key('closedNotice')).evaluate().isEmpty) {
+    await t.tap(find.byKey(const Key('billMenu')));
+    await settle(t);
+    await t.tap(find.byKey(const Key('closeBill')));
+    await settle(t);
+  }
   await t.tap(find.byKey(const Key('openSettle')));
   await settle(t);
 }
@@ -88,11 +96,10 @@ void main() {
       bobUsdc,
     ));
     expect(bill.participant('cat')!.payouts.single.type, 'cash');
-    expect(
-      textOf(t, const Key('payout-bob')),
-      'Bob (USDC Base)',
-    );
-    expect(textOf(t, const Key('payout-cat')), 'Cat (Cash)');
+    expect(textOf(t, const Key('payout-bob')), 'Bob');
+    expect(textOf(t, const Key('payout-cat')), 'Cat');
+    expect((t.widget(find.byKey(const Key('editAddress-bob'))) as ActionChip).tooltip, startsWith('USDC on Base to '));
+    expect((t.widget(find.byKey(const Key('editAddress-cat'))) as ActionChip).tooltip, 'Cash');
 
     await openSettle(t);
     expect(
@@ -120,10 +127,8 @@ void main() {
       for (final p in book.view(id)!.bill.participant('bob')!.payouts) p.type,
     ];
     expect(types, ['zec', 'swap']);
-    expect(
-      textOf(t, const Key('payout-bob')),
-      'Bob (ZEC)',
-    );
+    expect(textOf(t, const Key('payout-bob')), 'Bob');
+    expect((t.widget(find.byKey(const Key('editAddress-bob'))) as ActionChip).tooltip, startsWith('ZEC to '));
     expect(
       book.view(id)!.bill.participant('bob')!.payTo,
       mainSapling4,
@@ -169,7 +174,6 @@ void main() {
     expect(find.byKey(const Key('swapQuote')), findsNothing);
     expect(find.byKey(const Key('swapRefund')), findsNothing);
     expect(book.view(id)!.payments, isEmpty);
-    expect(book.view(id)!.closed, isFalse, reason: 'nothing closed the bill');
   });
 
   testWidgets('owing only USDC and cash with no wallet: the foot of the '
@@ -178,7 +182,8 @@ void main() {
     final (book, id) = await tripOnScreen(t, controller: c);
     await openSettle(t);
     expect(book.view(id)!.toPay, isEmpty, reason: 'nobody is owed ZEC');
-    expect(find.text('Connect Zcash wallet to settle up'), findsOneWidget);
+    expect(find.descendant(of: find.byKey(const Key('settleUp')), matching: find.text('Connect Zcash wallet')), findsOneWidget);
+    expect(textOf(t, const Key('connectToSettle')), startsWith('Connect a Zcash wallet to settle up.'));
     await t.tap(find.byKey(const Key('paySwap0')));
     await settle(t);
     await t.tap(find.byKey(const Key('swapConnect')));

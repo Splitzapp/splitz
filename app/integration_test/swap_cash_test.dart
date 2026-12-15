@@ -103,8 +103,10 @@ void main() {
     await t.pumpAndSettle();
     await t.tap(find.text('Goa trip'));
     await wait(t);
-    expect(textOf(t, const Key('payout-bob')), 'Bob (USDC Base)');
-    expect(textOf(t, const Key('payout-cat')), 'Cat (Cash)');
+    expect(textOf(t, const Key('payout-bob')), 'Bob');
+    expect(textOf(t, const Key('payout-cat')), 'Cat');
+    expect((t.widget(find.byKey(const Key('editAddress-bob'))) as ActionChip).tooltip, startsWith('USDC on Base to '));
+    expect((t.widget(find.byKey(const Key('editAddress-cat'))) as ActionChip).tooltip, 'Cash');
     await shot(t, '11-bill-payouts');
 
     await tapShown(t, find.byKey(const Key('openSettle')));

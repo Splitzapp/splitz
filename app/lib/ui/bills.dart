@@ -543,9 +543,11 @@ class _BillScreenState extends State<BillScreen> with BillActions {
                     : () => _push(AddExpenseScreen(book: book, billId: v.id)),
                 child: const Text('Add expense'),
               ),
+              // Paying waits for the close (SPEC §10.9). A payment to
+              // confirm before then is reached from confirmBanner.
               SecondaryButton(
                 key: const Key('openSettle'),
-                onPressed: () => _push(settle),
+                onPressed: v.closed ? () => _push(settle) : null,
                 child: const Text('Settle up'),
               ),
             ],
@@ -600,19 +602,13 @@ class _BillScreenState extends State<BillScreen> with BillActions {
                   ),
                 ],
               ),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
+              PeopleStrip(
+                chips: [
                   for (final p in v.bill.participants)
                     ActionChip(
                       key: Key(p.id == v.me ? 'person-${p.id}' : 'editAddress-${p.id}'),
                       label: Text(
-                        [
-                          v.nameOf(p.id),
-                          if (p.id == v.me) '(you)',
-                          ?payoutTag(p),
-                        ].join(' '),
+                        p.id == v.me ? '${v.nameOf(p.id)} (you)' : v.nameOf(p.id),
                         key: Key('payout-${p.id}'),
                       ),
                       tooltip: payoutText(p),
@@ -875,3 +871,49 @@ Future<void> openJoinBill(
     ),
   ),
 );
+
+/// A bill's people as chips in at most two rows, the first holding the
+/// first half; wider than the screen, the rows scroll sideways together
+/// under a scrollbar that stays visible.
+class PeopleStrip extends StatefulWidget {
+  const PeopleStrip({super.key, required this.chips});
+  final List<Widget> chips;
+
+  @override
+  State<PeopleStrip> createState() => _PeopleStripState();
+}
+
+class _PeopleStripState extends State<PeopleStrip> {
+  final _scroll = ScrollController();
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = widget.chips;
+    final split = c.length <= 2 ? c.length : (c.length + 1) ~/ 2;
+    Widget row(List<Widget> chips) => Row(spacing: 8, children: chips);
+    return Scrollbar(
+      key: const Key('peopleStrip'),
+      controller: _scroll,
+      thumbVisibility: true,
+      child: SingleChildScrollView(
+        controller: _scroll,
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.only(bottom: 12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: 8,
+          children: [
+            row(c.sublist(0, split)),
+            if (split < c.length) row(c.sublist(split)),
+          ],
+        ),
+      ),
+    );
+  }
+}

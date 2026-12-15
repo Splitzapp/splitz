@@ -39,16 +39,6 @@ final List<String> usdcChains = List.unmodifiable(_chainNames.keys);
 /// [chain] as a person reads it; the provider's id when it has no name here.
 String chainName(String chain) => _chainNames[chain.toLowerCase()] ?? chain;
 
-/// How [p] is paid, as a short tag beside their name: "(ZEC)",
-/// "(USDC Base)", "(Cash)"; null while they have no way to be paid.
-String? payoutTag(protocol.Participant p) => switch (splitz.laneFor(p)) {
-  splitz.SettleLane.zec => '(ZEC)',
-  splitz.SettleLane.swap =>
-    '(${p.payouts.first.asset} ${chainName(p.payouts.first.chain!)})',
-  splitz.SettleLane.cash => '(Cash)',
-  splitz.SettleLane.none => null,
-};
-
 /// How [p] is paid, in a few words, by their first payout (`laneFor`).
 String payoutText(protocol.Participant p) {
   switch (splitz.laneFor(p)) {

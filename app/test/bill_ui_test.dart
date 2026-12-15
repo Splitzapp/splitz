@@ -10,6 +10,7 @@ import 'package:splitz_app/src/bills/bill_book.dart';
 import 'package:splitz_app/src/connect/controller.dart';
 import 'package:splitz_app/src/ffi/zeconnect_ffi.dart' show MailboxRoute;
 import 'package:splitz_app/ui/bills.dart';
+import 'package:splitz_app/ui/chrome.dart';
 import 'package:splitz_core/host.dart' as splitz;
 import 'package:splitz_host/splitz_host.dart';
 
@@ -87,19 +88,10 @@ void main() {
     await t.pumpAndSettle();
     expect(textOf(t, const Key('billHeadline')), 'No expenses yet');
     expect(textOf(t, const Key('billSummary')), '3 people · 0.00 USD total');
-    await t.tap(find.byKey(const Key('openSettle')));
-    await t.pumpAndSettle();
-
-    // No live price was read: the bill asks its creator for a rate.
-    expect(find.byKey(const Key('rateMissing')), findsOneWidget);
-    expect(find.byKey(const Key('useLiveRate')), findsNothing);
-    await t.enterText(find.byKey(const Key('rateInput')), '1391.88');
-    await t.tap(find.byKey(const Key('setRate')));
-    await settle(t);
-    expect(find.byKey(const Key('rateMissing')), findsNothing);
-    expect(textOf(t, const Key('rate')), 'Rate: 1 ZEC = 1391.88 USD');
-    await t.pageBack();
-    await t.pumpAndSettle();
+    // Settle up waits for the close (SPEC §10.9).
+    bool enabled(String key) =>
+        (t.widget(find.byKey(Key(key))) as SecondaryButton).onPressed != null;
+    expect(enabled('openSettle'), isFalse);
 
     Future<void> expense(String who, String amount, {String? leaveOut}) async {
       if (find.byKey(const Key('openAddExpense')).evaluate().isNotEmpty) {
@@ -128,7 +120,7 @@ void main() {
     await expense('bob', '10');
     await expense('cat', '10', leaveOut: 'bob');
     final me = book.me;
-    final v = book.view(book.bills.single.id)!;
+    var v = book.view(book.bills.single.id)!;
     expect(v.bill.expenses.length, 2);
     // The refused figure kept the form; the next two went back to the bill.
     expect(textOf(t, const Key('expense0')), 'Expense');
@@ -136,8 +128,28 @@ void main() {
     expect(textOf(t, const Key('expenseAmount0')), '10.00 USD');
     expect(textOf(t, const Key('billHeadline')), 'You owe 8.33 USD');
     expect(textOf(t, const Key('billSummary')), '3 people · 20.00 USD total');
+    expect(enabled('openSettle'), isFalse);
+    await t.tap(find.byKey(const Key('billMenu')));
+    await settle(t);
+    await t.tap(find.byKey(const Key('closeBill')));
+    await settle(t);
+    expect(enabled('openSettle'), isTrue);
+    expect(
+      (t.widget(find.byKey(const Key('openAddExpense'))) as FilledButton).onPressed,
+      isNull,
+    );
     await t.tap(find.byKey(const Key('openSettle')));
     await t.pumpAndSettle();
+
+    // No live price was read: the bill asks its creator for a rate.
+    expect(find.byKey(const Key('rateMissing')), findsOneWidget);
+    expect(find.byKey(const Key('useLiveRate')), findsNothing);
+    await t.enterText(find.byKey(const Key('rateInput')), '1391.88');
+    await t.tap(find.byKey(const Key('setRate')));
+    await settle(t);
+    expect(find.byKey(const Key('rateMissing')), findsNothing);
+    expect(textOf(t, const Key('rate')), 'Rate: 1 ZEC = 1391.88 USD');
+    v = book.view(v.id)!;
 
     // Figures as splitz_core computes them for this identity (bill_book_test).
     expect(textOf(t, Key('balance-$me')), 'Ann owes 8.33 USD');
@@ -206,7 +218,8 @@ void main() {
     // (settle_rules_test.dart taps it).
     final button = t.widget<FilledButton>(find.byKey(const Key('settleUp')));
     expect(button.onPressed, isNotNull);
-    expect(find.text('Connect Zcash wallet to settle up'), findsOneWidget);
+    expect(find.descendant(of: find.byKey(const Key('settleUp')), matching: find.text('Connect Zcash wallet')), findsOneWidget);
+    expect(textOf(t, const Key('connectToSettle')), startsWith('Connect a Zcash wallet to settle up.'));
   });
 
   testWidgets('a payee sees the record\'s ZEC, rate and transaction, then confirms', (
@@ -592,6 +605,48 @@ void main() {
       await showSettle(t, book, id);
       expect(find.byKey(const Key('unexplained0')), findsNothing);
       expect(find.textContaining(unexplainedWords), findsNothing);
+    });
+  });
+
+  group('PeopleStrip', () {
+    Future<Set<double>> rowsOf(WidgetTester t, int n) async {
+      await t.pumpWidget(MaterialApp(
+        home: Scaffold(
+          body: SizedBox(
+            width: 390,
+            child: PeopleStrip(chips: [
+              for (var i = 0; i < n; i++)
+                ActionChip(key: Key('p$i'), label: Text('Traveller $i'), onPressed: () {}),
+            ]),
+          ),
+        ),
+      ));
+      return {for (var i = 0; i < n; i++) t.getTopLeft(find.byKey(Key('p$i'))).dy};
+    }
+
+    ScrollPosition position(WidgetTester t) => t
+        .state<ScrollableState>(find.descendant(
+          of: find.byKey(const Key('peopleStrip')),
+          matching: find.byType(Scrollable),
+        ))
+        .position;
+
+    testWidgets('ten people sit in two rows that scroll sideways', (t) async {
+      expect((await rowsOf(t, 10)).length, 2);
+      expect(position(t).maxScrollExtent, greaterThan(0));
+      expect(t.getTopLeft(find.byKey(const Key('p5'))).dx,
+          t.getTopLeft(find.byKey(const Key('p0'))).dx,
+          reason: 'the second row starts at the sixth person');
+      await t.drag(find.byKey(const Key('p0')), const Offset(-200, 0));
+      await t.pumpAndSettle();
+      expect(position(t).pixels, greaterThan(0));
+    });
+
+    testWidgets('three people take two rows; two and one take one', (t) async {
+      expect((await rowsOf(t, 3)).length, 2);
+      expect((await rowsOf(t, 2)).length, 1);
+      expect((await rowsOf(t, 1)).length, 1);
+      expect(position(t).maxScrollExtent, 0);
     });
   });
 }
