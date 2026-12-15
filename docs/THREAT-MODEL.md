@@ -226,11 +226,8 @@ Boundaries: (B1) offer channel A→W; (B2) device ↔ relay over Tor+TLS;
   a superset of §5.3 (`connect.pv`).
 - **G5 Mailbox store on restart** [deployment]: the deploy kit keeps held
   frames across a restart under the key in `store.key` (zeconnect
-  `032228d`, `Store::open_file`). The deployed servers run `8ee3378`,
-  which predates it, so a restart there still drops every held frame
-  until they are redeployed: pending requests are recovered by
-  RequestStatusQuery (CONNECT §3), pairings in progress fail, and a lost
-  RekeyOffer waits up to 14 days (CONNECT §5.3). Whoever reads both
+  `032228d`, `Store::open_file`); the deployed servers run zeconnect
+  `fefdd4b`, which includes it. Whoever reads both
   `store.key` and the store file learns what the running mailbox holds:
   sealed frames, ids and PUT times.
 - **G6 USDC deposit publicity** (APP §9; SWAP §2,
@@ -241,9 +238,8 @@ Boundaries: (B1) offer channel A→W; (B2) device ↔ relay over Tor+TLS;
   own user (zeconnect `f842c0e`; §4.4), and each unit's mount namespace
   also hides the secrets it does not use (`InaccessiblePaths=` in
   `mailbox/deploy/units/*.service`, checked through `/proc/PID/root` by
-  `mailbox/deploy/test.sh`). The deployed servers run `8ee3378`, which
-  predates the split: there all four units run as `zeconnect` until they
-  are redeployed. Root on the host reads all three secrets either way; a
+  `mailbox/deploy/test.sh`); the deployed servers run zeconnect `fefdd4b`,
+  which includes it. Root on the host reads all three secrets either way; a
   token with Zone:DNS:Edit lets its holder re-point names and obtain
   certificates for them.
 - **G8 Engineering controls:** `zeconnect/ci.sh` runs tests (the wallet
@@ -261,7 +257,7 @@ Boundaries: (B1) offer channel A→W; (B2) device ↔ relay over Tor+TLS;
   `.github/workflows/ci.yml` runs its `ci.sh` lanes on every push to main:
   zeconnect's with 60 s per fuzz target, and weekly 600 s per target plus
   cargo-mutants; splitz's protocol lanes and the app's host tests. The deployed
-  servers run zeconnect `8ee3378` [deployment].
+  servers run zeconnect `fefdd4b` [deployment].
 - **G9 Storage flood** (CONNECT §3, §8): the relay's front holds each
   client address to 256 KiB/s of upload and the store holds 1 000 000
   frames [deployment], but a PUT carries neither a credential nor a proof
