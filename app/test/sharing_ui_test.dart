@@ -184,9 +184,14 @@ void main() {
       await settle(t);
     }
     expect(find.byKey(const Key('closeBill')), findsNothing);
+    // Settle up is greyed until the close, and the screen says who closes it.
+    expect((t.widget(find.byKey(const Key('settleWaitsForClose'))) as Text).data,
+        'Settling waits for Ann to close the bill.');
 
     await t.pumpWidget(MaterialApp(home: BillScreen(book: ann, controller: unpaired(), billId: id)));
     await settle(t);
+    expect((t.widget(find.byKey(const Key('settleWaitsForClose'))) as Text).data,
+        'Close the bill from the ⋯ menu to settle up.');
     await t.tap(find.byKey(const Key('billMenu')));
     await settle(t);
     expect(find.byKey(const Key('reopen')), findsNothing, reason: 'an open bill is not reopened');
@@ -194,6 +199,7 @@ void main() {
     await settle(t);
     expect(ann.view(id)!.closed, isTrue);
     expect(find.byKey(const Key('closedNotice')), findsOneWidget);
+    expect(find.byKey(const Key('settleWaitsForClose')), findsNothing);
 
     // Closed: the menu offers Reopen, not Close.
     await t.tap(find.byKey(const Key('billMenu')));

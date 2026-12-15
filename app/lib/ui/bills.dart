@@ -544,10 +544,14 @@ class _BillScreenState extends State<BillScreen> with BillActions {
                 child: const Text('Add expense'),
               ),
               // Paying waits for the close (SPEC §10.9). A payment to
-              // confirm before then is reached from confirmBanner.
+              // confirm before then is reached from confirmBanner; a send
+              // already out (the bill reopened since) keeps its recovery.
               SecondaryButton(
                 key: const Key('openSettle'),
-                onPressed: v.closed ? () => _push(settle) : null,
+                onPressed: v.closed ||
+                        book.statusOf(v.id, widget.controller) != SendStatus.none
+                    ? () => _push(settle)
+                    : null,
                 child: const Text('Settle up'),
               ),
             ],
@@ -571,6 +575,13 @@ class _BillScreenState extends State<BillScreen> with BillActions {
                 const NoticeCard(
                   textKey: Key('closedNotice'),
                   message: 'Closed for settling: no new expenses.',
+                )
+              else
+                Note(
+                  v.iCreated
+                      ? 'Close the bill from the ⋯ menu to settle up.'
+                      : 'Settling waits for ${v.nameOf(v.folded.creatorId)} to close the bill.',
+                  textKey: const Key('settleWaitsForClose'),
                 ),
               if (v.toConfirm.isNotEmpty)
                 RowCard(

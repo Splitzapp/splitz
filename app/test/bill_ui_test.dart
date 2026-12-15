@@ -46,7 +46,35 @@ void tall(WidgetTester t) {
   addTearDown(t.view.reset);
 }
 
+/// A book whose send on every bill is out at the wallet, as on a payer's
+/// device after the creator reopened the bill elsewhere.
+class _SendOut extends BillBook {
+  _SendOut({required super.storage, required super.secrets});
+  @override
+  SendStatus statusOf(String billId, ConnectController connect) => SendStatus.waiting;
+}
+
 void main() {
+  testWidgets('an open bill with a send out still reaches Settle up; with none it does not', (t) async {
+    tall(t);
+    for (final out in [true, false]) {
+      final storage = InMemoryBillStorage();
+      final secrets = await t.runAsync(seeded) as SecretStore;
+      final book = out ? _SendOut(storage: storage, secrets: secrets) : BillBook(storage: storage, secrets: secrets);
+      await t.runAsync(book.load);
+      final id = (await t.runAsync(() => book.createBill(
+            name: 'Dinner', myName: 'Ann', currency: 'USD', people: [('Bob', orchardUa2)])))!;
+      expect(book.view(id)!.closed, isFalse);
+      await t.pumpWidget(MaterialApp(
+          key: ValueKey(out), home: BillScreen(book: book, controller: unpaired(), billId: id)));
+      await settle(t);
+      final settleUp = t.widget(find.byKey(const Key('openSettle'))) as SecondaryButton;
+      expect(settleUp.onPressed != null, out, reason: out ? 'its recovery is on Settle up' : 'paying waits for the close');
+      final addExpense = t.widget(find.byKey(const Key('openAddExpense'))) as FilledButton;
+      expect(addExpense.onPressed, isNotNull, reason: 'the bill is open');
+    }
+  });
+
   testWidgets('create a USD bill, price it, add expenses, see what I owe', (
     t,
   ) async {
