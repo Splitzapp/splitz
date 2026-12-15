@@ -542,9 +542,12 @@ class _SettleScreenState extends State<SettleScreen> with BillActions {
     ];
   }
 
-  /// A payment's review before it is confirmed (SPEC §14.2): the ZEC, rate
-  /// and transaction the record carries, or "not stated"; a cash record
-  /// carries none of them. When the confirmation is written as somebody added
+  /// A payment's review before it is confirmed (SPEC §14.2): who it is from
+  /// and the amount, then the ZEC and transaction the record carries, or
+  /// "not stated"; a cash record carries neither. The rate it was priced at
+  /// is the screen's "Rate:" line when it is the bill's; one other than the
+  /// bill's is named in its concern below ([PaymentConcern]), and one the
+  /// record does not state is said here. When the confirmation is written as somebody added
   /// by hand (SPEC §14.11), the screen says who for, and that the creator
   /// vouches for it.
   Widget _payeeReview(BillView v, int i, PayeeLine line) {
@@ -560,9 +563,10 @@ class _SettleScreenState extends State<SettleScreen> with BillActions {
         spacing: 2,
         children: [
           Text(
-            '${v.nameOf(p.from)} recorded paying ${vouching ? payee : 'you'} '
-            '${fiatText(p.amount, p.currency)}${cash ? ' in cash' : ''}.',
+            '${v.nameOf(p.from)} → ${vouching ? payee : 'you'}: '
+            '${fiatText(p.amount, p.currency)}${cash ? ' in cash' : ''}',
             key: Key('confirmWho$i'),
+            style: Theme.of(context).textTheme.titleSmall,
           ),
           if (vouching)
             Text(
@@ -578,19 +582,20 @@ class _SettleScreenState extends State<SettleScreen> with BillActions {
               'Paid in cash: there is nothing on chain to check it against.',
               key: Key('confirmCash$i'),
             )
-          else ...[
+          else if (swap)
             Text(
-              '${p.zatoshi == null ? notStatedWords : zecText(p.zatoshi!)} at '
-              '${p.paidAtRate == null ? notStatedWords : rateText(p.paidAtRate!)}',
-              key: Key('confirmZec$i'),
-            ),
+              'Swap ${p.reference ?? notStatedWords}, not a Zcash transaction'
+              '${p.zatoshi == null ? ' · ZEC $notStatedWords' : ' · ${zecText(p.zatoshi!)}'}'
+              '${p.paidAtRate == null ? ' · rate $notStatedWords' : ''}',
+              key: Key('confirmTx$i'),
+            )
+          else
             Text(
-              swap
-                  ? 'Swap ${p.reference ?? notStatedWords}, not a Zcash transaction'
-                  : 'Tx ${p.reference == null ? notStatedWords : shortReference(p.reference!)}',
+              '${p.zatoshi == null ? 'ZEC $notStatedWords' : zecText(p.zatoshi!)}'
+              ' · tx ${p.reference == null ? notStatedWords : shortReference(p.reference!)}'
+              '${p.paidAtRate == null ? ' · rate $notStatedWords' : ''}',
               key: Key('confirmTx$i'),
             ),
-          ],
           for (final (j, w) in v.concernWords(line).indexed)
             Text(w, key: Key('confirmConcern$i-$j'), style: TextStyle(color: error)),
           if (!cash &&

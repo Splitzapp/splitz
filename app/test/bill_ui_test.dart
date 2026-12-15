@@ -12,6 +12,7 @@ import 'package:splitz_app/src/ffi/zeconnect_ffi.dart' show MailboxRoute;
 import 'package:splitz_app/ui/bills.dart';
 import 'package:splitz_app/ui/chrome.dart';
 import 'package:splitz_core/host.dart' as splitz;
+import 'package:splitz_core/splitz_core.dart' as protocol;
 import 'package:splitz_host/splitz_host.dart';
 
 import 'bill_book_test.dart' show AddedPerson, bobIsOwed, seeded, txA;
@@ -266,10 +267,13 @@ void main() {
     final lines = book.view(id)!.toConfirm;
     final i = lines.indexWhere((l) => l.payment.to == book.me);
     final payment = lines[i].payment;
-    expect(textOf(t, Key('confirmWho$i')), 'Ann recorded paying you 5.00 USD.');
+    expect(textOf(t, Key('confirmWho$i')), 'Ann → you: 5.00 USD');
     expect(find.byKey(Key('confirmFor$i')), findsNothing);
-    expect(textOf(t, Key('confirmZec$i')), '0.00359227 ZEC at 1 ZEC = 1391.88 USD');
-    expect(textOf(t, Key('confirmTx$i')), 'Tx ${txA.substring(0, 12)}…');
+    expect(textOf(t, Key('confirmTx$i')), '0.00359227 ZEC · tx ${txA.substring(0, 12)}…');
+    // At the bill's rate: the card does not repeat it; the screen's "Rate:"
+    // line shows it.
+    expect(textOf(t, const Key('rate')), 'Rate: 1 ZEC = 1391.88 USD');
+    expect(find.textContaining('Priced at'), findsNothing);
     final shown = visibleText(t);
     expect(
       checkPayeeReview(
@@ -279,7 +283,8 @@ void main() {
       ),
       isEmpty,
     );
-    // Control: without the transaction line the check finds it missing.
+    // Controls: without the ZEC and transaction line the check finds both
+    // missing; without the screen's "Rate:" line, the rate.
     expect(
       checkPayeeReview(
         payment: payment,
@@ -289,7 +294,18 @@ void main() {
         ],
         absentWords: notStatedWords,
       ).map((f) => f.rule),
-      [ReviewRule.payeeReference],
+      [ReviewRule.payeeZec, ReviewRule.payeeReference],
+    );
+    expect(
+      checkPayeeReview(
+        payment: payment,
+        visibleText: [
+          for (final s in shown)
+            if (!s.startsWith('Rate: ')) s,
+        ],
+        absentWords: notStatedWords,
+      ).map((f) => f.rule),
+      [ReviewRule.payeeRate],
     );
 
     expect(find.text('I received it'), findsOneWidget);
@@ -314,7 +330,7 @@ void main() {
       final lines = book.view(id)!.toConfirm;
       final i = lines.indexWhere((l) => l.payment.to == 'ann');
       final payment = lines[i].payment;
-      expect(textOf(t, Key('confirmWho$i')), 'Cat recorded paying Ann 1.00 USD.');
+      expect(textOf(t, Key('confirmWho$i')), 'Cat → Ann: 1.00 USD');
       expect(
         textOf(t, Key('confirmFor$i')),
         allOf(contains('confirming for Ann'), contains('vouch')),
@@ -333,6 +349,76 @@ void main() {
       await settle(t);
       expect(find.text('Confirm for Ann'), findsNothing);
       expect(book.view(id)!.bill.confirmedPayments, {payment.id});
+    },
+  );
+
+  testWidgets(
+    'a payment at another rate names that rate; one with no rate says so',
+    (t) async {
+      tall(t);
+      const txC = 'c0c1c2c3c4c5c6c7c8c9cacbcccdcecfc0c1c2c3c4c5c6c7c8c9cacbcccdcecf';
+      const txD = 'd0d1d2d3d4d5d6d7d8d9dadbdcdddedfd0d1d2d3d4d5d6d7d8d9dadbdcdddedf';
+      final (book, id) = (await t.runAsync(() async {
+        final (book, id, storage) = await bobIsOwed();
+        const other = protocol.ExchangeRate(
+          currency: 'USD',
+          minorUnitsPerZec: 120000,
+          at: '2026-12-15T00:00:00.000Z',
+        );
+        await BillStore(storage).merge(id, [
+          splitz.recordPayment(
+            host: AddedPerson('cat'),
+            paymentId: txC,
+            to: book.me,
+            amount: 100,
+            reference: txC,
+            zatoshi: protocol.fiatToZatoshi(100, other),
+            paidAtRate: protocol.rateToJson(other),
+          ),
+          splitz.recordPayment(
+            host: AddedPerson('cat'),
+            paymentId: txD,
+            to: book.me,
+            amount: 100,
+            reference: txD,
+            zatoshi: 71846,
+          ),
+        ]);
+        await book.refresh();
+        return (book, id);
+      }))!;
+      await t.pumpWidget(
+        MaterialApp(
+          home: SettleScreen(book: book, controller: unpaired(), billId: id),
+        ),
+      );
+      await t.pumpAndSettle();
+      final lines = book.view(id)!.toConfirm;
+      final c = lines.indexWhere((l) => l.payment.reference == txC);
+      final d = lines.indexWhere((l) => l.payment.reference == txD);
+      expect([c, d], everyElement(isNonNegative));
+      // Each passes §14.2's payee check without the screen's "Rate:" line:
+      // the card itself shows the record's rate, or that it has none.
+      final noHeader = [
+        for (final s in visibleText(t))
+          if (!s.startsWith('Rate: ')) s,
+      ];
+      for (final i in [c, d]) {
+        expect(
+          checkPayeeReview(
+            payment: lines[i].payment,
+            visibleText: noHeader,
+            absentWords: notStatedWords,
+          ),
+          isEmpty,
+          reason: lines[i].payment.id,
+        );
+      }
+      expect(textOf(t, Key('confirmConcern$c-0')),
+          'Priced at 1 ZEC = 1200.00 USD, not the bill\'s rate.');
+      expect(textOf(t, Key('confirmTx$c')), endsWith('…'));
+      expect(textOf(t, Key('confirmTx$d')),
+          '0.00071846 ZEC · tx ${txD.substring(0, 12)}… · rate $notStatedWords');
     },
   );
 
@@ -380,7 +466,7 @@ void main() {
     await t.tap(find.byKey(const Key('recordReceived')));
     await settle(t);
     expect(find.byKey(const Key('billRefusal')), findsNothing);
-    expect(textOf(t, const Key('confirmWho0')), 'Ann recorded paying you 5.00 USD in cash.');
+    expect(textOf(t, const Key('confirmWho0')), 'Ann → you: 5.00 USD in cash');
     expect(find.byKey(const Key('confirmCash0')), findsOneWidget);
     expect(textOf(t, const Key('payment0')), 'Ann paid Bob 5.00 USD in cash, unconfirmed');
     expect(textOf(t, const Key('balance-ann')), 'Ann owes 5.00 USD');

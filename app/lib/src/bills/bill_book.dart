@@ -876,8 +876,10 @@ class BillView {
       switch (c) {
         PaymentConcern.rateSetByPayer =>
           '${nameOf(line.payment.from)}, who paid, set the bill\'s rate.',
+        // The record's rate is shown here and only here (§14.2): a record
+        // at the bill's rate is covered by the screen's "Rate:" line.
         PaymentConcern.pricedAtAnotherRate =>
-          'It was priced at a rate other than the bill\'s.',
+          'Priced at ${rateText(line.payment.paidAtRate!)}, not the bill\'s rate.',
         PaymentConcern.rateFarFromLive =>
           'The rate it was priced at is $rateWarningPercent% or more from '
               'the live price.',

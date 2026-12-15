@@ -662,20 +662,22 @@ void main() {
     await settle(t);
     final line = book.view(id)!.toConfirm.single;
     expect(line.payment.method, swapMethod);
-    expect(textOf(t, const Key('confirmTx0')), 'Swap corr-w, not a Zcash transaction');
+    expect(textOf(t, const Key('confirmTx0')),
+        startsWith('Swap corr-w, not a Zcash transaction · '));
     expect(find.byKey(const Key('askArrival0')), findsNothing);
     expect(find.byKey(const Key('withdrawSwap0')), findsOneWidget);
     final shown = visibleText(t);
     expect(checkPayeeReview(payment: line.payment, visibleText: shown, absentWords: notStatedWords),
         isEmpty);
-    // Control: without the reference line the check finds it missing.
+    // Control: without the swap line the check finds its ZEC and reference
+    // missing.
     expect(
       checkPayeeReview(
         payment: line.payment,
         visibleText: [for (final s in shown) if (!s.contains('corr-w')) s],
         absentWords: notStatedWords,
       ).map((f) => f.rule),
-      [ReviewRule.payeeReference],
+      [ReviewRule.payeeZec, ReviewRule.payeeReference],
     );
     // "My wallet says the swap failed", confirmed: the record goes.
     await t.tap(find.byKey(const Key('withdrawSwap0')));
