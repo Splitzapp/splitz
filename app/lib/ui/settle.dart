@@ -475,7 +475,7 @@ class _SettleScreenState extends State<SettleScreen> with BillActions {
             !paired
                 ? 'Connect Zcash wallet'
                 : v.closed
-                    ? 'Settle up from your wallet'
+                    ? 'Review payment'
                     : v.iCreated
                         ? 'Close bill and settle up from your wallet'
                         : 'Settling waits for ${v.nameOf(v.folded.creatorId)} to close the bill',

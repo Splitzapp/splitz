@@ -16,6 +16,7 @@ import 'package:splitz_app/src/bills/bill_book.dart';
 import 'package:splitz_app/src/connect/controller.dart';
 import 'package:splitz_app/src/connect/mailbox.dart';
 import 'package:splitz_app/src/connect/native.dart';
+import 'package:splitz_app/src/connect/wallet_handoff.dart';
 import 'package:splitz_app/src/ffi/zeconnect_ffi.dart';
 import 'package:splitz_app/ui/bills.dart';
 import 'package:splitz_app/ui/home.dart';
@@ -107,11 +108,26 @@ void main() {
             among: {book.me, who},
           );
         }
+        await book.close(id);
       });
+      // The paired wallet's card: one line says the session and the wallet.
+      await t.pumpWidget(MaterialApp(
+        home: Home(controller: c, book: book, handoff: WalletHandoff(platform: HandoffPlatform.none)),
+      ));
+      await t.pump();
+      expect(
+        textOf(t, const Key('walletName')),
+        'Post-quantum session | ${c.wallet!.walletName} connected',
+      );
+      expect(find.text('Post-quantum session'), findsNothing);
       await t.pumpWidget(
         MaterialApp(home: SettleScreen(book: book, controller: c, billId: id)),
       );
       await t.pump();
+      expect(
+        find.descendant(of: find.byKey(const Key('settleUp')), matching: find.text('Review payment')),
+        findsOneWidget,
+      );
 
       final v = book.view(id)!;
       final names = v.requests;

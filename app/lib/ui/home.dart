@@ -407,7 +407,8 @@ class WalletCard extends StatelessWidget {
               Expanded(
                 child: Text(
                   w != null
-                      ? 'Connected to ${w.walletName}'
+                      // zeconnect's key agreement is X-Wing: X25519 + ML-KEM-768.
+                      ? 'Post-quantum session | ${w.walletName} connected'
                       : controller.phase == Phase.unpaired
                       ? 'No wallet connected'
                       : 'Connecting a wallet…',
@@ -455,8 +456,6 @@ class WalletCard extends StatelessWidget {
                   (true, null) => 'Pays several people at once',
                   (false, _) => 'Pays one person per request',
                 }, key: const Key('walletPays')),
-                // zeconnect's key agreement is X-Wing: X25519 + ML-KEM-768.
-                pill('Post-quantum session'),
               ],
             )
           else if (controller.phase == Phase.unpaired) ...[
