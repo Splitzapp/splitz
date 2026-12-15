@@ -548,8 +548,7 @@ class _BillScreenState extends State<BillScreen> with BillActions {
               // already out (the bill reopened since) keeps its recovery.
               SecondaryButton(
                 key: const Key('openSettle'),
-                onPressed: v.closed ||
-                        book.statusOf(v.id, widget.controller) != SendStatus.none
+                onPressed: v.closed || book.sendOut(v.id)
                     ? () => _push(settle)
                     : null,
                 child: const Text('Settle up'),

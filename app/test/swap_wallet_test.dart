@@ -78,9 +78,11 @@ void main() {
 
   test('a held wallet swap holds a reopen, a rate and a payout on its bill', () async {
     final (c, book, id, w) = await paired();
+    expect(book.sendOut(id), isFalse, reason: 'nothing sent yet');
     expect(await book.swapThroughWallet(billId: id, to: 'bob', connect: c), isNull);
     await w.nextSwapRequest();
     expect(book.swapSendHeld(id), isTrue);
+    expect(book.sendOut(id), isTrue, reason: 'a held swap is a send out: Settle up stays reachable');
     const wait = 'Wait for the send from this bill to finish.';
     expect(await refusal(() => book.reopen(id)), wait);
     expect(await refusal(() => book.setRate(billId: id, typed: '1500')), wait);
@@ -126,6 +128,7 @@ void main() {
         provider: 'near-intents', depositAddress: deposit, reference: 'corr-1');
     await answered(c);
     expect(book.swapSendHeld(id), isFalse);
+    expect(book.sendOut(id), isFalse, reason: 'broadcast: nothing left to recover');
     final v = book.view(id)!;
     final p = v.payments.single;
     expect((p.method, p.reference, p.zatoshi, p.amount), ('swap', 'corr-1', 718453, 1000));

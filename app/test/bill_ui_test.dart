@@ -46,12 +46,13 @@ void tall(WidgetTester t) {
   addTearDown(t.view.reset);
 }
 
-/// A book whose send on every bill is out at the wallet, as on a payer's
-/// device after the creator reopened the bill elsewhere.
+/// A book with a send out on every bill, as on a payer's device after the
+/// creator reopened the bill elsewhere (BillBook.sendOut is checked on real
+/// sends in swap_wallet_test and bill_settle_test).
 class _SendOut extends BillBook {
   _SendOut({required super.storage, required super.secrets});
   @override
-  SendStatus statusOf(String billId, ConnectController connect) => SendStatus.waiting;
+  bool sendOut(String billId) => true;
 }
 
 void main() {

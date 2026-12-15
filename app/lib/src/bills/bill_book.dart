@@ -3675,6 +3675,16 @@ class BillBook extends ChangeNotifier {
     await _storage.delete(_linkKey(billId));
   }
 
+  /// Whether this device has a send from [billId] not yet resolved: a
+  /// settle-up held for the wallet or a swap ([swapSendHeld]). Its recovery
+  /// is on the settle screen, reachable while it lasts, the bill reopened or
+  /// not.
+  bool sendOut(String billId) =>
+      _settling.containsKey(billId) ||
+      _sends.underWay(billId) ||
+      _swapSends.containsKey(billId) ||
+      view(billId)?.pending != null;
+
   /// Where [billId]'s settle-up stands, given what [connect] tracks.
   SendStatus statusOf(String billId, ConnectController connect) {
     final note = view(billId)?.pending;

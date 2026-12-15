@@ -121,6 +121,7 @@ void main() {
     () async {
       final (c, book, w) = await paired();
       final id = await annOwesTwo(book);
+      expect(book.sendOut(id), isFalse, reason: 'nothing sent yet');
       final before = book.view(id)!;
       final owed = {
         for (final p in before.owed!.request.payments) p.address: p.zatoshi,
@@ -131,6 +132,7 @@ void main() {
       expect(await book.settleUp(id, c, reviewedUri: before.owed!.uri), isNull);
       expect(book.view(id)!.closed, isTrue, reason: 'settling closes the bill');
       expect(book.statusOf(id, c), SendStatus.waiting);
+      expect(book.sendOut(id), isTrue, reason: 'a held settle-up is a send out');
       expect(
         await book.settleUp(id, c),
         contains('not resolved'),
@@ -151,6 +153,7 @@ void main() {
 
       final after = book.view(id)!;
       expect(book.statusOf(id, c), SendStatus.none);
+      expect(book.sendOut(id), isFalse, reason: 'broadcast: nothing left to recover');
       expect(after.toPay, isEmpty);
       expect(after.owed!.settlements, isEmpty);
       // In the bill's currency, what the request carried for each debt
