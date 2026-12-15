@@ -110,8 +110,13 @@ void main() {
     expect(c.handingOffTo, signed);
     expect(find.byType(QrImageView), findsNothing);
     expect(find.byKey(const Key('offerText')), findsNothing);
+    expect(find.text('Connecting to Vizor…'), findsOneWidget);
+    // Splitz's turn reads as one step: no hint or Cancel for its first
+    // seconds in front, then both.
+    expect(find.byKey(const Key('approveInWallet')), findsNothing);
+    expect(find.byKey(const Key('handoffCancel')), findsNothing);
+    await t.pump(handoffHintDelay);
     expect(find.byKey(const Key('approveInWallet')), findsOneWidget);
-    expect(find.textContaining('Cancel · '), findsOneWidget);
     await t.tap(find.byKey(const Key('handoffCancel')));
     await t.pump();
     expect(c.phase, Phase.unpaired);

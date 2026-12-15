@@ -179,16 +179,12 @@ class _HomeState extends State<Home> {
   }
 
   /// A pairing of §2.2: the offer went to the wallet on this phone, and
-  /// neither a QR code nor a confirmation code is shown for it.
+  /// neither a QR code nor a confirmation code is shown for it. Splitz is
+  /// in front only for its turn (§2.2 step 3), about a second.
   List<Widget> _handingOff(ConnectController c, String wallet) => [
-    Text('Approve Splitz in $wallet.', key: const Key('approveInWallet')),
-    const SizedBox(height: 8),
-    Text(
-      "$wallet shows Splitz's name. Approve it there and you're back here, connected.",
-    ),
-    const SizedBox(height: 16),
-    HandoffCountdown(
+    HandoffWaiting(
       controller: c,
+      wallet: wallet,
       onCancel: c.awaitingReturn ? c.rejectCodes : c.cancelPairing,
     ),
   ];
@@ -250,44 +246,94 @@ class _HomeState extends State<Home> {
         ];
 }
 
-/// The Cancel button of a pairing handed to a wallet on this phone, with
-/// the seconds left to approve it there ([ConnectController.handoffSecondsLeft]).
-class HandoffCountdown extends StatefulWidget {
-  const HandoffCountdown({
+/// How long the connecting line stands alone before the approval hint and
+/// Cancel join it: past Splitz's own turn (§2.2), which takes about a second.
+const handoffHintDelay = Duration(seconds: 5);
+
+/// A pairing handed to a wallet on this phone: "Connecting to [wallet]…".
+/// Shown on its own for [handoffHintDelay] after Splitz comes to the front,
+/// so Splitz's turn in the middle of the exchange reads as one step; a
+/// person still here after that (they came back before approving) is told
+/// to approve in [wallet], with the seconds left
+/// ([ConnectController.handoffSecondsLeft]), and can cancel. Time spent
+/// behind the wallet does not count: Android keeps Splitz's timers running
+/// there.
+class HandoffWaiting extends StatefulWidget {
+  const HandoffWaiting({
     super.key,
     required this.controller,
+    required this.wallet,
     required this.onCancel,
   });
   final ConnectController controller;
+  final String wallet;
   final VoidCallback onCancel;
 
   @override
-  State<HandoffCountdown> createState() => _HandoffCountdownState();
+  State<HandoffWaiting> createState() => _HandoffWaitingState();
 }
 
-class _HandoffCountdownState extends State<HandoffCountdown> {
+class _HandoffWaitingState extends State<HandoffWaiting> {
   Timer? _tick;
+  late final AppLifecycleListener _front;
+  var _waited = Duration.zero;
 
   @override
   void initState() {
     super.initState();
-    _tick = Timer.periodic(const Duration(seconds: 1), (_) => setState(() {}));
+    _tick = Timer.periodic(const Duration(seconds: 1), (_) {
+      setState(() => _waited += const Duration(seconds: 1));
+    });
+    _front = AppLifecycleListener(
+      onHide: () => setState(() => _waited = Duration.zero),
+      onShow: () => setState(() => _waited = Duration.zero),
+    );
   }
 
   @override
   void dispose() {
     _tick?.cancel();
+    _front.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
+    final hint = _waited >= handoffHintDelay;
     final left = widget.controller.handoffSecondsLeft ?? 0;
     final clock = '${left ~/ 60}:${(left % 60).toString().padLeft(2, '0')}';
-    return OutlinedButton(
-      key: const Key('handoffCancel'),
-      onPressed: widget.onCancel,
-      child: Text('Cancel · $clock'),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            const SizedBox.square(
+              dimension: 18,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                'Connecting to ${widget.wallet}…',
+                key: const Key('handoffWaiting'),
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+            ),
+          ],
+        ),
+        if (hint) ...[
+          const SizedBox(height: 8),
+          Text(
+            'Approve Splitz in ${widget.wallet} to finish ($clock left).',
+            key: const Key('approveInWallet'),
+          ),
+          TextButton(
+            key: const Key('handoffCancel'),
+            onPressed: widget.onCancel,
+            child: const Text('Cancel'),
+          ),
+        ],
+      ],
     );
   }
 }

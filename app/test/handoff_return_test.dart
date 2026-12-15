@@ -572,7 +572,8 @@ void main() {
       expect(c.phase, Phase.unpaired);
     });
 
-    testWidgets('the cancel button counts down the seconds left', (t) async {
+    testWidgets('connecting alone at first; then the approval hint with the seconds left, '
+        'and Cancel; coming back to the front starts the wait again', (t) async {
       final c = ConnectController(
           route: server.route,
           store: MemorySessionStore(),
@@ -583,14 +584,32 @@ void main() {
       var cancelled = false;
       await t.pumpWidget(MaterialApp(
           home: Scaffold(
-              body: HandoffCountdown(controller: c, onCancel: () => cancelled = true))));
-      expect(find.text('Cancel · 1:15'), findsOneWidget);
+              body: HandoffWaiting(
+                  controller: c, wallet: 'Vizor', onCancel: () => cancelled = true))));
+      expect(find.text('Connecting to Vizor…'), findsOneWidget);
+      expect(find.byKey(const Key('approveInWallet')), findsNothing);
+      expect(find.byKey(const Key('handoffCancel')), findsNothing);
+      // One second short of the delay: still alone.
+      await t.pump(handoffHintDelay - const Duration(seconds: 1));
+      expect(find.byKey(const Key('handoffCancel')), findsNothing);
+      await t.pump(const Duration(seconds: 1));
+      expect(find.text('Approve Splitz in Vizor to finish (1:15 left).'), findsOneWidget);
+      expect(find.byKey(const Key('handoffCancel')), findsOneWidget);
       now += 16;
       await t.pump(const Duration(seconds: 1));
-      expect(find.text('Cancel · 0:59'), findsOneWidget);
+      expect(find.text('Approve Splitz in Vizor to finish (0:59 left).'), findsOneWidget);
+      // Behind the wallet and back: the wait starts again.
+      t.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      t.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+      await t.pump(const Duration(seconds: 30));
+      t.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      t.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await t.pump();
+      expect(find.byKey(const Key('handoffCancel')), findsNothing);
+      await t.pump(handoffHintDelay);
       now += 100;
       await t.pump(const Duration(seconds: 1));
-      expect(find.text('Cancel · 0:00'), findsOneWidget);
+      expect(find.text('Approve Splitz in Vizor to finish (0:00 left).'), findsOneWidget);
       await t.tap(find.byKey(const Key('handoffCancel')));
       expect(cancelled, isTrue);
       await t.pumpWidget(const SizedBox());
