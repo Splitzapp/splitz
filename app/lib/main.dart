@@ -302,8 +302,17 @@ Future<void> start(ConnectController controller, BillBook book) async {
   await controller.open();
   book.startAsking(controller);
   book.startSync();
-  AppLifecycleListener(onHide: () => unawaited(book.pushAll()));
+  watchLifecycle(controller, book);
 }
+
+/// Pushes the bills when the app is hidden (SPEC §15.5), and reads the
+/// mailbox as soon as it is shown again: the wallet answered while this app
+/// was behind it, and the settle screen should not wait for the next tick.
+AppLifecycleListener watchLifecycle(ConnectController controller, BillBook book) =>
+    AppLifecycleListener(
+      onHide: () => unawaited(book.pushAll()),
+      onResume: () => unawaited(controller.poll()),
+    );
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
