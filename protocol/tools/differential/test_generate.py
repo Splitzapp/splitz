@@ -22,7 +22,7 @@ GENERATE = HERE / "generate.py"
 EXPECTED_KINDS = {
     "allocate", "split", "rate", "amount", "qchar", "instant",
     "invite", "canonical", "billid", "request", "fold", "merge", "property",
-    "address",
+    "address", "readback", "payload",
 }
 
 

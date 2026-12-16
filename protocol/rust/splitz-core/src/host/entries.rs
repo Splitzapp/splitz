@@ -98,11 +98,14 @@ pub fn create_bill(
 }
 
 /// Whether `text` holds nothing but Unicode White_Space: the one set every
-/// implementation reads as blank. Dart's `trim` also drops U+FEFF and Rust's
-/// does not, so two readers of one rule would disagree about one input.
+/// implementation reads as blank. U+FEFF is not in it.
+pub(crate) fn white_space_only(text: &str) -> bool {
+    text.chars().all(char::is_whitespace)
+}
+
+/// Whether `text` is absent, not a string, or [`white_space_only`].
 fn blank(text: Option<&Value>) -> bool {
-    text.and_then(Value::as_str)
-        .is_none_or(|v| v.chars().all(char::is_whitespace))
+    text.and_then(Value::as_str).is_none_or(white_space_only)
 }
 
 /// Refuses a payout nobody could be paid by (§9.1), with

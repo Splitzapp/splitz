@@ -10,6 +10,7 @@ import 'address.dart';
 import 'errors.dart';
 import 'money.dart';
 import 'rate.dart';
+import 'text.dart';
 
 /// Whether [address] is one §8.3 admits: non-empty and ASCII alphanumeric.
 ///
@@ -117,7 +118,7 @@ String boundedLabel(String name) {
   var cut = raw.sublist(0, maxLabelBytes);
   while (cut.isNotEmpty) {
     try {
-      return utf8.decode(cut);
+      return decodeUtf8(cut);
     } on FormatException {
       cut = cut.sublist(0, cut.length - 1);
     }
@@ -337,7 +338,7 @@ String _unqchar(String text) {
     }
   }
   try {
-    return utf8.decode(out);
+    return decodeUtf8(out);
   } on FormatException {
     _notCanonical('Escapes that are not UTF-8');
   }

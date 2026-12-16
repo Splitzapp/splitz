@@ -61,6 +61,24 @@ def a_bill_key(rng: random.Random) -> str:
     return b64(bytes(rng.randrange(256) for _ in range(n)))
 
 
+# Plaintexts a key-holder might seal (section 11.3 seals canonical JSON).
+# U+FEFF is a character (section 2.3): leading the text it is not JSON, inside
+# a string it is content.
+PLAINTEXTS = [
+    '{"v":1}',
+    '\ufeff{"v":1}',
+    '\ufeff\ufeff{"v":1}',
+    '{"name":"\ufeffAna","v":1}',
+    ' {"v":1}',
+    '\u00a0{"v":1}',
+    '[1]',
+]
+
+# Payout fields (section 9.1): blank is Unicode White_Space only.
+PAYOUT_FIELDS = [None, "", " ", "\u3000", "\u00a0\u2028", "\ufeff",
+                 "\ufeff ", "USDC", "base", "0xcara"]
+
+
 def a_raw_blob(rng: random.Random) -> str:
     """Something a relay might hand back that is not a blob this build made."""
     kind = rng.randrange(6)
@@ -404,7 +422,7 @@ def main() -> int:
             "well_formed_key", "b64_round_trip", "seal_open", "open_raw",
             "store_read", "store_merge", "activity", "split_draft",
             "swap_encode", "swap_status", "swap_quote", "swap_watch",
-            "settle_records", "removal_plan",
+            "settle_records", "removal_plan", "open_text", "lane",
         ])
         if op == "settle_records":
             json.dump(a_settle_case(rng), out)
@@ -509,6 +527,17 @@ def main() -> int:
             json.dump({"op": op,
                        "held": [an_entry(rng) for _ in range(rng.randrange(0, 3))],
                        "incoming": [an_entry(rng) for _ in range(rng.randrange(0, 3))]}, out)
+        elif op == "open_text":
+            json.dump({"op": op, "key": b64(bytes(rng.randrange(256) for _ in range(32))),
+                       "version": rng.choice([1, 2]),
+                       "text": rng.choice(PLAINTEXTS)}, out)
+        elif op == "lane":
+            payout = {"type": rng.choice(["swap", "swap", "zec", "cash"])}
+            for field in ("asset", "chain", "address"):
+                value = rng.choice(PAYOUT_FIELDS)
+                if value is not None:
+                    payout[field] = value
+            json.dump({"op": op, "payout": payout}, out)
         elif op == "open_raw":
             json.dump({"op": op, "key": a_bill_key(rng),
                        "blob": a_raw_blob(rng)}, out)

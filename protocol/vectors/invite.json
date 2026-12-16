@@ -1,6 +1,6 @@
 {
   "description": "Invite URIs. SPEC.md section 11.1.",
-  "count": 81,
+  "count": 84,
   "cases": [
     {
       "name": "a_plain_invite",
@@ -30,6 +30,36 @@
         "billId": "Ab3-_xyz",
         "key": "kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk",
         "name": "Zcon7 d\u00eener"
+      }
+    },
+    {
+      "name": "a_name_led_by_a_byte_order_mark",
+      "uri": "splitz://join?v=1&b=Ab3-_xyz&k=kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk&n=%EF%BB%BFTony",
+      "expect": {
+        "version": 1,
+        "billId": "Ab3-_xyz",
+        "key": "kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk",
+        "name": "\ufeffTony"
+      }
+    },
+    {
+      "name": "a_name_that_is_a_byte_order_mark",
+      "uri": "splitz://join?v=1&b=Ab3-_xyz&k=kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk&n=%EF%BB%BF",
+      "expect": {
+        "version": 1,
+        "billId": "Ab3-_xyz",
+        "key": "kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk",
+        "name": "\ufeff"
+      }
+    },
+    {
+      "name": "a_name_led_by_two_byte_order_marks",
+      "uri": "splitz://join?v=1&b=Ab3-_xyz&k=kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk&n=%EF%BB%BF%EF%BB%BFTony",
+      "expect": {
+        "version": 1,
+        "billId": "Ab3-_xyz",
+        "key": "kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk",
+        "name": "\ufeff\ufeffTony"
       }
     },
     {

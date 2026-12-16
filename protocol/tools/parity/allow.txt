@@ -22,6 +22,8 @@ dart::checkedBalance     # §5's symmetric balance bound, shared by `balances.da
 dart::renderFiat         # §8.4's fiat rendering, shared by `zip321.dart` and `obligation.dart`. Hidden from the barrel; Rust's `render_fiat` is not re-exported from the crate root either.
 dart::canonicalBytes     # §9.4's canonical base64url decode, shared by `authority.dart`, `serialization.dart` and `log.dart`. Hidden from the barrel; Rust's `unbase64url` is not re-exported from the crate root either.
 dart::hasLoneSurrogate   # The predicate behind `checkScalarValues`, unreachable in Rust for the same reason.
+dart::decodeUtf8         # UTF-8 decoding that keeps a leading U+FEFF, used by every Dart reader of bytes and by `splitz_host`'s sealing. Rust's `String::from_utf8` already keeps it, so there is nothing to wrap.
+dart::isWhiteSpaceOnly   # §9.1's blank rule, shared by `entries.dart` and `lanes.dart`; not exported. Rust's `char::is_whitespace` is the same set, used by `entries.rs`'s crate-private `white_space_only`.
 
 # --- names Rust has and Dart does not ---------------------------------------
 rust::Result             # The crate's `Result<T> = core::result::Result<T, SplitError>` alias. Dart throws, so there is no alias to name.

@@ -155,6 +155,49 @@ void main() {
       expect(swap(asset: 'USDC', chain: 'near', address: 'cai.near'),
           SettleLane.swap);
     });
+
+    test('blank is White_Space only, the rule a writer refuses by', () {
+      // U+FEFF is not White_Space: a field holding it is content to the
+      // writer (§9.1), so the reader routes it like any other.
+      const content = [
+        '\uFEFF',
+        '\uFEFF\uFEFF',
+        '\uFEFF ',
+        ' \uFEFF',
+        'cai.near'
+      ];
+      const blank = ['', ' ', '\u3000', '\u00A0\u2028', '\t\n'];
+      for (final v in [...content, ...blank]) {
+        for (final field in ['asset', 'chain', 'address']) {
+          final payout = <String, dynamic>{
+            'type': 'swap',
+            'asset': 'USDC',
+            'chain': 'near',
+            'address': 'cai.near',
+            field: v,
+          };
+          final lane =
+              laneFor(splitz.Participant(id: 'cara', name: 'Cara', payouts: [
+            splitz.Payout(
+                type: 'swap',
+                asset: payout['asset'] as String,
+                chain: payout['chain'] as String,
+                address: payout['address'] as String),
+          ]));
+          var written = true;
+          try {
+            checkWrittenPayout(payout);
+          } on splitz.SplitError {
+            written = false;
+          }
+          final isContent = content.contains(v);
+          final why = '$field ${v.runes.toList()}';
+          expect(lane, isContent ? SettleLane.swap : SettleLane.none,
+              reason: why);
+          expect(written, isContent, reason: why);
+        }
+      }
+    });
   });
 
   group('the request carries the zec lane and reports the rest (§8.5)', () {

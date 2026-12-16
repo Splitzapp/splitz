@@ -14,6 +14,8 @@ import 'dart:convert';
 
 import 'package:splitz_core/splitz_core.dart' as splitz;
 
+import '../text.dart';
+
 import 'bill_log.dart';
 import 'host.dart';
 
@@ -88,25 +90,8 @@ Map<String, dynamic> joinBill({
   });
 }
 
-/// Whether [text] holds nothing but Unicode White_Space: the one set every
-/// implementation reads as blank. Dart's `trim` also drops U+FEFF and Rust's
-/// does not, so two readers of one rule would disagree about one input.
-bool _blank(Object? text) =>
-    text is! String ||
-    text.runes.every(
-      (r) =>
-          (r >= 0x09 && r <= 0x0D) ||
-          r == 0x20 ||
-          r == 0x85 ||
-          r == 0xA0 ||
-          r == 0x1680 ||
-          (r >= 0x2000 && r <= 0x200A) ||
-          r == 0x2028 ||
-          r == 0x2029 ||
-          r == 0x202F ||
-          r == 0x205F ||
-          r == 0x3000,
-    );
+/// Whether [text] is absent, not a string, or [isWhiteSpaceOnly].
+bool _blank(Object? text) => text is! String || isWhiteSpaceOnly(text);
 
 /// Refuses a payout nobody could be paid by (§9.1), with
 /// `payout_incomplete`: a `zec` payout with no address, or a `swap` missing

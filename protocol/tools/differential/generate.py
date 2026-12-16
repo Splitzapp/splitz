@@ -9,6 +9,7 @@ rather than against anybody's expectation.
 
 Usage: generate.py [seed] [count]
 """
+import base64
 import json
 import pathlib
 import random
@@ -48,6 +49,9 @@ NAMES = [
     "ß",
     "İ",
     "ﬁ",
+    # U+FEFF is a character (section 2.3), leading a value as anywhere.
+    "\ufeffTony",
+    "\ufeff",
 ]
 RATES = [1, 2, 3, 51234, 950000, 10**8, 2**31, 2**53 - 1]
 
@@ -87,6 +91,7 @@ for _c in _ADDRESS_CASES:
     if "expect" in _c:
         ADDRESSES_BY_KIND.setdefault(_c["expect"]["kind"], []).append(_c["address"])
 REFUSED_ADDRESSES = [c["address"] for c in _ADDRESS_CASES if "error" in c]
+SHIELDED_ADDRESSES = ADDRESSES_BY_KIND["unified"] + ADDRESSES_BY_KIND["sapling"]
 BECH32_CHARSET = "qpzry9x8gf2tvdw0s3jn54khce6mua7l"
 
 
@@ -118,8 +123,9 @@ def damaged_address(rng):
 # MAX_ZATOSHI is 21e6 ZEC in zatoshi; 18 digits is the fiat ceiling.
 ZATOSHI = [1, 2, 10**8, 2_100_000_000_000_000, 2_100_000_000_000_001, 0, -1]
 MEMOS = [None, "", "hi", "\u2728", "\u00e9" * 200, "\u00e9" * 300]
-LABELS = [None, "", "Ana", "\u00e9" * 60, "a+b"]
-MESSAGES = [None, "", "dinner", "a b", "\U0001F600"]
+LABELS = [None, "", "Ana", "\u00e9" * 60, "a+b", "\ufeffTony",
+          "\ufeff" + "x" * 100, "\ufeff" + "\u00e9" * 50]
+MESSAGES = [None, "", "dinner", "a b", "\U0001F600", "\ufeffdinner"]
 FIATS = [None, ["EUR", 1], ["EUR", 0], ["eur", 5], ["EUR", 10**17], ["EUR", 10**18]]
 
 INSTANTS = [
@@ -135,6 +141,9 @@ INSTANTS = [
     "9999-12-31T23:59:59.999Z",
     "2026-13-01T00:00:00.000Z",
 ]
+
+# A key that decodes to 32 bytes, so an invite reaches its name.
+_KEY = "k" * 43
 
 INVITES = [
     "splitz://join?v=1&b=Ab3&k=Kk",
@@ -160,7 +169,35 @@ INVITES = [
     "splitz://join?v=9223372036854775808&b=Ab3&k=Kk",
     "splitz://join?v=4294967296&b=Ab3&k=Kk",
     "splitz://join?v=99999999999999999999999&b=Ab3&k=Kk",
+    # A decoded U+FEFF is a character of the name, first or not.
+    f"splitz://join?v=1&b=Ab3&k={_KEY}&n=%EF%BB%BFTony",
+    f"splitz://join?v=1&b=Ab3&k={_KEY}&n=%EF%BB%BF",
+    f"splitz://join?v=1&b=Ab3&k={_KEY}&n=%EF%BB%BF%EF%BB%BFTony",
+    f"splitz://join?v=1&b=Ab3&k={_KEY}&n=T%EF%BB%BFony",
+    f"splitz://join?v=1&b=Ab3&k={_KEY}&n=%EF%BB%BF%FF",
+    # Scan padding (section 11.1) before a name that keeps its own U+FEFF.
+    f"\ufeffsplitz://join?v=1&b=Ab3&k={_KEY}&n=%EF%BB%BFTony",
+    f"\ufeff\ufeffsplitz://join?v=1&b=Ab3&k={_KEY}&n=Tony%EF%BB%BF\ufeff",
 ]
+
+def _b64url(raw):
+    return base64.urlsafe_b64encode(raw).decode("ascii").rstrip("=")
+
+
+# Payload bodies (section 11.2): a body led by U+FEFF is not JSON, one
+# carrying it inside a string is content.
+_BOM = "\ufeff".encode("utf-8")
+_BODIES = [
+    b'{"v":1,"log":[]}',
+    _BOM + b'{"v":1,"log":[]}',
+    _BOM + _BOM + b'{"v":1,"log":[]}',
+    b'{"v":1,"log":[{"description":"' + _BOM + b'Tony"}]}',
+    b'{"v":1,"log":[],"invite":{"b":"Ab3","k":"Kk","v":1,"n":"' + _BOM + b'"}}',
+    b" " + b'{"v":1,"log":[]}',
+]
+PAYLOADS = [prefix + _b64url(body)
+            for prefix in ("splitz1:", "splitzd1:") for body in _BODIES]
+PAYLOADS += ["\ufeff" + PAYLOADS[0], "\ufeff" + PAYLOADS[1]]
 
 CANONICAL = [
     {"b": 2, "a": [1, -3]},
@@ -178,7 +215,7 @@ def operations(seed, count):
     kinds = [
         "allocate", "split", "rate", "amount", "qchar", "instant",
         "invite", "canonical", "billid", "request", "fold", "merge",
-        "property", "address",
+        "property", "address", "readback", "payload",
     ]
     ops = []
     pairs = _logs.corruptions()
@@ -245,6 +282,9 @@ def operations(seed, count):
                 "nonce": "n" * 22,
             }
 
+        elif kind == "payload":
+            op["text"] = rng.choice(PAYLOADS)
+
         elif kind == "request":
             op["includeFiat"] = rng.choice([True, False])
             op["payments"] = [
@@ -255,6 +295,22 @@ def operations(seed, count):
                     "label": rng.choice(LABELS),
                     "message": rng.choice(MESSAGES),
                     "fiat": rng.choice(FIATS),
+                }
+                for _ in range(rng.randint(1, 3))
+            ]
+
+        elif kind == "readback":
+            # Payments that render, so the read (section 8.7) is reached:
+            # shielded addresses, positive amounts, fiat a request can carry.
+            op["includeFiat"] = rng.choice([True, False])
+            op["payments"] = [
+                {
+                    "address": rng.choice(SHIELDED_ADDRESSES),
+                    "zatoshi": rng.choice(ZATOSHI[:4]),
+                    "memo": rng.choice(MEMOS[:4]),
+                    "label": rng.choice(LABELS),
+                    "message": rng.choice(MESSAGES),
+                    "fiat": rng.choice(FIATS[:2] + FIATS[4:5]),
                 }
                 for _ in range(rng.randint(1, 3))
             ]

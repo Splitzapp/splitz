@@ -1,6 +1,6 @@
 {
   "description": "SPEC.md §8.7 and §14.6: a request read back, and the payments a wallet is about to sign checked against it.",
-  "count": 62,
+  "count": 64,
   "cases": [
     {
       "name": "one_payment",
@@ -78,6 +78,29 @@
           "address": "u13j3q8q8f9hx2nx0w9l52dqksy4png7fgm0lqjh8ahn9enyvz5z9xnwzdcdjmpf756s2y88rnyr9px4f4k9w03sl6fr4vwsqcvg8ggfjx",
           "zatoshi": 1,
           "label": "éééééééééééééééééééééééééééééééééééééééééééééééé"
+        }
+      ]
+    },
+    {
+      "name": "a_label_led_by_a_byte_order_mark",
+      "uri": "zcash:u13j3q8q8f9hx2nx0w9l52dqksy4png7fgm0lqjh8ahn9enyvz5z9xnwzdcdjmpf756s2y88rnyr9px4f4k9w03sl6fr4vwsqcvg8ggfjx?amount=0.00000001&label=%EF%BB%BFTony&message=%EF%BB%BFdinner",
+      "expect": [
+        {
+          "address": "u13j3q8q8f9hx2nx0w9l52dqksy4png7fgm0lqjh8ahn9enyvz5z9xnwzdcdjmpf756s2y88rnyr9px4f4k9w03sl6fr4vwsqcvg8ggfjx",
+          "zatoshi": 1,
+          "label": "﻿Tony",
+          "message": "﻿dinner"
+        }
+      ]
+    },
+    {
+      "name": "a_cut_label_led_by_a_byte_order_mark",
+      "uri": "zcash:u13j3q8q8f9hx2nx0w9l52dqksy4png7fgm0lqjh8ahn9enyvz5z9xnwzdcdjmpf756s2y88rnyr9px4f4k9w03sl6fr4vwsqcvg8ggfjx?amount=0.00000001&label=%EF%BB%BFxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "expect": [
+        {
+          "address": "u13j3q8q8f9hx2nx0w9l52dqksy4png7fgm0lqjh8ahn9enyvz5z9xnwzdcdjmpf756s2y88rnyr9px4f4k9w03sl6fr4vwsqcvg8ggfjx",
+          "zatoshi": 1,
+          "label": "﻿xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
         }
       ]
     },

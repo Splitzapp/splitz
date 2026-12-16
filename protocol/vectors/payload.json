@@ -1,6 +1,6 @@
 {
   "description": "Scanned payloads. SPEC.md section 11.2.",
-  "count": 43,
+  "count": 46,
   "cases": [
     {
       "name": "encode_a_bill",
@@ -3723,6 +3723,30 @@
         "log": [
           {
             "tip": 10000000000000000000
+          }
+        ],
+        "invite": null
+      }
+    },
+    {
+      "name": "a_body_led_by_a_byte_order_mark",
+      "payload": "splitz1:77u_eyJ2IjoxLCJsb2ciOltdfQ",
+      "error": "payload_damaged"
+    },
+    {
+      "name": "a_delta_body_led_by_a_byte_order_mark",
+      "payload": "splitzd1:77u_eyJ2IjoxLCJsb2ciOltdfQ",
+      "error": "payload_damaged"
+    },
+    {
+      "name": "a_string_led_by_a_byte_order_mark",
+      "payload": "splitz1:eyJ2IjoxLCJsb2ciOlt7ImRlc2NyaXB0aW9uIjoi77u_VG9ueSJ9XX0",
+      "expect": {
+        "prefix": "splitz1:",
+        "version": 1,
+        "log": [
+          {
+            "description": "\ufeffTony"
           }
         ],
         "invite": null

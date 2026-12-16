@@ -191,6 +191,14 @@ def payload_cases():
          "splitz1:" + b64url(b'{"v":1,"log":[{"tip":1' + b"0" * 400 + b'}]}')),
         ("a_body_holding_a_twenty_digit_integer",
          "splitz1:" + b64url(b'{"v":1,"log":[{"tip":10000000000000000000}]}')),
+        # Section 2.3: U+FEFF is a character. Leading a body it is not JSON;
+        # inside a string it is content.
+        ("a_body_led_by_a_byte_order_mark",
+         "splitz1:" + b64url(b'\xef\xbb\xbf{"v":1,"log":[]}')),
+        ("a_delta_body_led_by_a_byte_order_mark",
+         "splitzd1:" + b64url(b'\xef\xbb\xbf{"v":1,"log":[]}')),
+        ("a_string_led_by_a_byte_order_mark",
+         "splitz1:" + b64url(b'{"v":1,"log":[{"description":"\xef\xbb\xbfTony"}]}')),
     ]:
         case = {"name": name, "payload": text}
         try:

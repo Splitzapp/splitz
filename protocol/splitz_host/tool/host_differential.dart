@@ -9,6 +9,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 import 'dart:io';
 
+import 'package:cryptography/cryptography.dart';
 import 'package:splitz_core/host.dart' as seam;
 import 'package:splitz_core/splitz_core.dart' as protocol;
 import 'package:splitz_host/splitz_host.dart';
@@ -188,6 +189,23 @@ String tag(Object e) {
     if (e.message.startsWith(entry.key)) return entry.value;
   }
   return 'unclassified';
+}
+
+/// A frame of [version] sealing [clear] as it is, under [key].
+Future<String> sealRaw(int version, List<int> clear, String key) async {
+  final cipher = Xchacha20.poly1305Aead();
+  final nonce = protocol.sealedNonce(clear);
+  final box = await cipher.encrypt(
+    clear,
+    secretKey: await cipher.newSecretKeyFromBytes(SplitsSigner.decode(key)),
+    nonce: nonce,
+  );
+  return SplitsSigner.encode([
+    version,
+    ...nonce,
+    ...box.cipherText,
+    ...box.mac.bytes,
+  ]);
 }
 
 /// Flips a bit of a blob: 1 in the ciphertext, 2 in the version byte.
@@ -535,6 +553,47 @@ Future<Object?> answer(Map<String, dynamic> op) async {
       } on SealingException catch (e) {
         return {'sealed': true, 'blob': blob, 'opened': false, 'why': tag(e)};
       }
+    // A plaintext a key-holder sealed as it is (§11.3's frame, the nonce
+    // derived from the sealed bytes), opened: the read of the bytes is what
+    // is compared, along with the blob itself.
+    case 'open_text':
+      final key = op['key'] as String;
+      final text = utf8.encode(op['text'] as String);
+      final version = op['version'] as int;
+      final clear = version == 1 ? text : protocol.padSealed(text);
+      final blob = await sealRaw(version, clear, key);
+      try {
+        return {
+          'blob': blob,
+          'opened': true,
+          'entry': await sealing.open(blob, key),
+        };
+      } on SealingException catch (e) {
+        return {'blob': blob, 'opened': false, 'why': tag(e)};
+      }
+    case 'lane':
+      final p = (op['payout'] as Map).cast<String, dynamic>();
+      final lane = seam.laneFor(
+        protocol.Participant(
+          id: 'cara',
+          name: 'Cara',
+          payouts: [
+            protocol.Payout(
+              type: p['type'] as String? ?? '',
+              address: p['address'] as String?,
+              asset: p['asset'] as String?,
+              chain: p['chain'] as String?,
+            ),
+          ],
+        ),
+      );
+      var written = true;
+      try {
+        seam.checkWrittenPayout(p);
+      } on protocol.SplitError {
+        written = false;
+      }
+      return {'lane': lane.name, 'written': written};
     case 'open_raw':
       try {
         final entry = await sealing.open(

@@ -4,6 +4,7 @@ mod support;
 
 use serde_json::{json, Map, Value};
 use splitz_core::host::join_bill;
+use splitz_core::pad_sealed;
 use splitz_host::{
     base64url_decode, base64url_encode, InMemorySecretStore, Randomness, Sealing, SplitsKeys,
     WalletBillHost, BLOB_VERSION,
@@ -186,6 +187,43 @@ fn a_version_1_blob_sealed_unpadded_still_opens() {
     let entry = an_entry("Ana");
     let v1 = seal_raw(1, &splitz_core::sealed_plaintext(&entry).unwrap(), &key);
     assert_eq!(Sealing.open(&v1, &key).unwrap(), entry);
+}
+
+/// §2.3: U+FEFF is a character, so a plaintext it leads is not JSON (§11.3
+/// seals canonical JSON) and one inside a string is content.
+#[test]
+fn a_plaintext_led_by_a_byte_order_mark_does_not_open() {
+    let key = base64url_encode(&[b'k'; 32]);
+    let bom = "\u{FEFF}".as_bytes();
+    let body = br#"{"v":1}"#;
+    let led: Vec<u8> = [bom, body].concat();
+    let twice: Vec<u8> = [bom, bom, body].concat();
+    for (version, clear) in [
+        (2, pad_sealed(&led).unwrap()),
+        (2, pad_sealed(&twice).unwrap()),
+        (1, led.clone()),
+    ] {
+        let blob = seal_raw(version, &clear, &key);
+        let refused = Sealing.open(&blob, &key).unwrap_err();
+        assert!(refused.to_string().contains("not JSON"), "{refused}");
+    }
+    assert_eq!(
+        seal_raw(1, &led, &key),
+        "AT9h-axS_e3PESDpVIK1g4Ft9EsTwXUXUJKTZtgNAsFWjKSLrudkU33F5L9ZAQictDTl",
+        "the blob sealing_test.dart opens"
+    );
+    let inside = "{\"name\":\"\u{FEFF}Ana\",\"v\":1}";
+    let opened = Sealing.open(
+        &seal_raw(2, &pad_sealed(inside.as_bytes()).unwrap(), &key),
+        &key,
+    );
+    assert_eq!(opened.unwrap(), json!({"name": "\u{FEFF}Ana", "v": 1}));
+    assert_eq!(
+        Sealing
+            .open(&seal_raw(2, &pad_sealed(body).unwrap(), &key), &key)
+            .unwrap(),
+        json!({"v": 1})
+    );
 }
 
 #[test]

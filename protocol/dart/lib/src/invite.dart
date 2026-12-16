@@ -11,6 +11,7 @@ import 'authority.dart' show canonicalBytes;
 import 'errors.dart';
 import 'log.dart' show deriveBillId;
 import 'sha256.dart';
+import 'text.dart';
 
 const String _prefix = 'splitz://join';
 const String _linkScheme = 'https://';
@@ -90,7 +91,7 @@ String _percentDecode(String value) {
     out.add(raw[i]);
     i++;
   }
-  return utf8.decode(out, allowMalformed: true);
+  return decodeUtf8(out, allowMalformed: true);
 }
 
 /// The value of one ASCII hexadecimal digit, or null.

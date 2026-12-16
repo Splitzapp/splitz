@@ -26,3 +26,4 @@ export 'src/sha256.dart';
 export 'src/log.dart';
 export 'src/authority.dart' hide canonicalBytes;
 export 'src/obligation.dart';
+export 'src/text.dart' show decodeUtf8;

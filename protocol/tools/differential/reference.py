@@ -33,6 +33,19 @@ def attempt(body):
         return {"crashed": type(e).__name__}
 
 
+def _payment_out(p):
+    """One payment read back, in the shape `vectors/request.json` writes."""
+    o = {"address": p["address"], "zatoshi": p["zatoshi"]}
+    if "fiat" in p:
+        o["fiat"] = f"{p['fiat'][0]}:{p['fiat'][1]}"
+    if "memo" in p:
+        o["memo"] = _spec.b64url(p["memo"])
+    for k in ("label", "message"):
+        if k in p:
+            o[k] = p[k]
+    return o
+
+
 def answer(op):
     kind = op.get("op")
 
@@ -76,6 +89,17 @@ def answer(op):
 
     if kind == "request":
         return attempt(lambda: _spec.render_uri(op["payments"], op["includeFiat"]))
+
+    if kind == "readback":
+        # What `request` renders, read back (section 8.7).
+        def readback():
+            uri = _spec.render_uri(op["payments"], op["includeFiat"])
+            return {"uri": uri,
+                    "read": [_payment_out(p) for p in _spec.read_request(uri)]}
+        return attempt(readback)
+
+    if kind == "payload":
+        return attempt(lambda: _spec.decode_payload(op["text"]))
 
     if kind == "fold":
         def fold():

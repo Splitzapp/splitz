@@ -17,6 +17,51 @@ fn attempt(body: impl FnOnce() -> Result<Value>) -> Value {
     }
 }
 
+/// The payments a `request` or `readback` operation names.
+fn payments_of(op: &Value) -> Vec<splitz_core::Zip321Payment> {
+    op["payments"]
+        .as_array()
+        .map(|a| {
+            a.iter()
+                .map(|p| splitz_core::Zip321Payment {
+                    address: p["address"].as_str().unwrap_or("").to_owned(),
+                    zatoshi: p["zatoshi"].as_i64().unwrap_or(0),
+                    fiat: p["fiat"].as_array().map(|f| splitz_core::FiatPrice {
+                        currency: f[0].as_str().unwrap_or("").to_owned(),
+                        minor_units: f[1].as_i64().unwrap_or(0),
+                    }),
+                    memo: p["memo"].as_str().map(|m| m.as_bytes().to_vec()),
+                    label: p["label"].as_str().map(str::to_owned),
+                    message: p["message"].as_str().map(str::to_owned),
+                })
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+/// One payment read back, in the shape `vectors/request.json` writes.
+fn payment_out(p: &splitz_core::Zip321Payment) -> Value {
+    let mut o = serde_json::Map::new();
+    o.insert("address".into(), p.address.clone().into());
+    o.insert("zatoshi".into(), p.zatoshi.into());
+    if let Some(f) = &p.fiat {
+        o.insert(
+            "fiat".into(),
+            format!("{}:{}", f.currency, f.minor_units).into(),
+        );
+    }
+    if let Some(m) = &p.memo {
+        o.insert("memo".into(), splitz_core::zip321::base64url(m).into());
+    }
+    if let Some(l) = &p.label {
+        o.insert("label".into(), l.clone().into());
+    }
+    if let Some(m) = &p.message {
+        o.insert("message".into(), m.clone().into());
+    }
+    Value::Object(o)
+}
+
 fn answer(op: &Value) -> Value {
     match op["op"].as_str().unwrap_or("") {
         "allocate" => attempt(|| {
@@ -94,28 +139,34 @@ fn answer(op: &Value) -> Value {
         "canonical" => attempt(|| Ok(json!(splitz_core::canonical_json(&op["value"])?))),
 
         "request" => attempt(|| {
-            let payments: Vec<splitz_core::Zip321Payment> = op["payments"]
-                .as_array()
-                .map(|a| {
-                    a.iter()
-                        .map(|p| splitz_core::Zip321Payment {
-                            address: p["address"].as_str().unwrap_or("").to_owned(),
-                            zatoshi: p["zatoshi"].as_i64().unwrap_or(0),
-                            fiat: p["fiat"].as_array().map(|f| splitz_core::FiatPrice {
-                                currency: f[0].as_str().unwrap_or("").to_owned(),
-                                minor_units: f[1].as_i64().unwrap_or(0),
-                            }),
-                            memo: p["memo"].as_str().map(|m| m.as_bytes().to_vec()),
-                            label: p["label"].as_str().map(str::to_owned),
-                            message: p["message"].as_str().map(str::to_owned),
-                        })
-                        .collect()
-                })
-                .unwrap_or_default();
             Ok(json!(splitz_core::render_uri(
-                &payments,
+                &payments_of(op),
                 op["includeFiat"].as_bool().unwrap_or(false)
             )?))
+        }),
+
+        // What `request` renders, read back (§8.7): the read is where escapes
+        // become characters again.
+        "readback" => attempt(|| {
+            let uri = splitz_core::render_uri(
+                &payments_of(op),
+                op["includeFiat"].as_bool().unwrap_or(false),
+            )?;
+            let read = splitz_core::read_request(&uri)?;
+            Ok(json!({
+                "uri": uri,
+                "read": read.iter().map(payment_out).collect::<Vec<_>>(),
+            }))
+        }),
+
+        "payload" => attempt(|| {
+            let p = splitz_core::decode_payload(op["text"].as_str().unwrap_or_default())?;
+            Ok(json!({
+                "prefix": p.prefix,
+                "version": p.version,
+                "log": p.log,
+                "invite": p.invite,
+            }))
         }),
 
         "fold" => attempt(|| {

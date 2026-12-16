@@ -56,7 +56,7 @@ pub fn lane_for(participant: &Participant) -> SettleLane {
         // three there is nowhere to deliver, as with a Zcash payout's empty
         // address.
         "swap" => {
-            let blank = |s: Option<&str>| s.is_none_or(|s| s.trim().is_empty());
+            let blank = |s: Option<&str>| s.is_none_or(super::entries::white_space_only);
             if blank(first.asset.as_deref())
                 || blank(first.chain.as_deref())
                 || blank(first.address.as_deref())

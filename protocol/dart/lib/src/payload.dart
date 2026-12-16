@@ -9,6 +9,7 @@ import 'invite.dart';
 import 'log.dart';
 import 'ordering.dart';
 import 'sha256.dart';
+import 'text.dart';
 
 /// The most characters of encoded body a payload carries: 2331, what a
 /// version-40 QR code holds in byte mode at error-correction level M, less the
@@ -134,7 +135,7 @@ ScannedPayload decodePayload(String text) {
   }
   Object? body;
   try {
-    body = jsonDecode(utf8.decode(raw));
+    body = jsonDecode(decodeUtf8(raw));
   } on Object {
     raise(SplitCode.payloadDamaged, 'The body is not JSON');
   }

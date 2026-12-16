@@ -13,6 +13,8 @@ library;
 
 import 'package:splitz_core/splitz_core.dart' as splitz;
 
+import '../text.dart';
+
 /// How one debt settles.
 enum SettleLane {
   /// An output in the payment request. Several recipients share one
@@ -58,7 +60,7 @@ SettleLane laneFor(splitz.Participant participant) {
       // A swap delivers an asset on a chain to an address; without all three
       // there is nowhere to deliver, as with a Zcash payout's empty address.
       final p = participant.payouts.first;
-      bool blank(String? s) => s == null || s.trim().isEmpty;
+      bool blank(String? s) => s == null || isWhiteSpaceOnly(s);
       return (blank(p.asset) || blank(p.chain) || blank(p.address))
           ? SettleLane.none
           : SettleLane.swap;

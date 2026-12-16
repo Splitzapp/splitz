@@ -12,6 +12,11 @@ DECODE = [
     ("a_plain_invite",              f"splitz://join?v=1&b={T}&k={K}"),
     ("a_name_comes_along",          f"splitz://join?v=1&b={T}&k={K}&n=Zcon7"),
     ("a_percent_escaped_name",      f"splitz://join?v=1&b={T}&k={K}&n=Zcon7%20d%C3%AEner"),
+    # §2.3: a decoded U+FEFF is a character of the name, first or not.
+    ("a_name_led_by_a_byte_order_mark", f"splitz://join?v=1&b={T}&k={K}&n=%EF%BB%BFTony"),
+    ("a_name_that_is_a_byte_order_mark", f"splitz://join?v=1&b={T}&k={K}&n=%EF%BB%BF"),
+    ("a_name_led_by_two_byte_order_marks",
+     f"splitz://join?v=1&b={T}&k={K}&n=%EF%BB%BF%EF%BB%BFTony"),
     # §11.1: `%` and exactly two hexadecimal digits; any other `%` is literal.
     ("a_percent_before_a_space_is_literal", f"splitz://join?v=1&b={T}&k={K}&n=Rent% 4 July"),
     ("a_percent_before_a_sign_is_literal", f"splitz://join?v=1&b={T}&k={K}&n=Rent%-1"),

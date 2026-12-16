@@ -219,6 +219,19 @@ fn tag(e: &HostError) -> &'static str {
     "unclassified"
 }
 
+/// A frame of `version` sealing `clear` as it is, under `key`.
+fn seal_raw(version: u8, clear: &[u8], key: &str) -> String {
+    use chacha20poly1305::aead::Aead;
+    use chacha20poly1305::{KeyInit, XChaCha20Poly1305, XNonce};
+    let cipher = XChaCha20Poly1305::new(base64url_decode(key).unwrap().as_slice().into());
+    let nonce = splitz_core::sealed_nonce(clear);
+    let body = cipher.encrypt(XNonce::from_slice(&nonce), clear).unwrap();
+    let mut raw = vec![version];
+    raw.extend_from_slice(&nonce);
+    raw.extend_from_slice(&body);
+    base64url_encode(&raw)
+}
+
 /// Flips a bit of a blob: 1 in the ciphertext, 2 in the version byte.
 fn tamper_blob(blob: &str, how: i64) -> String {
     let Some(mut bytes) = base64url_decode(blob) else {
@@ -626,6 +639,43 @@ fn answer(op: &Value) -> Value {
                 Err(e) => json!({ "sealed": true, "blob": blob, "opened": false,
                                   "why": tag(&e) }),
             }
+        }
+        // A plaintext a key-holder sealed as it is (§11.3's frame, the nonce
+        // derived from the sealed bytes), opened: the read of the bytes is
+        // what is compared, along with the blob itself.
+        "open_text" => {
+            let key = op["key"].as_str().unwrap();
+            let text = op["text"].as_str().unwrap().as_bytes();
+            let clear = if op["version"].as_i64() == Some(1) {
+                text.to_vec()
+            } else {
+                splitz_core::pad_sealed(text).unwrap()
+            };
+            let blob = seal_raw(op["version"].as_i64().unwrap() as u8, &clear, key);
+            match Sealing.open(&blob, key) {
+                Ok(entry) => json!({ "blob": blob, "opened": true, "entry": entry }),
+                Err(e) => json!({ "blob": blob, "opened": false, "why": tag(&e) }),
+            }
+        }
+        "lane" => {
+            let p = &op["payout"];
+            let text = |f: &str| p[f].as_str().map(str::to_owned);
+            let lane = splitz_core::host::lane_for(&splitz_core::model::Participant {
+                id: "cara".to_owned(),
+                name: "Cara".to_owned(),
+                pay_to: None,
+                identity_key: None,
+                payouts: vec![splitz_core::model::Payout {
+                    kind: p["type"].as_str().unwrap_or("").to_owned(),
+                    address: text("address"),
+                    asset: text("asset"),
+                    chain: text("chain"),
+                }],
+            });
+            json!({
+                "lane": format!("{lane:?}").to_lowercase(),
+                "written": splitz_core::host::check_written_payout(p).is_ok(),
+            })
         }
         "open_raw" => match Sealing.open(op["blob"].as_str().unwrap(), op["key"].as_str().unwrap())
         {

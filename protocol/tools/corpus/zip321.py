@@ -33,6 +33,11 @@ CASES = [
      [{"address": A, "zatoshi": 7004, "label": "Zcon7 dîner ✨"}], False),
     ("a_long_label_is_cut_on_a_character_boundary",
      [{"address": A, "zatoshi": 7004, "label": "é" * 60}], False),
+    # §8.3 counts U+FEFF as the three bytes it encodes and keeps it.
+    ("a_long_label_keeps_a_leading_byte_order_mark",
+     [{"address": A, "zatoshi": 7004, "label": "\ufeff" + "x" * 100}], False),
+    ("a_label_cut_after_a_leading_byte_order_mark",
+     [{"address": A, "zatoshi": 7004, "label": "\ufeff" + "é" * 50}], False),
     ("a_memo_at_the_cap",
      [{"address": A, "zatoshi": 7004, "memo": "m" * 512}], False),
 

@@ -124,7 +124,7 @@ class SplitsSealing {
 
     final Object? decoded;
     try {
-      decoded = jsonDecode(utf8.decode(plain));
+      decoded = jsonDecode(protocol.decodeUtf8(plain));
     } on FormatException catch (e) {
       throw SealingException('Opened blob is not JSON: ${e.message}');
     }

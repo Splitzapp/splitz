@@ -189,6 +189,52 @@ void main() {
       );
     });
 
+    // §2.3: U+FEFF is a character, so a plaintext it leads is not JSON
+    // (§11.3 seals canonical JSON) and one inside a string is content.
+    test('a plaintext led by a byte order mark does not open', () async {
+      final key = SplitsSigner.encode(List.filled(32, 0x6B));
+      final bom = utf8.encode('\uFEFF');
+      final body = utf8.encode('{"v":1}');
+      final led = [...bom, ...body];
+      for (final (version, clear) in [
+        (2, protocol.padSealed(led)),
+        (2, protocol.padSealed([...bom, ...led])),
+        (1, led),
+      ]) {
+        await expectLater(
+          () async => sealing.open(await sealRaw(version, clear, key), key),
+          throwsA(
+            isA<SealingException>().having(
+              (e) => e.toString(),
+              'message',
+              contains('not JSON'),
+            ),
+          ),
+          reason: 'v$version, ${clear.length} bytes',
+        );
+      }
+      // The blob splitz-host/tests/sealing.rs seals from the same bytes.
+      expect(
+        await sealRaw(1, led, key),
+        'AT9h-axS_e3PESDpVIK1g4Ft9EsTwXUXUJKTZtgNAsFWjKSLrudkU33F5L9ZAQictDTl',
+      );
+      final inside = utf8.encode('{"name":"\uFEFFAna","v":1}');
+      expect(
+        await sealing.open(
+          await sealRaw(2, protocol.padSealed(inside), key),
+          key,
+        ),
+        {'name': '\uFEFFAna', 'v': 1},
+      );
+      expect(
+        await sealing.open(
+          await sealRaw(2, protocol.padSealed(body), key),
+          key,
+        ),
+        {'v': 1},
+      );
+    });
+
     test('a version of zero is refused', () async {
       final key = keys.generateKey();
       final v0 = await sealRaw(0, protocol.sealedPlaintext(anEntry()), key);

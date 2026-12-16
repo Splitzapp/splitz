@@ -301,6 +301,51 @@ fn a_swap_payout_missing_its_address_asset_or_chain_is_nobody_to_pay() {
     assert_eq!(swap(usdc, near, Some("cai.near")), SettleLane::Swap);
 }
 
+#[test]
+fn blank_is_white_space_only_the_rule_a_writer_refuses_by() {
+    // U+FEFF is not White_Space: a field holding it is content to the writer
+    // (§9.1), so the reader routes it like any other.
+    let content = [
+        "\u{FEFF}",
+        "\u{FEFF}\u{FEFF}",
+        "\u{FEFF} ",
+        " \u{FEFF}",
+        "cai.near",
+    ];
+    let blank = ["", " ", "\u{3000}", "\u{A0}\u{2028}", "\t\n"];
+    for v in content.iter().chain(blank.iter()) {
+        for field in ["asset", "chain", "address"] {
+            let mut payout = json!({
+                "type": "swap", "asset": "USDC", "chain": "near", "address": "cai.near",
+            });
+            payout[field] = json!(v);
+            let text = |f: &str| payout[f].as_str().map(str::to_owned);
+            let lane = lane_for(&Participant {
+                id: "cara".to_owned(),
+                name: "Cara".to_owned(),
+                pay_to: None,
+                identity_key: None,
+                payouts: vec![splitz_core::model::Payout {
+                    kind: "swap".to_owned(),
+                    address: text("address"),
+                    asset: text("asset"),
+                    chain: text("chain"),
+                }],
+            });
+            let written = splitz_core::host::check_written_payout(&payout).is_ok();
+            let is_content = content.contains(v);
+            let why = format!("{field} {:?}", v.chars().map(u32::from).collect::<Vec<_>>());
+            let want = if is_content {
+                SettleLane::Swap
+            } else {
+                SettleLane::None
+            };
+            assert_eq!(lane, want, "{why}");
+            assert_eq!(written, is_content, "{why}");
+        }
+    }
+}
+
 // --- the request carries the zec lane and reports the rest (§8.5) -----------
 
 #[test]

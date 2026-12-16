@@ -23,6 +23,12 @@ READ = [
         [{"address": A, "zatoshi": 7004, "fiat": ("EUR", 1000)},
          {"address": B, "zatoshi": 9246}], include_fiat=True)),
     ("a_label_at_the_cap", render_uri([{"address": A, "zatoshi": 1, "label": "é" * 48}])),
+    # §2.3: U+FEFF is a character, leading a label or a message as anywhere.
+    ("a_label_led_by_a_byte_order_mark",
+     render_uri([{"address": A, "zatoshi": 1, "label": "\ufeffTony",
+                  "message": "\ufeffdinner"}])),
+    ("a_cut_label_led_by_a_byte_order_mark",
+     render_uri([{"address": A, "zatoshi": 1, "label": "\ufeff" + "x" * 100}])),
     ("an_empty_memo", render_uri([{"address": A, "zatoshi": 1, "memo": ""}])),
     ("the_largest_amount_there_is", f"zcash:{A}?amount=21000000"),
     ("a_two_digit_index", render_uri([{"address": A, "zatoshi": i + 1} for i in range(11)])),

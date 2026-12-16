@@ -20,6 +20,32 @@ Map<String, Object?> attempt(Object? Function() body) {
   }
 }
 
+/// The payments a `request` or `readback` operation names.
+List<Zip321Payment> paymentsOf(Map<String, dynamic> op) => [
+      for (final p in (op['payments'] as List).cast<Map<String, dynamic>>())
+        Zip321Payment(
+          address: p['address'] as String,
+          zatoshi: p['zatoshi'] as int,
+          fiat: p['fiat'] == null
+              ? null
+              : FiatPrice((p['fiat'] as List)[0] as String,
+                  (p['fiat'] as List)[1] as int),
+          memo: p['memo'] == null ? null : utf8.encode(p['memo'] as String),
+          label: p['label'] as String?,
+          message: p['message'] as String?,
+        ),
+    ];
+
+/// One payment read back, in the shape `vectors/request.json` writes.
+Map<String, Object?> paymentOut(Zip321Payment p) => {
+      'address': p.address,
+      'zatoshi': p.zatoshi,
+      if (p.fiat != null) 'fiat': '${p.fiat!.currency}:${p.fiat!.minorUnits}',
+      if (p.memo != null) 'memo': base64UrlEncode(p.memo!).replaceAll('=', ''),
+      if (p.label != null) 'label': p.label,
+      if (p.message != null) 'message': p.message,
+    };
+
 Map<String, Object?> answer(Map<String, dynamic> op) {
   switch (op['op']) {
     case 'allocate':
@@ -84,26 +110,31 @@ Map<String, Object?> answer(Map<String, dynamic> op) {
       return attempt(() => canonicalJson(op['value']));
 
     case 'request':
-      return attempt(() => renderUri(
-            [
-              for (final p
-                  in (op['payments'] as List).cast<Map<String, dynamic>>())
-                Zip321Payment(
-                  address: p['address'] as String,
-                  zatoshi: p['zatoshi'] as int,
-                  fiat: p['fiat'] == null
-                      ? null
-                      : FiatPrice((p['fiat'] as List)[0] as String,
-                          (p['fiat'] as List)[1] as int),
-                  memo: p['memo'] == null
-                      ? null
-                      : utf8.encode(p['memo'] as String),
-                  label: p['label'] as String?,
-                  message: p['message'] as String?,
-                ),
-            ],
-            includeFiat: op['includeFiat'] as bool,
-          ));
+      return attempt(() =>
+          renderUri(paymentsOf(op), includeFiat: op['includeFiat'] as bool));
+
+    // What `request` renders, read back (§8.7): the read is where escapes
+    // become characters again.
+    case 'readback':
+      return attempt(() {
+        final uri =
+            renderUri(paymentsOf(op), includeFiat: op['includeFiat'] as bool);
+        return {
+          'uri': uri,
+          'read': [for (final p in readRequest(uri)) paymentOut(p)],
+        };
+      });
+
+    case 'payload':
+      return attempt(() {
+        final p = decodePayload(op['text'] as String);
+        return {
+          'prefix': p.prefix,
+          'version': p.version,
+          'log': p.log,
+          'invite': p.invite,
+        };
+      });
 
     case 'fold':
       return attempt(() {

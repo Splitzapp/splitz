@@ -147,6 +147,14 @@ different amounts to different people.
 Every string this order is defined over MUST be a sequence of Unicode scalar
 values. A document or payload carrying one that is not MUST be refused.
 
+U+FEFF is a scalar value like any other. **A reader decoding UTF-8 MUST keep
+one that leads the bytes**, as it keeps one anywhere else: a payload body
+(`vectors/payload.json`) or a sealed plaintext (§11.3) it leads is not JSON,
+and an invite name, a label or a message it leads keeps it (`vectors/invite.json`,
+`vectors/zip321.json`, `vectors/request.json`). Only §11.1's scan padding
+removes it, and only from the ends of a scanned code. Blank, wherever this
+document uses it, is Unicode `White_Space`, which U+FEFF is not.
+
 A lone surrogate has no UTF-8 encoding, so the order above says nothing about
 it, and an implementation that encodes anyway substitutes U+FFFD for every such
 code point: two identifiers that are not equal then compare equal, and
