@@ -163,10 +163,29 @@ impl<'a> HttpSplitsRelay<'a> {
 
     /// The URL both routes address for `channel` under `origin`:
     /// `<origin>/c/<channel>`. Refused, not retryable, for an origin carrying
-    /// a query or a fragment.
+    /// a query or a fragment. The channel is not checked here, so a caller
+    /// can check an origin alone; `push_body` and `page_url`, which every
+    /// request passes through, check it.
     pub fn channel_url(origin: &str, channel: &str) -> Result<String, HostError> {
         Self::check_origin(origin)?;
         Ok(format!("{origin}/c/{channel}"))
+    }
+
+    /// Refuses, not retryable, a channel no relay has (§11.3, §15.5): one
+    /// that is not 64 lower-case hex digits, a bill id's SHA-256. Sent, it
+    /// would address another path or be refused on every sync.
+    fn check_channel(channel: &str) -> Result<(), HostError> {
+        if channel.len() != 64
+            || !channel
+                .bytes()
+                .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
+        {
+            return Err(relay_error(
+                "A relay channel is a bill id's SHA-256 in lower-case hex",
+                false,
+            ));
+        }
+        Ok(())
     }
 
     /// The bytes a body keeps free for its stamp: `,"work":"`, at most 20
@@ -181,8 +200,9 @@ impl<'a> HttpSplitsRelay<'a> {
 
     /// `<origin>/c/<channel>?from=<from>`: the page of `channel` starting at
     /// blob `from`. Refused, not retryable, for an origin carrying a query or
-    /// a fragment.
+    /// a fragment, or a channel that is not 64 lower-case hex digits.
     pub fn page_url(origin: &str, channel: &str, from: u64) -> Result<String, HostError> {
+        Self::check_channel(channel)?;
         Ok(format!(
             "{}?from={from}",
             Self::channel_url(origin, channel)?
@@ -191,14 +211,15 @@ impl<'a> HttpSplitsRelay<'a> {
 
     /// The body `POST <origin>/c/<channel>` carries for `blobs`:
     /// `{"blobs":[…],"work":"…"}`, stamped for a relay asking `base`, or
-    /// `None` when there is nothing to push and no request is made. A blob
-    /// no relay takes (`check_blob`) is refused, not retryable, before
-    /// anything is sent.
+    /// `None` when there is nothing to push and no request is made. A
+    /// channel or a blob no relay takes (`check_channel`, `check_blob`) is
+    /// refused, not retryable, before anything is sent.
     pub fn push_body(
         channel: &str,
         blobs: &[String],
         base: u32,
     ) -> Result<Option<String>, HostError> {
+        Self::check_channel(channel)?;
         if blobs.is_empty() {
             return Ok(None);
         }
@@ -367,6 +388,7 @@ impl<'a> HttpSplitsRelay<'a> {
 
 impl SplitsRelay for HttpSplitsRelay<'_> {
     fn push(&self, channel: &str, blobs: &[String]) -> Result<(), HostError> {
+        Self::check_channel(channel)?;
         let url = Self::channel_url(&self.origin, channel)?;
         for body in Self::push_bodies(blobs)? {
             let batch: Vec<String> = Self::decode(&body)?["blobs"]

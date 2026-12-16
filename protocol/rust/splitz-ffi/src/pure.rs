@@ -1248,7 +1248,10 @@ pub fn channel_for_bill(bill_id: String) -> String {
 // `SplitzError::Host`, whose `transient` says whether retrying could succeed.
 
 /// The URL both relay routes address for `channel`: `<origin>/c/<channel>`.
-/// An origin carrying a query or a fragment is refused, not transient.
+/// An origin carrying a query or a fragment is refused, not transient. The
+/// channel is not checked here, so an origin can be checked alone;
+/// `relay_push_body` and `relay_page_url`, which every request passes
+/// through, refuse one that is not 64 lower-case hex digits.
 #[uniffi::export]
 pub fn relay_channel_url(origin: String, channel: String) -> Result<String> {
     Ok(splitz_host::HttpSplitsRelay::channel_url(
@@ -1259,8 +1262,9 @@ pub fn relay_channel_url(origin: String, channel: String) -> Result<String> {
 /// The JSON body of `POST <origin>/c/<channel>`, `{"blobs":[…],"work":"…"}`,
 /// stamped (§15.5) for a relay asking `base` leading zero bits — 16, or what
 /// `relay_work_asked` read from a refusal — or `None` when `blobs` is empty
-/// and no request is made. A blob over 65536 characters, or a `base` above
-/// 24, is refused, not transient, before anything is sent. The stamp takes about 2^`base` hashes
+/// and no request is made. A channel that is not 64 lower-case hex digits,
+/// a blob that is not base64url of 55 to 65536 characters, or a `base`
+/// above 24, is refused, not transient, before anything is sent. The stamp takes about 2^`base` hashes
 /// and more for a large push, so call it off the thread that draws.
 #[uniffi::export]
 pub fn relay_push_body(channel: String, blobs: Vec<String>, base: u32) -> Result<Option<String>> {
@@ -1296,7 +1300,8 @@ pub fn relay_push_answer(body: String) -> Result<()> {
 /// The URL of one page of `channel`, `<origin>/c/<channel>?from=<from>`
 /// (§15.5). A fetch asks for `from` 0, then for each page's `next` until a
 /// page has none, and gives up after `relay_max_pages` pages. An origin
-/// carrying a query or a fragment is refused, not transient.
+/// carrying a query or a fragment, or a channel that is not 64 lower-case
+/// hex digits, is refused, not transient.
 #[uniffi::export]
 pub fn relay_page_url(origin: String, channel: String, from: u32) -> Result<String> {
     Ok(splitz_host::HttpSplitsRelay::page_url(

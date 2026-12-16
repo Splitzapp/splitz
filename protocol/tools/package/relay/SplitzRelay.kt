@@ -19,7 +19,8 @@ import java.net.URL
 /// failure raises `SplitzException.Host`, whose `transient` says whether
 /// retrying later could succeed: a relay that could not be reached, or that
 /// refused or answered with something that is not a channel, is transient; an
-/// origin carrying a query or a fragment, or a blob over 65536 characters, is
+/// origin carrying a query or a fragment, a channel that is not 64 lower-case
+/// hex digits, or a blob that is not base64url of 55 to 65536 characters, is
 /// not.
 class SplitzRelay(
     /// A scheme, a host and an optional path. The channel is appended to it.

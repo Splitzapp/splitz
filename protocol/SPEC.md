@@ -3533,7 +3533,11 @@ body of at most 32 MiB, and a client splits a push into bodies of at most
 16 MiB (`HttpSplitsRelay` in both host packages), so a route that carries
 no more than that in one request still carries every push.
 A relay refuses, with 400, a blob that is not base64url or is shorter than
-55 characters, so every relay counts a push's characters alike.
+55 characters, so every relay counts a push's characters alike. A client
+refuses a channel that is not 64 lower-case hex digits, and a blob a relay
+would refuse, before anything is sent and not as transient: sent, either is
+refused again on every sync (`HttpSplitsRelay` in both host packages;
+`relayPushBody` and `relayPageUrl` in the binding).
 
 **A fetch is read in pages.** `GET <origin>/c/<channel>?from=<n>` answers one
 page: the channel's blobs in the order they first arrived, starting at the

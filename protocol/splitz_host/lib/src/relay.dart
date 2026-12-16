@@ -181,6 +181,20 @@ class HttpSplitsRelay implements SplitsRelay {
 
   static final RegExp _base64url = RegExp(r'^[A-Za-z0-9_-]*$');
 
+  static final RegExp _channel = RegExp(r'^[0-9a-f]{64}$');
+
+  /// Refuses, not retryable, a channel no relay has (§11.3, §15.5): one that
+  /// is not 64 lower-case hex digits, a bill id's SHA-256. Sent, it would
+  /// address another path or be refused on every sync.
+  static void checkChannel(String channel) {
+    if (!_channel.hasMatch(channel)) {
+      throw const SplitsRelayException(
+        "A relay channel is a bill id's SHA-256 in lower-case hex",
+        isTransient: false,
+      );
+    }
+  }
+
   /// Refuses, not retryable, a blob no relay takes (§15.5): one that is not
   /// base64url with no padding, or is shorter than [minBlobChars] or longer
   /// than [maxBlobChars]. Sealing never writes one, and sending it would only
@@ -226,8 +240,9 @@ class HttpSplitsRelay implements SplitsRelay {
 
   /// `<origin>/c/<channel>?from=<from>`: the page of [channel] starting at
   /// blob [from]. Refused, not retryable, for an origin carrying a query or a
-  /// fragment.
+  /// fragment, or a channel that is not 64 lower-case hex digits.
   static Uri pageUrl(Uri origin, String channel, int from) {
+    checkChannel(channel);
     if (origin.hasQuery || origin.hasFragment) {
       throw const SplitsRelayException(
         'A relay origin carries no query and no fragment',
@@ -298,6 +313,7 @@ class HttpSplitsRelay implements SplitsRelay {
 
   @override
   Future<void> push(String channel, List<String> blobs) async {
+    checkChannel(channel);
     if (blobs.isEmpty) return;
     blobs.forEach(checkBlob);
     for (final request in pushBodies(blobs)) {
@@ -352,9 +368,10 @@ class HttpSplitsRelay implements SplitsRelay {
           'The relay answered more than $maxPages pages',
         );
       }
+      final url = pageUrl(origin, channel, from);
       final String body;
       try {
-        body = await _get(pageUrl(origin, channel, from));
+        body = await _get(url);
       } on Object catch (e) {
         throw SplitsRelayException('Could not reach the relay: $e');
       }

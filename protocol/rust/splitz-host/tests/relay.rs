@@ -196,6 +196,36 @@ fn a_blob_over_the_cap_is_refused_before_it_is_sent() {
 }
 
 #[test]
+fn a_channel_no_relay_has_is_refused_before_anything_is_sent() {
+    let upper = CH.to_uppercase();
+    let short = &CH[1..];
+    let long = format!("{CH}c");
+    let newline = format!("{CH}\n");
+    let bad = ["ch", "", "../../x", "a=b", &upper, short, &long, &"g".repeat(64), &newline];
+    for channel in bad {
+        let server = FakeServer::default();
+        let relay = HttpSplitsRelay::new("https://relay.example", &server).unwrap();
+        let refused = |r: Result<_, HostError>| {
+            matches!(r, Err(HostError::Relay { transient: false, .. }))
+        };
+        assert!(refused(relay.push(channel, &[frame("a")]).map(|_| ())), "{channel:?}");
+        assert!(refused(relay.push(channel, &[]).map(|_| ())), "{channel:?}");
+        assert!(refused(relay.fetch(channel).map(|_| ())), "{channel:?}");
+        assert!(refused(relay.fetch_from(channel, 3).map(|_| ())), "{channel:?}");
+        assert!(refused(HttpSplitsRelay::push_body(channel, &[frame("a")], 16).map(|_| ())));
+        assert!(refused(HttpSplitsRelay::page_url("https://relay.example", channel, 0).map(|_| ())));
+        assert!(server.urls.borrow().is_empty(), "nothing was sent for {channel:?}");
+    }
+    // A bill's channel, and any 64 lower-case hex digits, still go.
+    let server = FakeServer::default();
+    let relay = HttpSplitsRelay::new("https://relay.example", &server).unwrap();
+    for channel in [channel_for_bill("b1"), "0123456789abcdef".repeat(4)] {
+        relay.push(&channel, &[frame("a")]).unwrap();
+        assert_eq!(relay.fetch(&channel).unwrap(), vec![frame("a")]);
+    }
+}
+
+#[test]
 fn a_blob_no_relay_takes_is_refused_before_it_is_sent() {
     // §15.5: 55 characters, the 41 bytes of the shortest frame.
     let short = "A".repeat(54);

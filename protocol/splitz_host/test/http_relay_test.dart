@@ -337,6 +337,57 @@ void main() {
     );
   });
 
+  test('a channel no relay has is refused before anything is sent', () async {
+    final sent = <Uri>[];
+    final watched = HttpSplitsRelay(
+      origin: Uri.parse('https://relay.example'),
+      post: (url, body) async {
+        sent.add(url);
+        return '{"ok":true}';
+      },
+      get: (url) async {
+        sent.add(url);
+        return '{"blobs":[]}';
+      },
+    );
+    final good = SplitsChannel.forBill('b1');
+    final notTransient = throwsA(
+      isA<SplitsRelayException>().having(
+        (e) => e.isTransient,
+        'isTransient',
+        isFalse,
+      ),
+    );
+    for (final channel in [
+      'ch',
+      '',
+      '../../x',
+      'a=b',
+      good.toUpperCase(),
+      good.substring(1),
+      '${good}c',
+      'g' * 64,
+      '$good\n',
+    ]) {
+      final frame = 'F' * 55;
+      await expectLater(() => watched.push(channel, [frame]), notTransient);
+      await expectLater(() => watched.push(channel, []), notTransient);
+      await expectLater(() => watched.fetch(channel), notTransient);
+      await expectLater(() => watched.fetchFrom(channel, 3), notTransient);
+      expect(
+        () => HttpSplitsRelay.pageUrl(watched.origin, channel, 0),
+        notTransient,
+      );
+    }
+    expect(sent, isEmpty, reason: 'nothing was sent');
+    // A bill's channel, and any 64 lower-case hex digits, still go.
+    for (final channel in [good, '0123456789abcdef' * 4]) {
+      await watched.push(channel, ['F' * 55]);
+      await watched.fetch(channel);
+    }
+    expect(sent, hasLength(4));
+  });
+
   test('a blob no relay takes is refused before it is sent', () async {
     final sent = <String>[];
     final watched = HttpSplitsRelay(
