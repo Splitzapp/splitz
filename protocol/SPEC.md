@@ -3569,7 +3569,7 @@ their unstamped pushes, and only those, under a per-address bound of its own
 (`LEGACY_UNSTAMPED` in `tools/relay/cloudflare`, `--legacy-unstamped` in
 `tools/relay/server.py`); it counts nothing for a stamped push, and a client
 of this version always stamps.
-What keeps one sender from filling a public relay for everybody is work: the
+What prices one sender filling a public relay for everybody is work: the
 body of `POST <origin>/c/<channel>` is `{"blobs":[…],"work":"<nonce>"}`, and
 the nonce is a decimal string of 1 to 20 digits whose SHA-256 over the UTF-8
 of `splitz-relay-work-v1|<channel>|<h>|<nonce>`, where `<h>` is the
@@ -3595,7 +3595,11 @@ of blobs on one channel — fixed-length digests, so no other list hashes the
 same — so it buys nothing elsewhere, and repeating it adds
 nothing, since a push is idempotent. Work at the base costs a phone a fraction
 of a second and a desktop proportionally less: it prices a flood, not a
-person, and a relay keeps its store's bound as well.
+person, and a relay keeps its store's bound as well. It does not stop a
+sender willing to pay: a relay bounded at 512 Mi characters, as both in
+`tools/relay` are, fills from empty in 17 pushes of the largest body, about
+8.3 × 10^11 hashes, and then refuses every push with 507 until room is
+freed.
 
 **Relay traffic takes the wallet's route.** A host MUST send every relay
 request over the network route its wallet uses for its own traffic: over Tor,

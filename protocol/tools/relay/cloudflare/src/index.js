@@ -22,8 +22,11 @@
 // counters. The first push to a channel written before `seen` reads every
 // segment of it once.
 //
-// A public origin takes pushes from anyone, so two bounds keep one sender
-// from filling it for everybody, and neither names the sender:
+// A public origin takes pushes from anyone. Two rules price what one sender
+// stores and bound how long it stays, and neither names the sender; neither
+// stops one sender filling the store. Filling an empty one at the bits asked
+// takes 17 pushes of the largest body and about 8.3 × 10^11 SHA-256 hashes
+// in all, after which every push is 507 until expiry frees room:
 //   - a push carries work (SPEC.md §15.5): a decimal nonce whose SHA-256 over
 //     "splitz-relay-work-v1|<channel>|<h>|<nonce>", <h> the hex SHA-256 of
 //     every blob's own SHA-256 in order, has `workBits` leading zero bits. That is WORK_BASE, one
