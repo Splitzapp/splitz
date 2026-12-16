@@ -856,6 +856,17 @@ class BillView {
   /// What this device owes to people who asked for cash (§9.1, §9.2).
   List<OtherLaneLine> get cashToPay => _lines(splitz.SettleLane.cash);
 
+  /// Whether this device owes a debt Settle up pays: a line of [toPay],
+  /// [swapsToPay] or [cashToPay].
+  bool get hasToPay =>
+      toPay.isNotEmpty || swapsToPay.isNotEmpty || cashToPay.isNotEmpty;
+
+  /// Whether this device owes nothing on a bill with a rate: no debt to pay
+  /// ([hasToPay]), none it cannot pay ([unpayable]) and none awaiting the
+  /// payee's confirmation ([awaiting]).
+  bool get owesNothing =>
+      rate != null && !hasToPay && unpayable.isEmpty && awaiting.isEmpty;
+
   /// Whether confirming [line] writes as somebody added by hand, the creator
   /// vouching for them (SPEC §14.11), rather than as this device's payee.
   bool vouching(PayeeLine line) => line.confirmer != me;

@@ -284,27 +284,18 @@ class _SettleScreenState extends State<SettleScreen> with BillActions {
                 key: const Key('settleHeadline'),
                 style: Theme.of(context).textTheme.titleLarge,
               ),
-              if (v.toPay.isEmpty &&
-                  v.swapsToPay.isEmpty &&
-                  v.cashToPay.isEmpty &&
-                  v.awaiting.isEmpty &&
-                  v.rate != null)
+              if (v.owesNothing)
                 const Note(
                   'You owe nothing on this bill.',
                   textKey: Key('owesNothing'),
                 ),
               ..._rateSection(v),
-              if ((v.toPay.isNotEmpty ||
-                      v.swapsToPay.isNotEmpty ||
-                      v.cashToPay.isNotEmpty) &&
-                  !payable)
+              if (v.hasToPay && !payable)
                 Note(
                   'Paying waits for ${v.nameOf(v.folded.creatorId)} to close the bill.',
                   textKey: const Key('waitsForClose'),
                 ),
-              if (v.toPay.isNotEmpty ||
-                  v.swapsToPay.isNotEmpty ||
-                  v.cashToPay.isNotEmpty ||
+              if (v.hasToPay ||
                   v.plan.any((d) => d.from != v.nameOf(v.me)) ||
                   v.awaiting.isNotEmpty)
                 ListCard(
