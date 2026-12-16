@@ -51,13 +51,17 @@ class SplitsKeys {
   String _identityName(String accountId) => '$_identityPrefix$accountId';
 
   /// The bill's key, creating and storing one on first use.
-  Future<String> ensureBillKey(String billId) async {
-    final existing = await readBillKey(billId);
-    if (existing != null && existing.isNotEmpty) return existing;
-    final key = generateKey();
-    await _store.write(_billKeyName(billId), key);
-    return key;
-  }
+  ///
+  /// The read and the write are one turn: two calls at once answer the one
+  /// key that is stored.
+  Future<String> ensureBillKey(String billId) =>
+      _inTurn(_billKeyName(billId), () async {
+        final existing = await readBillKey(billId);
+        if (existing != null && existing.isNotEmpty) return existing;
+        final key = generateKey();
+        await _store.write(_billKeyName(billId), key);
+        return key;
+      });
 
   /// The stored key, or null when this device holds none for that bill.
   Future<String?> readBillKey(String billId) =>
@@ -83,7 +87,7 @@ class SplitsKeys {
         'a bill key is $keyLengthBytes bytes of base64url',
       );
     }
-    await _inTurn(billId, () async {
+    await _inTurn(_billKeyName(billId), () async {
       final held = await readBillKey(billId);
       if (held != null && held.isNotEmpty) {
         if (held == key) return;
@@ -93,23 +97,23 @@ class SplitsKeys {
     });
   }
 
-  /// The turn each bill's key is changed in, per store and for the whole
-  /// process: a read of the key and the write or delete that depends on it
-  /// are one step, so a key replaced between them is never overwritten or
-  /// deleted by a decision made about the one before it.
+  /// The turn each stored secret is changed in, per store, per secret name
+  /// and for the whole process: a read of the secret and the write or delete
+  /// that depends on it are one step, so a secret replaced between them is
+  /// never overwritten or deleted by a decision made about the one before it.
   static final Expando<Map<String, Future<void>>> _turnsOf = Expando();
 
-  Future<T> _inTurn<T>(String billId, Future<T> Function() step) async {
+  Future<T> _inTurn<T>(String name, Future<T> Function() step) async {
     final turns = _turnsOf[_store] ??= {};
-    final before = turns[billId];
+    final before = turns[name];
     final done = Completer<void>();
-    turns[billId] = done.future;
+    turns[name] = done.future;
     try {
       if (before != null) await before;
       return await step();
     } finally {
       done.complete();
-      if (identical(turns[billId], done.future)) turns.remove(billId);
+      if (identical(turns[name], done.future)) turns.remove(name);
     }
   }
 
@@ -117,7 +121,7 @@ class SplitsKeys {
   /// did. The read and the delete are one turn: a key replaced since [key]
   /// was read stays.
   Future<bool> forgetBillIfStill(String billId, String key) =>
-      _inTurn(billId, () async {
+      _inTurn(_billKeyName(billId), () async {
         String? held;
         try {
           held = await readBillKey(billId);
@@ -142,13 +146,16 @@ class SplitsKeys {
         'a bill key is $keyLengthBytes bytes of base64url',
       );
     }
-    await _inTurn(billId, () => _store.write(_billKeyName(billId), key));
+    await _inTurn(
+      _billKeyName(billId),
+      () => _store.write(_billKeyName(billId), key),
+    );
   }
 
   /// Forgets a bill's key, so the keychain does not accumulate secrets for
   /// bills that no longer exist.
   Future<void> forgetBill(String billId) =>
-      _inTurn(billId, () => _store.delete(_billKeyName(billId)));
+      _inTurn(_billKeyName(billId), () => _store.delete(_billKeyName(billId)));
 
   /// Whether [key] is one the cipher can actually use: base64url, padded or
   /// not, decoding to exactly [keyLengthBytes] bytes.
@@ -182,17 +189,23 @@ class SplitsKeys {
   /// An account with no secret gets a random seed. It signs correctly and
   /// simply cannot be recovered, which is a state to report rather than one to
   /// paper over.
-  Future<List<int>> ensureIdentitySeed(WalletAccount account) async {
-    final stored = await _store.read(_identityName(account.id));
-    if (stored != null && stored.isNotEmpty) {
-      return SplitsSigner.decode(stored);
-    }
-    final secret = account.identitySecret;
-    final seed = secret == null || secret.isEmpty
-        ? List<int>.generate(keyLengthBytes, (_) => _random.nextInt(256))
-        : identitySeedFrom(secret);
-    await _store.write(_identityName(account.id), SplitsSigner.encode(seed));
-    return seed;
+  ///
+  /// The read and the write are one turn: two calls at once answer the one
+  /// seed that is stored.
+  Future<List<int>> ensureIdentitySeed(WalletAccount account) {
+    final name = _identityName(account.id);
+    return _inTurn(name, () async {
+      final stored = await _store.read(name);
+      if (stored != null && stored.isNotEmpty) {
+        return SplitsSigner.decode(stored);
+      }
+      final secret = account.identitySecret;
+      final seed = secret == null || secret.isEmpty
+          ? List<int>.generate(keyLengthBytes, (_) => _random.nextInt(256))
+          : identitySeedFrom(secret);
+      await _store.write(name, SplitsSigner.encode(seed));
+      return seed;
+    });
   }
 
   /// Whether this account's identity would survive a restore from its mnemonic.

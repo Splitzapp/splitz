@@ -56,10 +56,10 @@ impl Randomness for SystemRandomness {
 /// derived from anything an invite hands out: a bill key derived from the bill
 /// id would be reproducible by everyone who ever saw a scanned code, which is
 /// the one thing an invite gives away freely.
-/// The turn a bill's key is changed in, for the whole process: a read of the
-/// key and the write or delete that depends on it are one step, so a key
-/// replaced between them is never overwritten or deleted by a decision made
-/// about the one before it.
+/// The turn a stored secret is changed in, for the whole process: a read of
+/// a bill key or identity seed and the write or delete that depends on it are
+/// one step, so a secret replaced between them is never overwritten or
+/// deleted by a decision made about the one before it.
 static KEY_TURN: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
 fn key_turn() -> std::sync::MutexGuard<'static, ()> {
@@ -86,8 +86,10 @@ impl<'a> SplitsKeys<'a> {
         format!("{IDENTITY_PREFIX}{account_id}")
     }
 
-    /// The bill's key, creating and storing one on first use.
+    /// The bill's key, creating and storing one on first use. The read and
+    /// the write are one turn: two calls at once answer the one key stored.
     pub fn ensure_bill_key(&self, bill_id: &str) -> Result<String> {
+        let _turn = key_turn();
         if let Some(existing) = self.read_bill_key(bill_id)? {
             if !existing.is_empty() {
                 return Ok(existing);
@@ -166,7 +168,10 @@ impl<'a> SplitsKeys<'a> {
     /// reinstall: the seed is [`identity_seed_from`] the secret. An account
     /// with no secret gets a random seed: it signs correctly and simply cannot
     /// be recovered, which is a state to report rather than one to paper over.
+    /// The read and the write are one turn: two calls at once answer the one
+    /// seed stored.
     pub fn ensure_identity_seed(&self, account: &WalletAccount) -> Result<Vec<u8>> {
+        let _turn = key_turn();
         let name = Self::identity_name(&account.id);
         if let Some(stored) = self.store.read(&name)? {
             if !stored.is_empty() {

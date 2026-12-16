@@ -393,3 +393,81 @@ fn a_key_is_forgotten_only_while_it_is_still_the_one_held() {
     // Nothing held: nothing to forget.
     assert!(!keys.forget_bill_if_still("b1", &real).unwrap());
 }
+
+/// A store whose read takes long enough for another thread to read too, as a
+/// keychain's platform call does.
+#[derive(Default)]
+struct SlowSecrets(InMemorySecretStore);
+
+impl SecretStore for SlowSecrets {
+    fn read(&self, key: &str) -> splitz_host::Result<Option<String>> {
+        let held = self.0.read(key);
+        std::thread::sleep(std::time::Duration::from_millis(20));
+        held
+    }
+    fn write(&self, key: &str, value: &str) -> splitz_host::Result<()> {
+        self.0.write(key, value)
+    }
+    fn delete(&self, key: &str) -> splitz_host::Result<()> {
+        self.0.delete(key)
+    }
+}
+
+fn at_once<T: Send>(n: usize, each: impl Fn() -> T + Sync) -> Vec<T> {
+    std::thread::scope(|s| {
+        let handles: Vec<_> = (0..n).map(|_| s.spawn(&each)).collect();
+        handles.into_iter().map(|h| h.join().unwrap()).collect()
+    })
+}
+
+#[test]
+fn ensure_bill_key_at_once_answers_the_one_key_held() {
+    let store = SlowSecrets::default();
+    let all = at_once(3, || {
+        SplitsKeys::new(&store, &splitz_host::SystemRandomness)
+            .ensure_bill_key("b")
+            .unwrap()
+    });
+    let held = SplitsKeys::new(&store, &splitz_host::SystemRandomness)
+        .read_bill_key("b")
+        .unwrap()
+        .unwrap();
+    assert!(all.iter().all(|k| *k == held), "{all:?} vs held {held}");
+}
+
+#[test]
+fn ensure_bill_key_at_once_on_two_bills_answers_two_keys() {
+    let store = SlowSecrets::default();
+    let keys = std::thread::scope(|s| {
+        let a = s.spawn(|| {
+            SplitsKeys::new(&store, &splitz_host::SystemRandomness)
+                .ensure_bill_key("b1")
+                .unwrap()
+        });
+        let b = s.spawn(|| {
+            SplitsKeys::new(&store, &splitz_host::SystemRandomness)
+                .ensure_bill_key("b2")
+                .unwrap()
+        });
+        (a.join().unwrap(), b.join().unwrap())
+    });
+    assert_ne!(keys.0, keys.1);
+    let reader = SplitsKeys::new(&store, &splitz_host::SystemRandomness);
+    assert_eq!(reader.read_bill_key("b1").unwrap(), Some(keys.0));
+    assert_eq!(reader.read_bill_key("b2").unwrap(), Some(keys.1));
+}
+
+#[test]
+fn ensure_identity_seed_at_once_with_no_secret_answers_one_seed() {
+    let store = SlowSecrets::default();
+    let account = WalletAccount {
+        id: "acct-1".to_owned(),
+        identity_secret: None,
+    };
+    let all = at_once(3, || {
+        SplitsKeys::new(&store, &splitz_host::SystemRandomness)
+            .ensure_identity_seed(&account)
+            .unwrap()
+    });
+    assert!(all.iter().all(|s| *s == all[0]), "{all:?}");
+}

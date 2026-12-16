@@ -312,6 +312,65 @@ void main() {
     });
   });
 
+  group('one turn per secret (a keychain call yields)', () {
+    test('two ensureBillKey calls at once answer the one key held', () async {
+      final keys = SplitsKeys(store: _YieldingSecrets(), random: Random(1));
+      final both = await Future.wait([
+        keys.ensureBillKey('b'),
+        keys.ensureBillKey('b'),
+      ]);
+      expect(both[1], both[0]);
+      expect(await keys.readBillKey('b'), both[0]);
+    });
+
+    test('three at once through two SplitsKeys on one store', () async {
+      final store = _YieldingSecrets();
+      final a = SplitsKeys(store: store, random: Random(1));
+      final b = SplitsKeys(store: store, random: Random(2));
+      final all = await Future.wait([
+        a.ensureBillKey('b'),
+        b.ensureBillKey('b'),
+        a.ensureBillKey('b'),
+      ]);
+      expect(all.toSet(), {await a.readBillKey('b')});
+    });
+
+    test('an invite\'s key stored while a key is made: one of them wins, '
+        'and every answer is the key held', () async {
+      final keys = SplitsKeys(store: _YieldingSecrets(), random: Random(1));
+      final invite = SplitsKeys(store: InMemorySecretStore()).generateKey();
+      final made = keys.ensureBillKey('b');
+      final stored = keys.storeBillKey('b', invite).then((_) => true,
+          onError: (Object e) => e is BillKeyConflict ? false : throw e);
+      final answer = await made;
+      final accepted = await stored;
+      expect(answer, await keys.readBillKey('b'));
+      expect(accepted, isFalse, reason: 'the made key was held first');
+    });
+
+    test('two bills at once get two keys', () async {
+      final keys = SplitsKeys(store: _YieldingSecrets(), random: Random(1));
+      final both = await Future.wait([
+        keys.ensureBillKey('b1'),
+        keys.ensureBillKey('b2'),
+      ]);
+      expect(both[0], isNot(both[1]));
+      expect(await keys.readBillKey('b1'), both[0]);
+      expect(await keys.readBillKey('b2'), both[1]);
+    });
+
+    test('two ensureIdentitySeed calls at once, no secret: one seed', () async {
+      final keys = SplitsKeys(store: _YieldingSecrets(), random: Random(1));
+      const account = WalletAccount(id: 'acct-1');
+      final both = await Future.wait([
+        keys.ensureIdentitySeed(account),
+        keys.ensureIdentitySeed(account),
+      ]);
+      expect(both[1], both[0]);
+      expect(await keys.ensureIdentitySeed(account), both[0]);
+    });
+  });
+
   group('two accounts on one store', () {
     const key = 'Ag0fRP6k8Q3m4m0yS5Yq0R1Ff7lM0nq8yLw4X0nNw5c';
     test('unscoped, one forgetting a bill deletes the other\'s key', () async {
@@ -351,3 +410,18 @@ List<int> _hex(String hex) => [
   for (var i = 0; i < hex.length; i += 2)
     int.parse(hex.substring(i, i + 2), radix: 16),
 ];
+
+/// A secret store whose every call yields, as a keychain's platform call does.
+class _YieldingSecrets extends InMemorySecretStore {
+  @override
+  Future<String?> read(String key) async {
+    await Future<void>.delayed(Duration.zero);
+    return super.read(key);
+  }
+
+  @override
+  Future<void> write(String key, String value) async {
+    await Future<void>.delayed(Duration.zero);
+    return super.write(key, value);
+  }
+}
