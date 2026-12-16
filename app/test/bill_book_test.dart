@@ -641,16 +641,6 @@ void main() {
       ]);
     });
 
-    test('the default currency comes from the locale, else USD', () {
-      expect(defaultCurrency('en_US'), 'USD');
-      expect(defaultCurrency('en_IN'), 'INR');
-      expect(defaultCurrency('ja_JP'), 'JPY');
-      expect(defaultCurrency('de_DE'), 'EUR');
-      expect(defaultCurrency('xx_YY'), 'USD');
-      expect(defaultCurrency(''), 'USD');
-      expect(defaultCurrency(null), 'USD');
-    });
-
     test('a release build reads prices only over https', () {
       for (final bad in ['http://proxy', ' http://proxy ', 'ftp://proxy']) {
         expect(

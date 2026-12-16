@@ -14,8 +14,6 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
-import 'package:intl/intl.dart' show NumberFormat;
-import 'package:splitz_core/splitz_core.dart' as protocol;
 import 'package:splitz_host/splitz_host.dart';
 
 import '../retry.dart';
@@ -60,21 +58,9 @@ JsonGet httpJsonGet(http.Client client) => (url) async {
   return utf8.decode(r.bodyBytes);
 };
 
-/// The currency a new bill defaults to for [localeTag] (such as `en_IN`):
-/// the locale's currency from intl's CLDR data when the splitz_host register
-/// gives it an exponent, else `USD`.
-String defaultCurrency(String? localeTag) {
-  if (localeTag == null || localeTag.isEmpty) return 'USD';
-  try {
-    final code = NumberFormat.simpleCurrency(locale: localeTag).currencyName;
-    if (protocol.isCurrency(code) && currencyExponent(code!) != null) {
-      return code;
-    }
-  } on Object {
-    // intl holds no data for this locale.
-  }
-  return 'USD';
-}
+/// The currency a new bill starts in, whatever the phone's locale; the
+/// person can type another.
+const newBillCurrency = 'USD';
 
 /// The ZEC price of every currency the register gives an exponent, as the
 /// last [refresh] read it.

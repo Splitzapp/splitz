@@ -77,6 +77,33 @@ void main() {
     }
   });
 
+  for (final (lang, region) in [('en', 'IN'), ('ja', 'JP'), ('de', 'DE')]) {
+    testWidgets('a new bill starts in USD on a $lang-$region phone', (t) async {
+      t.platformDispatcher.localeTestValue = Locale(lang, region);
+      addTearDown(t.platformDispatcher.clearLocaleTestValue);
+      final book = BillBook(
+        storage: InMemoryBillStorage(),
+        secrets: await t.runAsync(seeded) as SecretStore,
+      );
+      await t.runAsync(book.load);
+      await t.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: BillsPanel(book: book, controller: unpaired()),
+          ),
+        ),
+      );
+      await t.tap(find.byKey(const Key('newBill')));
+      await t.pumpAndSettle();
+      expect(
+        (t.widget(find.byKey(const Key('billCurrency'))) as TextField)
+            .controller!
+            .text,
+        'USD',
+      );
+    });
+  }
+
   testWidgets('create a USD bill, price it, add expenses, see what I owe', (
     t,
   ) async {
@@ -96,7 +123,6 @@ void main() {
 
     await t.tap(find.byKey(const Key('newBill')));
     await t.pumpAndSettle();
-    // The test platform's locale is en_US.
     expect(
       (t.widget(find.byKey(const Key('billCurrency'))) as TextField)
           .controller!

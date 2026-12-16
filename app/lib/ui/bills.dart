@@ -267,9 +267,7 @@ class _NewBillScreenState extends State<NewBillScreen> {
   @override
   void initState() {
     super.initState();
-    _currency.text = defaultCurrency(
-      WidgetsBinding.instance.platformDispatcher.locale.toString(),
-    );
+    _currency.text = newBillCurrency;
   }
 
   /// True while the bill is being created; a second tap is ignored, so a
