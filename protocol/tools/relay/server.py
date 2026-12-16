@@ -12,7 +12,7 @@ it — two routes, a dictionary, and no knowledge of what it holds:
 **It cannot read anything it stores.** A channel is SHA-256 of the bill id and
 a blob is ciphertext under a key only the participants hold, so a relay that
 kept everything forever would still learn nothing but how many blobs a channel
-has and when they arrived. Nothing here logs a blob.
+has and when they arrived. Nothing here logs a blob, a channel or a push.
 
     python3 tools/relay/server.py --port 39300
 
@@ -97,6 +97,10 @@ PAGE_FROM = re.compile(r"[0-9]{1,20}")
 # space reaches `int` and a negative read cannot pass the size limit.
 DECIMAL = re.compile(r"[0-9]{1,20}")
 CHUNK_SIZE = re.compile(rb"[0-9A-Fa-f]{1,16}")
+# The longest line of a chunked body read: a chunk size with its extensions,
+# or the line ending a chunk. A longer one is refused as malformed once this
+# much of it is read.
+LINE_BYTES = 1024
 
 # Everything held, across every channel. A push that would cross it is refused
 # whole rather than half-stored.
@@ -310,6 +314,14 @@ class Relay(BaseHTTPRequestHandler):
             return
         self._send(200, page(blobs, int(given[0])))
 
+    def _line(self) -> bytes:
+        """One line of a chunked body, at most `LINE_BYTES` with its newline,
+        or `Malformed`: a longer one, or one the client never ends."""
+        line = self.rfile.readline(LINE_BYTES + 1)
+        if len(line) > LINE_BYTES or not line.endswith(b"\n"):
+            raise Malformed
+        return line
+
     def _read_body(self) -> bytes:
         """The request body, however the client framed it, or `TooLarge`.
 
@@ -326,18 +338,18 @@ class Relay(BaseHTTPRequestHandler):
             chunks = []
             total = 0
             while True:
-                field = self.rfile.readline().split(b";")[0].strip()
+                field = self._line().split(b";")[0].strip()
                 if not CHUNK_SIZE.fullmatch(field):
                     raise Malformed
                 size = int(field, 16)
                 if size == 0:
-                    self.rfile.readline()
+                    self._line()
                     break
                 total += size
                 if total > MAX_BODY_BYTES:
                     raise TooLarge
                 chunks.append(self.rfile.read(size))
-                self.rfile.readline()
+                self._line()
             return b"".join(chunks)
         declared = self.headers.get("Content-Length", "0").strip() or "0"
         if not DECIMAL.fullmatch(declared):
@@ -408,13 +420,8 @@ class Relay(BaseHTTPRequestHandler):
                 return
             CHANNELS[channel] = held + fresh
             HELD_CHARS += grow
-            held = CHANNELS[channel]
-            added = len(fresh)
-            if added and STATE_FILE is not None:
+            if fresh and STATE_FILE is not None:
                 DIRTY.set()
-        # The channel and the counts, never a blob.
-        print(f"{channel[:12]}… +{added} of {len(blobs)}, holds {len(held)}",
-              flush=True)
         self._send(200, {"ok": True})
 
     def log_message(self, *args) -> None:  # noqa: D102

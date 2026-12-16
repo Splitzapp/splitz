@@ -292,6 +292,25 @@ def a_body_is_framed_by_digits():
         assert raw(f"Content-Length: {len(ok)}\r\n", ok) == 200
         assert raw("Transfer-Encoding: chunked\r\n", chunked(ok, b"%x" % len(ok))) == 200
         assert raw("Transfer-Encoding: chunked\r\n", chunked(ok, b"%X;ext=1" % len(ok))) == 200
+        # A chunk-size line is read to at most LINE_BYTES: at the bound it is
+        # read, one past it is refused, whatever follows.
+        edge = server.LINE_BYTES - len(b"%x;\r\n" % len(ok))
+        at = b"%x;" % len(ok) + b"e" * edge
+        assert raw("Transfer-Encoding: chunked\r\n", chunked(ok, at)) == 200
+        assert raw("Transfer-Encoding: chunked\r\n", chunked(ok, at + b"e")) == 400
+        # A line never ended is answered once LINE_BYTES of it are read, not
+        # after the client stops sending: the connection stays open here.
+        for head in (b"%x;" % len(ok), b"%x\r\n" % len(ok) + ok):
+            with socket.create_connection((host, int(port)), timeout=10) as c:
+                c.sendall((f"POST /c/{CH} HTTP/1.1\r\nHost: x\r\n"
+                           "Transfer-Encoding: chunked\r\n\r\n").encode()
+                          + head + b"e" * (2 * server.LINE_BYTES))
+                c.settimeout(5)
+                assert c.recv(64).split(b" ", 2)[1] == b"400", head[:8]
+        # Nothing about a push is written to the relay's output.
+        relay.kill()
+        relay.wait()
+        assert relay.stdout.read() == "", "the relay logged a push"
     finally:
         relay.kill()
         relay.wait()
