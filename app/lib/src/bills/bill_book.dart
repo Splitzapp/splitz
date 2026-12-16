@@ -90,15 +90,33 @@ enum WalletAnswer {
 /// characters rule 8 bars, then cut to at most [maxLabelBytes] bytes of
 /// UTF-8 at a character boundary. Null when nothing is left.
 String? paymentLabel(String name) {
+  final shown = _cutUtf8(displayText(name), maxLabelBytes);
+  return shown.isEmpty ? null : shown;
+}
+
+/// The label of a payment to participant [id] (SPEC §9.1, §8.5): their name
+/// as [BillNaming.displayNameOf] shows it, as [paymentLabel] cuts it. A name
+/// longer than [maxLabelBytes] is cut to leave room for ` (…` and the last
+/// eight characters of [id], so two payees whose shown names differ only past
+/// the cut still have different labels.
+String? payeeLabel(protocol.Bill bill, String id, {String? creatorId}) {
+  final shown = displayText(bill.displayNameOf(id, creatorId: creatorId));
+  if (utf8.encode(shown).length <= maxLabelBytes) return paymentLabel(shown);
+  final tail = ' (${BillNaming.shortId(id, length: 8)})';
+  return '${_cutUtf8(shown, maxLabelBytes - utf8.encode(tail).length)}$tail';
+}
+
+/// [text] cut to at most [bytes] bytes of UTF-8, at a character boundary.
+String _cutUtf8(String text, int bytes) {
   final out = StringBuffer();
-  var bytes = 0;
-  for (final c in displayText(name).runes) {
+  var used = 0;
+  for (final c in text.runes) {
     final width = c < 0x80 ? 1 : c < 0x800 ? 2 : c < 0x10000 ? 3 : 4;
-    if (bytes + width > maxLabelBytes) break;
-    bytes += width;
+    if (used + width > bytes) break;
+    used += width;
     out.writeCharCode(c);
   }
-  return bytes == 0 ? null : out.toString();
+  return out.toString();
 }
 
 /// CONNECT §6.2 rule 8: a label is 1 to 96 bytes of UTF-8.
@@ -1853,7 +1871,7 @@ class BillBook extends ChangeNotifier {
       throw const BillRefusal('That person is not on this bill.');
     }
     if (who.identityKey != null || folded.identities.bound.containsKey(from)) {
-      throw BillRefusal('${who.name} records their own payments.');
+      throw BillRefusal('${folded.bill.displayNameOf(from, creatorId: folded.creatorId)} records their own payments.');
     }
     final currency = folded.bill.currency;
     final minor = parseAmountIn(amount, currency);
@@ -1948,7 +1966,7 @@ class BillBook extends ChangeNotifier {
     }
     final mine = id == me;
     if (!mine && folded.identities.bound.containsKey(id)) {
-      throw BillRefusal('${who.name} sets their own address.');
+      throw BillRefusal('${folded.bill.displayNameOf(id, creatorId: folded.creatorId)} sets their own address.');
     }
     final p = _enteredPayout(payout);
     await _refuseWhileSending(billId);
@@ -2266,7 +2284,7 @@ class BillBook extends ChangeNotifier {
             zat: send.zatoshi,
             asset: asset,
             recipient: caipEscaped(send.recipient),
-            label: paymentLabel(folded.bill.displayNameOf(to, creatorId: folded.creatorId)) ?? '',
+            label: payeeLabel(folded.bill, to, creatorId: folded.creatorId) ?? '',
           ),
           onSealed: (id) =>
               _keepSwapSend(send.sealed(hexOf(id), session, connect.requestCodeOf(id))),
@@ -2532,9 +2550,7 @@ class BillBook extends ChangeNotifier {
         PaymentSpec(
           address: payments[i].address,
           amountZat: payments[i].zatoshi,
-          label: paymentLabel(
-            folded.bill.displayNameOf(owed.request.recipients[i], creatorId: folded.creatorId),
-          ),
+          label: payeeLabel(folded.bill, owed.request.recipients[i], creatorId: folded.creatorId),
         ),
     ];
     final note = PendingSend(

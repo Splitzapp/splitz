@@ -6,6 +6,7 @@ import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:splitz_app/src/bills/bill_book.dart';
+import 'package:splitz_core/splitz_core.dart' as protocol;
 
 int bytes(String s) => utf8.encode(s).length;
 
@@ -78,5 +79,39 @@ void main() {
   test('a name with nothing left is no label', () {
     expect(paymentLabel(''), isNull);
     expect(paymentLabel('\u202E\u0007'), isNull);
+  });
+
+  group('payeeLabel', () {
+    protocol.Bill bill(List<(String, String)> people) => protocol.Bill(
+          id: 'b',
+          name: 'Trip',
+          currency: 'USD',
+          participants: [for (final (id, name) in people) protocol.Participant(id: id, name: name)],
+        );
+
+    test('two names alike for 96 bytes keep different labels, each within the bound', () {
+      for (final long in ['A' * 94, 'A' * 200, '李' * 40, '😀' * 30]) {
+        final b = bill([('one-1111111111aaaaaaaa', long), ('two-2222222222bbbbbbbb', long)]);
+        final one = payeeLabel(b, 'one-1111111111aaaaaaaa')!;
+        final two = payeeLabel(b, 'two-2222222222bbbbbbbb')!;
+        expect(one, isNot(two), reason: long);
+        expect(bytes(one), lessThanOrEqualTo(maxLabelBytes));
+        expect(bytes(two), lessThanOrEqualTo(maxLabelBytes));
+        expect(one, endsWith(' (…aaaaaaaa)'));
+      }
+      // one past the bound: 95 bytes plus the qualifier differ, cut or not
+      final b = bill([('one-1111111111aaaaaaaa', '${'A' * 95}x'), ('two-2222222222bbbbbbbb', '${'A' * 95}y')]);
+      expect(payeeLabel(b, 'one-1111111111aaaaaaaa'), isNot(payeeLabel(b, 'two-2222222222bbbbbbbb')));
+    });
+
+    test('a name within the bound is its shown name, qualified only on a collision', () {
+      final b = bill([('ana-1111111111aaaaaaaa', 'Ana'), ('bob-2222222222bbbbbbbb', 'Bob\u202e')]);
+      expect(payeeLabel(b, 'ana-1111111111aaaaaaaa'), 'Ana');
+      expect(payeeLabel(b, 'bob-2222222222bbbbbbbb'), 'Bob');
+      final exact = bill([('x-1111111111aaaaaaaa', 'B' * 96)]);
+      expect(payeeLabel(exact, 'x-1111111111aaaaaaaa'), 'B' * 96);
+      final twin = bill([('ana-1111111111aaaaaaaa', 'Ana'), ('an2-2222222222bbbbbbbb', 'Ana')]);
+      expect(payeeLabel(twin, 'ana-1111111111aaaaaaaa'), 'Ana (…aaaaaaaa)');
+    });
   });
 }

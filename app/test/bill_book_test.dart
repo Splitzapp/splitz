@@ -1049,11 +1049,15 @@ void main() {
       final key = base64Url.encode(List.filled(32, 6)).replaceAll('=', '');
       final dee = protocol.participantId(key)!;
       await BillStore(storage).merge(id, [
-        splitz.joinBill(host: AddedPerson(dee), name: 'Dee', identityKey: key),
+        // a bidi override in the name is not shown back (§9.1)
+        splitz.joinBill(host: AddedPerson(dee), name: 'Dee\u202e', identityKey: key),
       ]);
       await book.refresh();
       expect(book.view(id)!.canRecordFrom, ['ann']);
-      await refused('records their own payments', from: dee);
+      await expectLater(
+        book.recordReceived(billId: id, from: dee, amount: '5', how: PaidHow.shieldedZec, reference: ''),
+        throwsA(isA<BillRefusal>().having((e) => e.words, 'w', 'Dee records their own payments.')),
+      );
       expect(book.view(id)!.payments, isEmpty);
       expect(book.view(id)!.closed, isFalse, reason: 'a refusal closes nothing');
 
