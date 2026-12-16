@@ -69,11 +69,13 @@ pub fn display_names(bill: &Bill, creator_id: Option<&str>) -> BTreeMap<String, 
             shown => shown,
         })
         .collect();
-    let creator = people.iter().position(|p| Some(p.id.as_str()) == creator_id);
+    let creator = people
+        .iter()
+        .position(|p| Some(p.id.as_str()) == creator_id);
     let mut level = vec![0u8; people.len()];
-    let shown = |i: usize, level: &[u8]| -> String {
+    let form = |i: usize, at: u8| -> String {
         let p = &people[i];
-        match level[i] {
+        match at {
             0 => names[i].clone(),
             1 if creator == Some(i) => format!("{} (organiser)", names[i]),
             1 => format!("{} ({})", names[i], short_id(&p.id, 8)),
@@ -81,6 +83,19 @@ pub fn display_names(bill: &Bill, creator_id: Option<&str>) -> BTreeMap<String, 
             _ => p.id.clone(),
         }
     };
+    let shown = |i: usize, level: &[u8]| -> String { form(i, level[i]) };
+    // A name with the skeleton of another's form at level 1 or 2 starts
+    // at level 3: the copier is shown by id, the one copied keeps their name.
+    let qualified: Vec<(String, usize)> = (0..people.len())
+        .flat_map(|i| (1..=2).map(move |at| (i, at)))
+        .map(|(i, at)| (name_skeleton(&form(i, at)), i))
+        .collect();
+    for i in 0..people.len() {
+        let own = name_skeleton(&names[i]);
+        if qualified.iter().any(|(s, owner)| *owner != i && *s == own) {
+            level[i] = 3;
+        }
+    }
     loop {
         // Groups in first-member order, as the Dart host's map keeps them.
         let mut groups: Vec<(String, Vec<usize>)> = Vec::new();
@@ -99,9 +114,7 @@ pub fn display_names(bill: &Bill, creator_id: Option<&str>) -> BTreeMap<String, 
             // The organiser keeps their qualified form while anybody they
             // collide with can still be raised.
             let spared = creator.is_some_and(|c| {
-                group.contains(&c)
-                    && level[c] > 0
-                    && group.iter().any(|&i| i != c && level[i] < 3)
+                group.contains(&c) && level[c] > 0 && group.iter().any(|&i| i != c && level[i] < 3)
             });
             let candidates: Vec<usize> = group
                 .iter()

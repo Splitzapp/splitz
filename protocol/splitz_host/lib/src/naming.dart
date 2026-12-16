@@ -37,7 +37,11 @@ extension BillNaming on splitz.Bill {
   /// [creatorId] or [shortId] of eight characters for anybody else; 2, the
   /// name and the whole id in parentheses; 3, the id alone. The name is
   /// [displayText] of the participant's name, or [shortId] of four
-  /// characters when that is empty. Then, while any two shown names share a
+  /// characters when that is empty. A participant whose name has the
+  /// [nameSkeleton] of another's form at level 1 or 2 starts at level 3,
+  /// so a name copying a qualified form such as "Ana (organiser)" shows the
+  /// copier's id and the one copied keeps their plain name. Then, while any
+  /// two shown names share a
   /// [nameSkeleton], each group sharing one raises by one those of its
   /// members below level 3 that are at the lowest level among them — never
   /// [creatorId] above level 0 while another member is below level 3, so a
@@ -54,13 +58,24 @@ extension BillNaming on splitz.Bill {
         },
     };
     final level = {for (final id in ids) id: 0};
-    String shown(String id) => switch (level[id]!) {
+    String form(String id, int at) => switch (at) {
       0 => names[id]!,
       1 =>
         '${names[id]!} (${id == creatorId ? 'organiser' : shortId(id, length: 8)})',
       2 => '${names[id]!} ($id)',
       _ => id,
     };
+    String shown(String id) => form(id, level[id]!);
+    final qualified = <String, Set<String>>{};
+    for (final id in ids) {
+      for (final at in const [1, 2]) {
+        (qualified[nameSkeleton(form(id, at))] ??= {}).add(id);
+      }
+    }
+    for (final id in ids) {
+      final owners = qualified[nameSkeleton(names[id]!)];
+      if (owners != null && owners.any((owner) => owner != id)) level[id] = 3;
+    }
     while (true) {
       final groups = <String, List<String>>{};
       for (final id in ids) {

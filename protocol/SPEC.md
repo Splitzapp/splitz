@@ -896,7 +896,11 @@ starting at 0, and is shown at it as:
 2. the name and the whole id in parentheses;
 3. the id alone.
 
-While any two participants' shown strings have the same skeleton, every group
+A participant whose level-0 string has the skeleton of another participant's
+string at level 1 or 2 starts at level 3: one who copies a qualified form,
+such as `Ana (organiser)` while Ana is shown plain, is shown by their id, and
+the one copied keeps their name. Then, while any two participants' shown
+strings have the same skeleton, every group
 sharing one raises by one those of its members below level 3 that are at the
 lowest level among them — except the creator above level 0, while another
 member of the group is below level 3 — and the shown strings are taken again.
