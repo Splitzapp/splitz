@@ -2234,6 +2234,11 @@ class BillBook extends ChangeNotifier {
       return await _guard(() => _holdingSend(billId, () async {
         if (await _pullFirst(billId)) await refresh();
         await _refuseWhileSending(billId, holding: true);
+        // A payout no swap can pay is refused before the bill is closed.
+        final open = (await _fold(billId)).bill.participant(to);
+        if (open != null && open.payouts.isNotEmpty) {
+          _swapTokenOf(open.payouts.first);
+        }
         final folded = await _closedFold(billId);
         final (_, u, who) = _otherLaneDebt(folded, to, splitz.SettleLane.swap);
         final payout = who.payouts.first;
@@ -2245,12 +2250,7 @@ class BillBook extends ChangeNotifier {
                     payout.address != shownPayout.address))) {
           throw const BillRefusal('The bill changed. Check the amounts.');
         }
-        // The wallet is asked for exactly one token (zeconnect SWAP §2 rule
-        // 3): a payout on a chain without a known USDC identifier is not sent.
-        final asset = payout.asset == swapAsset ? usdcAssetByChain[payout.chain] : null;
-        if (asset == null) {
-          throw BillRefusal('Splitz cannot pay ${payout.asset} on ${payout.chain} through a swap.');
-        }
+        final asset = _swapTokenOf(payout);
         final rate = folded.bill.rate!;
         final send = SwapSend(
           billId: billId,
@@ -2286,6 +2286,17 @@ class BillBook extends ChangeNotifier {
     } on BillRefusal catch (e) {
       return e.words;
     }
+  }
+
+  /// The one token the wallet is asked for to pay [payout] (zeconnect SWAP
+  /// §2 rule 3); refused for a payout on a chain without a known USDC
+  /// identifier.
+  static String _swapTokenOf(protocol.Payout payout) {
+    final asset = payout.asset == swapAsset ? usdcAssetByChain[payout.chain] : null;
+    if (asset == null) {
+      throw BillRefusal('Splitz cannot pay ${payout.asset} on ${payout.chain} through a swap.');
+    }
+    return asset;
   }
 
   Future<void> _keepSwapSend(SwapSend s) async {

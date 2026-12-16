@@ -252,11 +252,14 @@ void main() {
       payout: const protocol.Payout(
           type: 'swap', asset: 'USDC', chain: 'tron', address: 'TQn9Y2khEsLJW1ChVWFMSMeRDow5KcbLSE'),
     );
+    expect(book.view(id)!.closed, isFalse);
     expect(await book.swapThroughWallet(billId: id, to: 'bob', connect: c),
         'Splitz cannot pay USDC on tron through a swap.');
     expect(await w.tryEvent(), isNull);
     expect(book.swapSendHeld(id), isFalse);
     expect(book.swapSendOf(id), isNull);
+    await book.refresh();
+    expect(book.view(id)!.closed, isFalse, reason: 'refused before the close');
     // the same bill on a listed chain goes
     await book.setPayout(
       billId: id,
@@ -266,6 +269,26 @@ void main() {
     );
     expect(await book.swapThroughWallet(billId: id, to: 'bob', connect: c), isNull);
     expect((await w.nextSwapRequest()).payment.asset, usdcAssetByChain['sui']);
+    expect(book.view(id)!.closed, isTrue, reason: 'a payable swap closes the bill');
+    c.dispose();
+  });
+
+  test('a chain named in another case has no identifier either, and is '
+      'refused before the bill is closed', () async {
+    final (c, book, id, w) = await paired();
+    await book.setPayout(
+      billId: id,
+      id: 'bob',
+      payout: const protocol.Payout(
+          type: 'swap', asset: 'USDC', chain: 'Base', address: '0x1111111111111111111111111111111111111111'),
+    );
+    expect(usdcAssetByChain.containsKey('Base'), isFalse);
+    expect(await book.swapThroughWallet(billId: id, to: 'bob', connect: c),
+        'Splitz cannot pay USDC on Base through a swap.');
+    await book.refresh();
+    expect(book.view(id)!.closed, isFalse);
+    expect(book.swapSendHeld(id), isFalse);
+    expect(await w.tryEvent(), isNull);
     c.dispose();
   });
 
