@@ -6,6 +6,12 @@ Splitz is an app for splitting bills with anyone and settling them in
 shielded Zcash. It never holds your keys: your own wallet shows its
 approval screen, signs and sends every payment.
 
+https://github.com/user-attachments/assets/1d1866e9-2de1-4517-a205-1997aeec91cf
+
+Four people share a bill. Nik pays Kamal and Tony in one shielded
+transaction from Vizor, Josh pays Tony, and each payee confirms what
+arrived.
+
 ## Features
 
 - Create a bill, add expenses, and split each one among the people who
