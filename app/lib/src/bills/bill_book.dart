@@ -3733,6 +3733,13 @@ class BillBook extends ChangeNotifier {
       _swapSends.containsKey(billId) ||
       view(billId)?.pending != null;
 
+  /// Whether a disconnect leaves something without the wallet's answer: a
+  /// bill with a send out ([sendOut]) or a direct payment still open
+  /// (sending, not sent or waiting).
+  bool get answersAwaited =>
+      {for (final v in bills) v.id, ..._swapSends.keys}.any(sendOut) ||
+      directPays.any(_open);
+
   /// Where [billId]'s settle-up stands, given what [connect] tracks.
   SendStatus statusOf(String billId, ConnectController connect) {
     final note = view(billId)?.pending;

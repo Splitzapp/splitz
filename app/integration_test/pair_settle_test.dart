@@ -354,6 +354,7 @@ void main() {
     await t.pumpAndSettle();
 
     await tapShown(t, find.byKey(const Key('disconnect')));
+    await tapShown(t, find.byKey(const Key('disconnectYes')));
     await pumpUntil(t, find.byKey(const Key('pair')), scroll: true);
     // The record keeps the Revoke frame until it is sent, then is deleted.
     expect(await wallet.nextEvent(), isA<EventRevoked>());

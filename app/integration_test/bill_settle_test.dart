@@ -201,6 +201,7 @@ Future<void> disconnect(WidgetTester t) async {
   await t.pageBack();
   await t.pumpAndSettle();
   await tapShown(t, find.byKey(const Key('disconnect')));
+  await tapShown(t, find.byKey(const Key('disconnectYes')));
   await pumpUntil(t, find.byKey(const Key('pair')), scroll: true);
 }
 

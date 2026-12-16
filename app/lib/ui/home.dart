@@ -173,7 +173,7 @@ class _HomeState extends State<Home> {
                   Center(
                     child: OutlinedButton(
                       key: const Key('disconnect'),
-                      onPressed: c.disconnect,
+                      onPressed: () => _confirmDisconnect(c),
                       child: const Text('Disconnect wallet'),
                     ),
                   ),
@@ -184,6 +184,40 @@ class _HomeState extends State<Home> {
         );
       },
     );
+  }
+
+  /// Asks before disconnecting: the pairing cannot be restored, and a send
+  /// still waiting on the wallet gets no answer over a new one.
+  Future<void> _confirmDisconnect(ConnectController c) async {
+    final waiting = widget.book.answersAwaited;
+    final yes = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Disconnect wallet?'),
+        content: Text(
+          waiting
+              ? 'A payment from Splitz is still waiting on this wallet. After '
+                    'disconnecting, its answer never reaches Splitz, and '
+                    'pairing again does not bring it back: you check the '
+                    'wallet yourself for what it sent.'
+              : 'Splitz forgets this pairing. To pay from this wallet again '
+                    'you pair it again.',
+          key: const Key('disconnectWords'),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            key: const Key('disconnectYes'),
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Disconnect'),
+          ),
+        ],
+      ),
+    );
+    if (yes == true) await c.disconnect();
   }
 
   /// A pairing of §2.2: the offer went to the wallet on this phone, and
