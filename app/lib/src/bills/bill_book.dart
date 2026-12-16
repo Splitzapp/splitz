@@ -2954,10 +2954,39 @@ class BillBook extends ChangeNotifier {
       return 'This send went out over an earlier pairing; that wallet cannot '
           'be asked about it from here.';
     }
+    if (_neverSent(link, connect)) {
+      return 'This send never reached your wallet: the app stopped before '
+          'sending it. Clear it and pay again.';
+    }
     if (!connect.answersQueries) {
       return 'This wallet does not answer status questions.';
     }
     return null;
+  }
+
+  /// Whether [link]'s request, sealed over the pairing [connect] holds now
+  /// and not answered, is one that pairing's session never sent: it was
+  /// sealed by a session state that was not saved before the app stopped
+  /// (CONNECT §3). A frame leaves only after a save that holds it
+  /// (`ConnectController._flushOutbox`), so no wallet received it and no
+  /// answer can come.
+  static bool _neverSent(SendLink link, ConnectController? connect) =>
+      connect != null &&
+      link.answer == null &&
+      link.sentOver(connect.sessionId) &&
+      connect.sentRequest(bytesOfHex(link.requestId)) == false;
+
+  /// Whether [billId]'s held send is one the paired session never sent
+  /// ([_neverSent]), which [clearInterrupted] clears without a wallet
+  /// answer.
+  bool neverSent(String billId) {
+    final note = view(billId)?.pending;
+    final link = _links[billId];
+    return note != null &&
+        link != null &&
+        link.names(note) &&
+        !_settling.containsKey(billId) &&
+        _neverSent(link, _connect);
   }
 
   /// Asks the wallet what became of [billId]'s held send: a RequestStatusQuery
@@ -3755,17 +3784,17 @@ class BillBook extends ChangeNotifier {
     await refresh();
   });
 
-  /// Whether [clearInterrupted] would clear [billId]'s note: the wallet
-  /// said nothing was built for the request the note names (declined or not
-  /// built) and the note is still there.
+  /// Whether [clearInterrupted] would clear [billId]'s note: the note is
+  /// still there and either the wallet said nothing from the request it
+  /// names can land, or the paired session never sent that request
+  /// ([neverSent]).
   bool clearable(String billId) {
     final note = view(billId)?.pending;
     final link = _links[billId];
     return note != null &&
         link != null &&
         link.names(note) &&
-        link.answer != null &&
-        link.answer!.noteMayGo;
+        ((link.answer?.noteMayGo ?? false) || neverSent(billId));
   }
 
   /// The wallet's answer [clearInterrupted] would clear [billId]'s note on,
@@ -3774,10 +3803,11 @@ class BillBook extends ChangeNotifier {
 
   /// Clears [billId]'s send note on the wallet's answer that nothing was
   /// sent: "declined" or "not built" for the request the note names, kept on
-  /// its link.
+  /// its link; or when the paired session never sent that request
+  /// ([neverSent]), so no frame for it exists.
   /// A person's word alone never clears a note (§14.3): this app cannot read
-  /// the wallet's history to check it, so without that answer the only way
-  /// out is [recordInterrupted] with the transaction the wallet shows.
+  /// the wallet's history to check it, so without either the only way out
+  /// is [recordInterrupted] with the transaction the wallet shows.
   Future<void> clearInterrupted(String billId, ConnectController connect) =>
       _guard(() async {
         if (statusOf(billId, connect) == SendStatus.waiting) {
@@ -3789,13 +3819,15 @@ class BillBook extends ChangeNotifier {
         final note = link?.carries(held);
         if (link == null ||
             note == null ||
-            !(link.answer?.noteMayGo ?? false)) {
+            !((link.answer?.noteMayGo ?? false) ||
+                _neverSent(link, connect))) {
           throw const BillRefusal(
             'Only the wallet\'s answer can say nothing was sent. If your '
             'wallet shows the transaction, enter its id.',
           );
         }
         await _sends.resolve(billId, seen: note);
+        _heard.remove(billId);
         await _dropLink(billId, link);
         await _endRun(billId);
         await refresh();

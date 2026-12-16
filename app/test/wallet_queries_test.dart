@@ -319,6 +319,161 @@ void main() {
     }
   });
 
+  group('a request the paired session never sent (CONNECT §3)', () {
+    Future<String?> refusal(Future<void> Function() f) async {
+      try {
+        await f();
+        return null;
+      } on BillRefusal catch (e) {
+        return e.words;
+      }
+    }
+
+    /// The app stopped and started again over the same install.
+    Future<(ConnectController, BillBook)> restart(ConnectController c) async {
+      c.dispose();
+      return open();
+    }
+
+    /// The note is cleared on the session's word, nothing is recorded, and
+    /// the debt goes to the wallet again in one request.
+    Future<void> clearsAndPaysAgain(
+        ConnectController c, BillBook book, TestWallet w, String id) async {
+      expect(book.statusOf(id, c), SendStatus.interrupted);
+      expect(book.neverSent(id), isTrue);
+      expect(book.clearable(id), isTrue);
+      expect(book.clearAnswer(id), isNull, reason: 'no wallet answer');
+      expect(book.canAsk(id, c), isFalse);
+      expect(await book.checkWithWallet(id, c), contains('never reached your wallet'));
+      await book.clearInterrupted(id, c);
+      expect(book.view(id)!.pending, isNull);
+      expect(book.view(id)!.payments, isEmpty);
+      expect(book.statusOf(id, c), SendStatus.none);
+      expect(await book.settleUp(id, c), isNull);
+      expect((await w.nextRequest()).payments.length, 2);
+    }
+
+    test('sealed from a state not saved before the app stopped: cleared and '
+        'paid again', () async {
+      final (c, book, w) = await paired();
+      final id = await annOwesTwo(book);
+      final before = await sessions.load();
+      expect(await book.settleUp(id, c), isNull);
+      // The saved state is the one from before the seal, and the frame never
+      // reached the wallet.
+      await sessions.save(before!);
+      expect(await w.dropNext(), isTrue);
+      final (c2, book2) = await restart(c);
+      expect(c2.sessionId, before.sessionId, reason: 'same pairing');
+      await clearsAndPaysAgain(c2, book2, w, id);
+      c2.dispose();
+    });
+
+    test('the session save failed, then the app stopped: the frame never '
+        'left, cleared and paid again', () async {
+      final (c, book, w) = await paired();
+      final failing = _FailingSaves()..encoded = sessions.encoded;
+      sessions = failing;
+      c.dispose();
+      final (c1, book1) = await open();
+      final id = await annOwesTwo(book1);
+      failing.fail = true;
+      expect(await book1.settleUp(id, c1), isNull);
+      expect(await w.tryEvent(), isNull, reason: 'no frame leaves unsaved');
+      // While this run holds the sealed request it waits to be sent.
+      expect(book1.statusOf(id, c1), SendStatus.waiting);
+      expect(book1.neverSent(id), isFalse);
+      expect(book1.clearable(id), isFalse);
+      failing.fail = false;
+      final (c2, book2) = await restart(c1);
+      await clearsAndPaysAgain(c2, book2, w, id);
+      c2.dispose();
+    });
+
+    test('the session save failed and the app kept running: the request goes '
+        'once a save succeeds, and is not cleared', () async {
+      final (c, _, w) = await paired();
+      final failing = _FailingSaves()..encoded = sessions.encoded;
+      sessions = failing;
+      c.dispose();
+      final (c1, book1) = await open();
+      final id = await annOwesTwo(book1);
+      failing.fail = true;
+      expect(await book1.settleUp(id, c1), isNull);
+      await c1.poll();
+      expect(await refusal(() => book1.clearInterrupted(id, c1)), isNotNull);
+      failing.fail = false;
+      await c1.poll();
+      final req = await w.nextRequest();
+      expect(req.payments.length, 2);
+      expect(book1.neverSent(id), isFalse);
+      expect(book1.clearable(id), isFalse);
+      await w.answer(req.requestId, ResultStatus.broadcast, txid: txid);
+      await until(c1, () => book1.view(id)!.pending == null);
+      expect(book1.view(id)!.payments.length, 2);
+      c1.dispose();
+    });
+
+    test('a request the restored session did send is not cleared: the '
+        'wallet may hold it', () async {
+      final (c, book, w) = await paired();
+      final id = await annOwesTwo(book);
+      expect(await book.settleUp(id, c), isNull);
+      final req = await w.nextRequest();
+      final (c2, book2) = await restart(c);
+      expect(c2.sentRequest(req.requestId), isTrue);
+      expect(book2.statusOf(id, c2), SendStatus.waiting,
+          reason: 'restored pending: the wallet may still answer');
+      expect(book2.neverSent(id), isFalse);
+      expect(book2.clearable(id), isFalse);
+      expect(await refusal(() => book2.clearInterrupted(id, c2)),
+          contains('not answered'));
+      expect(book2.view(id)!.pending, isNotNull);
+      expect(await book2.settleUp(id, c2), contains('not resolved'));
+      c2.dispose();
+    });
+
+    test('a request the wallet answered built, not sent is not read as never '
+        'sent: that transaction may still land', () async {
+      final (c, book, w) = await paired();
+      final id = await annOwesTwo(book);
+      final before = await sessions.load();
+      expect(await book.settleUp(id, c), isNull);
+      await sessions.save(before!);
+      expect(await w.dropNext(), isTrue);
+      // The link as kept after a built-not-sent answer.
+      final key = 'zeconnect_send/${Uri.encodeComponent(id)}';
+      final link = SendLink.decode((await storage.read(key))!)!;
+      await storage.write(key, link.answered(WalletAnswer.builtUnsent).encode());
+      final (c2, book2) = await restart(c);
+      expect(c2.sentRequest(bytesOfHex(link.requestId)), isFalse);
+      expect(book2.neverSent(id), isFalse);
+      expect(book2.clearable(id), isFalse);
+      expect(book2.statusOf(id, c2), SendStatus.builtUnsent);
+      expect(await refusal(() => book2.clearInterrupted(id, c2)),
+          contains('Only the wallet'));
+      c2.dispose();
+    });
+
+    test('a request from an earlier pairing is not read as never sent', () async {
+      final (c, book, w) = await paired();
+      final id = await annOwesTwo(book);
+      final before = await sessions.load();
+      expect(await book.settleUp(id, c), isNull);
+      await sessions.save(before!);
+      expect(await w.dropNext(), isTrue);
+      final (c2, book2) = await restart(c);
+      await c2.disconnect();
+      await pair(c2);
+      expect(c2.sessionId, isNot(before.sessionId));
+      expect(book2.neverSent(id), isFalse);
+      expect(book2.clearable(id), isFalse);
+      expect(await refusal(() => book2.clearInterrupted(id, c2)),
+          contains('Only the wallet'));
+      c2.dispose();
+    });
+  });
+
   test('a request sent over an earlier pairing is never asked about there, '
       'and an answer of 6 over the new pairing leaves the note', () async {
     final (c, book, w) = await paired();
@@ -688,4 +843,15 @@ void main() {
       expect(await methodWritten(id), 'recipientConfirmed');
     });
   });
+}
+
+/// A session store whose saves fail while [fail] is set, as a keychain
+/// write refused.
+class _FailingSaves extends MemorySessionStore {
+  bool fail = false;
+  @override
+  Future<void> save(StoredSession state) async {
+    if (fail) throw Exception('keychain write refused');
+    return super.save(state);
+  }
 }

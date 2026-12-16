@@ -489,7 +489,14 @@ A note is cleared only by:
 - an answer from the wallet in the table above, over the pairing the request
   was sent over;
 - a transaction id the person reads from the wallet, recorded as this send
-  (`recordInterrupted`).
+  (`recordInterrupted`);
+- the paired session's own word that it never sent the request: one sealed
+  over the pairing held now, with no answer, by a session state that was not
+  saved before the app stopped (`ConnectController.sentRequest` false,
+  CONNECT §3). A frame leaves only after a save that holds it, so no wallet
+  received it. The screen says the send never reached the wallet and the
+  person clears it ("It never reached your wallet: clear it",
+  `clearInterrupted`, `BillBook.neverSent`); it is not asked about.
 
 A person's word that nothing was sent never clears a note
 (`clearInterrupted` refuses without one of those answers). SPEC §14.3

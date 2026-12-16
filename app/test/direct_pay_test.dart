@@ -489,6 +489,39 @@ void main() {
       c2.dispose();
     });
 
+    test('one sealed by a session state not saved before the app stopped '
+        'reads as no answer on the same pairing: the bills load before the '
+        'session is restored, as main.dart starts', () async {
+      final (c, book, w) = await paired();
+      final before = await sessions.load();
+      final id = await send(c, book);
+      await sessions.save(before!);
+      expect(await w.dropNext(), isTrue);
+      c.dispose();
+      final (c2, _) = await open();
+      expect(c2.phase, Phase.paired);
+      expect(c2.sessionId, before.sessionId);
+      expect(c2.sentRequest(id), isFalse);
+      expect(c2.tracked(id)!.state, RequestPhase.unanswered);
+      expectPayees(c2.tracked(id)!);
+      c2.dispose();
+    });
+
+    test('one the restored session did send still waits for its answer',
+        () async {
+      final (c, book, w) = await paired();
+      final id = await send(c, book);
+      await until(c, () => c.tracked(id)?.state == RequestPhase.waiting);
+      c.dispose();
+      final (c2, _) = await open();
+      expect(c2.sentRequest(id), isTrue);
+      expect(c2.tracked(id)!.state, RequestPhase.waiting);
+      final ev = await w.nextRequest();
+      await w.answer(ev.requestId, ResultStatus.declined, reason: 'no');
+      await until(c2, () => c2.tracked(id)?.state == RequestPhase.declined);
+      c2.dispose();
+    });
+
     test('an answered one keeps its answer after the disconnect', () async {
       final (c, book, w) = await paired();
       final id = await send(c, book);

@@ -883,26 +883,37 @@ class _SettleScreenState extends State<SettleScreen> with BillActions {
     ];
   }
 
-  List<Widget> _interrupted(BillView v) => [
-    const NoticeCard(
-      textKey: Key('settleInterrupted'),
-      message:
-          'A send from this bill was interrupted. The wallet may still send '
-          'it; check your wallet\'s history. If it shows the transaction, '
-          'enter its id. Splitz cannot clear the send without the wallet\'s '
-          'answer.',
-    ),
-    ..._heldAnswer(v),
-    ..._txidEntry(v),
-    if (book.clearAnswer(v.id) case final answer?
-        when clearWords(answer) != null)
-      TextButton(
-        key: const Key('clearInterrupted'),
-        onPressed: () =>
-            run(() => book.clearInterrupted(v.id, widget.controller)),
-        child: Text(clearWords(answer)!),
+  List<Widget> _interrupted(BillView v) {
+    final neverSent = book.neverSent(v.id);
+    return [
+      NoticeCard(
+        textKey: const Key('settleInterrupted'),
+        message: neverSent
+            ? 'A send from this bill never reached your wallet: the app '
+                  'stopped before sending it. Clear it and pay again.'
+            : 'A send from this bill was interrupted. The wallet may still '
+                  'send it; check your wallet\'s history. If it shows the '
+                  'transaction, enter its id. Splitz cannot clear the send '
+                  'without the wallet\'s answer.',
       ),
-  ];
+      if (!neverSent) ...[..._heldAnswer(v), ..._txidEntry(v)],
+      if (book.clearAnswer(v.id) case final answer?
+          when clearWords(answer) != null)
+        TextButton(
+          key: const Key('clearInterrupted'),
+          onPressed: () =>
+              run(() => book.clearInterrupted(v.id, widget.controller)),
+          child: Text(clearWords(answer)!),
+        )
+      else if (neverSent)
+        TextButton(
+          key: const Key('clearInterrupted'),
+          onPressed: () =>
+              run(() => book.clearInterrupted(v.id, widget.controller)),
+          child: const Text('It never reached your wallet: clear it'),
+        ),
+    ];
+  }
 
   List<Widget> _builtUnsent(BillView v) => [
     const NoticeCard(
