@@ -15,6 +15,7 @@ import '../src/connect/controller.dart';
 import '../src/connect/wallet_handoff.dart';
 import '../src/ffi/zeconnect_ffi.dart';
 import '../src/settle_form.dart';
+import 'payouts.dart' show swapAssetName;
 import 'bills.dart';
 import 'chrome.dart';
 import 'logo.dart';
@@ -940,9 +941,9 @@ String requestStatusSentence(RequestPhase p) => switch (p) {
 };
 
 /// Who a request pays, short: the first payee's label or address, "+N"
-/// for the rest; a swap's asset and chain. Null for a restored request.
+/// for the rest; a swap's asset. Null for a restored request.
 String? requestPayeeLine(TrackedRequest r) {
-  if (r.swap case final s?) return '${s.asset} on ${s.chain}';
+  if (r.swap case final s?) return swapAssetName(s.asset);
   if (r.payments.isEmpty) return null;
   final first = r.payments.first;
   final label = first.label;
@@ -984,7 +985,7 @@ class RequestDetails extends StatelessWidget {
               Text('${zecText(p.amountZat)} → ${p.address}'),
             if (r.swap case final s?)
               Text(
-                '${zecText(s.zat)} → ${s.asset} on ${s.chain}, '
+                '${zecText(s.zat)} → ${swapAssetName(s.asset)}, '
                 '${s.recipient}',
               ),
             const SizedBox(height: 8),

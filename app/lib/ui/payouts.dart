@@ -10,6 +10,7 @@ import 'package:splitz_core/splitz_core.dart' as protocol;
 import 'package:splitz_host/splitz_host.dart' show shortForm;
 
 import '../src/bills/bill_book.dart';
+import '../src/bills/usdc_assets.dart';
 
 /// The chains a USDC payout may name, by the ids NEAR Intents' 1Click
 /// token list gives them (test/swap_fixtures.dart `tokensBody`, USDC listed
@@ -38,6 +39,13 @@ final List<String> usdcChains = List.unmodifiable(_chainNames.keys);
 
 /// [chain] as a person reads it; the provider's id when it has no name here.
 String chainName(String chain) => _chainNames[chain.toLowerCase()] ?? chain;
+
+/// A swap request's CAIP-19 [asset] as a person reads it, `USDC on Base`;
+/// the identifier itself when [usdcAssetByChain] does not hold it.
+String swapAssetName(String asset) {
+  final chain = usdcChainOf(asset);
+  return chain == null ? asset : '${BillBook.swapAsset} on ${chainName(chain)}';
+}
 
 /// How [p] is paid, in a few words, by their first payout (`laneFor`).
 String payoutText(protocol.Participant p) {

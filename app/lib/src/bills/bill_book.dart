@@ -22,6 +22,7 @@ import '../settle_form.dart' show zecText;
 import 'direct_pays.dart';
 import 'prices.dart';
 import 'sealed_storage.dart';
+import 'usdc_assets.dart';
 
 /// The participant this app speaks as, for [SplitsKeys.ensureIdentitySeed].
 const _account = WalletAccount(id: 'splitz-app');
@@ -2233,6 +2234,12 @@ class BillBook extends ChangeNotifier {
                     payout.address != shownPayout.address))) {
           throw const BillRefusal('The bill changed. Check the amounts.');
         }
+        // The wallet is asked for exactly one token (zeconnect SWAP §2 rule
+        // 3): a payout on a chain without a known USDC identifier is not sent.
+        final asset = payout.asset == swapAsset ? usdcAssetByChain[payout.chain] : null;
+        if (asset == null) {
+          throw BillRefusal('Splitz cannot pay ${payout.asset} on ${payout.chain} through a swap.');
+        }
         final rate = folded.bill.rate!;
         final send = SwapSend(
           billId: billId,
@@ -2254,8 +2261,7 @@ class BillBook extends ChangeNotifier {
         final why = await connect.requestSwapPayment(
           SwapPaymentSpec(
             zat: send.zatoshi,
-            asset: send.asset,
-            chain: send.chain,
+            asset: asset,
             recipient: send.recipient,
             label: paymentLabel(folded.bill.displayNameOf(to, creatorId: folded.creatorId)) ?? '',
           ),

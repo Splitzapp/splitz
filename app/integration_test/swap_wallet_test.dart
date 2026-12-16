@@ -92,7 +92,7 @@ void main() {
 
     final req = (await t.runAsync(() => wallet.nextSwapRequest()))!;
     expect(req.payment.zat, 718453);
-    expect((req.payment.asset, req.payment.chain, req.payment.recipient), ('USDC', 'base', bobUsdc));
+    expect((req.payment.asset, req.payment.recipient), ('eip155:8453/erc20:0x833589fcd6edb6e08f4c7c32d4f71b54bda02913', bobUsdc));
     expect(find.byKey(const Key('swapHeld')), findsOneWidget);
     await shot(t, '21-swap-waiting');
     await t.runAsync(() => wallet.answerSwap(req.requestId, ResultStatus.broadcast,

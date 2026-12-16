@@ -43,8 +43,7 @@ void main() {
         const [],
         swap: const SwapPaymentSpec(
           zat: 42,
-          asset: 'USDC',
-          chain: 'base',
+          asset: 'eip155:8453/erc20:0x833589fcd6edb6e08f4c7c32d4f71b54bda02913',
           recipient: '0xabc',
           label: 'x',
         ),

@@ -19,7 +19,8 @@ import 'package:splitz_host/splitz_host.dart';
 import 'bill_ui_test.dart' show settle, tall, textOf, visibleText;
 import 'fixtures.dart';
 import 'swap_test.dart' show annOwesBob, held, refusal, usdcBase;
-import 'package:splitz_app/ui/payouts.dart' show usdcChains;
+import 'package:splitz_app/src/bills/usdc_assets.dart';
+import 'package:splitz_app/ui/payouts.dart' show swapAssetName, usdcChains;
 import 'test_wallet.dart';
 import 'local_mailbox.dart';
 
@@ -113,8 +114,7 @@ void main() {
     final req = await w.nextSwapRequest();
     // ceil(1000 * 10^8 / 139188) = 718453, as the QR path quotes it
     expect(req.payment.zat, 718453);
-    expect((req.payment.asset, req.payment.chain, req.payment.recipient),
-        ('USDC', 'base', usdcBase.address));
+    expect((req.payment.asset, req.payment.recipient), ('eip155:8453/erc20:0x833589fcd6edb6e08f4c7c32d4f71b54bda02913', usdcBase.address));
     expect(req.payment.label, 'Bob');
     expect(book.swapSendOf(id)!.requestId, hexOf(req.requestId));
     // held: nothing else pays Bob meanwhile
@@ -242,6 +242,60 @@ void main() {
     c.dispose();
   });
 
+  test('a payout on a chain with no USDC identifier is refused before '
+      'anything is kept or sent', () async {
+    final (c, book, id, w) = await paired();
+    expect(usdcAssetByChain.containsKey('tron'), isFalse, reason: 'control: tron has no entry');
+    await book.setPayout(
+      billId: id,
+      id: 'bob',
+      payout: const protocol.Payout(
+          type: 'swap', asset: 'USDC', chain: 'tron', address: 'TQn9Y2khEsLJW1ChVWFMSMeRDow5KcbLSE'),
+    );
+    expect(await book.swapThroughWallet(billId: id, to: 'bob', connect: c),
+        'Splitz cannot pay USDC on tron through a swap.');
+    expect(await w.tryEvent(), isNull);
+    expect(book.swapSendHeld(id), isFalse);
+    expect(book.swapSendOf(id), isNull);
+    // the same bill on a listed chain goes
+    await book.setPayout(
+      billId: id,
+      id: 'bob',
+      payout: const protocol.Payout(
+          type: 'swap', asset: 'USDC', chain: 'sui', address: '0x1111111111111111111111111111111111111111111111111111111111111111'),
+    );
+    expect(await book.swapThroughWallet(billId: id, to: 'bob', connect: c), isNull);
+    expect((await w.nextSwapRequest()).payment.asset, usdcAssetByChain['sui']);
+    c.dispose();
+  });
+
+  test('every chain a USDC payout may name has one identifier, and each '
+      'reaches the wallet as sent', () async {
+    expect(usdcAssetByChain.keys.toSet(), usdcChains.toSet());
+    expect(usdcAssetByChain.values.toSet().length, usdcAssetByChain.length, reason: 'one token per chain');
+    final (c, _, _, w) = await paired();
+    for (final asset in usdcAssetByChain.values) {
+      expect(
+          await c.requestSwapPayment(
+              SwapPaymentSpec(zat: 1000, asset: asset, recipient: 'r1', label: ''), onSealed: (_) async {}),
+          isNull,
+          reason: asset);
+      final got = await w.nextSwapRequest();
+      expect(got.payment.asset, asset);
+      await w.answerSwap(got.requestId, ResultStatus.declined);
+      await c.poll();
+    }
+    c.dispose();
+  });
+
+  test('a swap reads as USDC on its chain; an identifier the app does not '
+      'hold reads as itself', () {
+    expect(swapAssetName(usdcAssetByChain['base']!), 'USDC on Base');
+    expect(swapAssetName(usdcAssetByChain['sui']!), 'USDC on Sui');
+    const other = 'eip155:1/erc20:0xdac17f958d2ee523a2206206994597c13d831ec7';
+    expect(swapAssetName(other), other);
+  });
+
   // A poll while the swap request is kept consumes an earlier request's
   // answer whose handler throws; its undo rebuilds the session from the
   // same state, the swap's frame still queued. The session did not end, so
@@ -257,7 +311,7 @@ void main() {
       throw Exception('handler failed');
     };
     final why = await c.requestSwapPayment(
-      const SwapPaymentSpec(zat: 1000, asset: 'USDC', chain: 'base', recipient: '0x1111111111111111111111111111111111111111', label: 'Bob'),
+      const SwapPaymentSpec(zat: 1000, asset: 'eip155:8453/erc20:0x833589fcd6edb6e08f4c7c32d4f71b54bda02913', recipient: '0x1111111111111111111111111111111111111111', label: 'Bob'),
       onSealed: (_) => c.poll(),
     );
     expect(thrown, 1, reason: 'the answer reached the handler while the swap was kept');
@@ -270,7 +324,7 @@ void main() {
       'is left sending, nothing held', () async {
     final (c, book, id, w) = await paired();
     final why = await c.requestSwapPayment(
-      const SwapPaymentSpec(zat: 1000, asset: 'USDC', chain: 'base', recipient: '0x1111111111111111111111111111111111111111', label: 'Bob'),
+      const SwapPaymentSpec(zat: 1000, asset: 'eip155:8453/erc20:0x833589fcd6edb6e08f4c7c32d4f71b54bda02913', recipient: '0x1111111111111111111111111111111111111111', label: 'Bob'),
       onSealed: (_) => c.disconnect(),
     );
     expect(why, 'The wallet was disconnected before the request was sent.');
