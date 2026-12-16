@@ -357,8 +357,9 @@ export class Relay extends DurableObject {
   // Every blob of `channel`, as the one page with no `next` that a GET
   // without `from` answers (§15.5), written a page (pageOf) at a time as the
   // answer is read, so a channel of any size is never held whole. A push
-  // that lands while it is read is included from where it lands; a channel
-  // dropped while it is read ends the answer there.
+  // that lands while it is read is included from where it lands. A channel
+  // dropped while it is read errors the stream, so the answer is cut short
+  // before its closing `]}` and no client reads it as the whole channel.
   wholeOf(channel) {
     const encoder = new TextEncoder();
     let from = 0;
@@ -366,6 +367,10 @@ export class Relay extends DurableObject {
     return new ReadableStream({
       pull: (controller) => {
         const page = this.pageOf(channel, from);
+        if (opened && page.blobs.length === 0) {
+          controller.error(new Error("channel dropped while read"));
+          return;
+        }
         if (page.blobs.length > 0) {
           const items = page.blobs.map((b) => JSON.stringify(b)).join(",");
           controller.enqueue(encoder.encode(`${opened ? "," : '{"blobs":['}${items}`));

@@ -19,7 +19,7 @@ const load = async (src, tag) => {
   );
   const path = join(dir, `${tag}.mjs`);
   writeFileSync(path, text);
-  return (await import(path)).Relay;
+  return await import(path);
 };
 
 const ctxOver = (db) => ({
@@ -63,8 +63,14 @@ const check = (what, got, want) => {
   console.log(`${ok ? "ok  " : "FAIL"} ${what}${ok ? "" : `: got ${JSON.stringify(got)}, want ${JSON.stringify(want)}`}`);
 };
 
-const OldRelay = await load(oldSrc, "old");
-const NewRelay = await load(newSrc, "new");
+const OldRelay = (await load(oldSrc, "old")).Relay;
+const { Relay: NewRelay, workBits } = await load(newSrc, "new");
+
+// work bits: the figures splitz_host relay_work_test.dart, splitz-host and
+// tools/relay/server.py pin
+check("work: by characters", [0, 1, 1024, 1025, 2048, 2049, 65536, 65537].map((c) => workBits(c, 1, 16)), [16, 16, 16, 17, 17, 18, 22, 23]);
+check("work: a blob is a unit however short", [[0, 0], [55, 1], [110, 2], [165, 3], [220, 4], [275, 5]].map(([c, n]) => workBits(c, n, 16)), [16, 16, 17, 18, 18, 19]);
+check("work: characters past the blobs' units", [workBits(2049, 1, 16), workBits(2840, 2, 16), workBits(1, 1, 20)], [18, 18, 20]);
 const db = new DatabaseSync(join(dir, "store.db"));
 const C = "c".repeat(64);
 const D = "d".repeat(64);
@@ -211,6 +217,33 @@ check("whole: what a paged read finds", await get(paged, H, later), await (async
 })());
 check("whole: an empty channel", await (await paged.handle("GET", "8".repeat(64), null, "", later, null)).text(), '{"blobs":[]}');
 check("whole: a page from the last blob", await (await paged.handle("GET", H, null, "", later, 8)).text(), JSON.stringify({ blobs: [h[8]] }));
+
+// a channel dropped while its whole answer is read cuts the answer short
+const DROPPED = "6".repeat(64);
+await push(paged, DROPPED, h, later);
+const cut = await paged.handle("GET", DROPPED, null, "", later, null);
+const cutReader = cut.body.getReader();
+const cutChunks = [];
+let cutError = null;
+try {
+  for (;;) {
+    const { done, value } = await cutReader.read();
+    if (done) break;
+    cutChunks.push(new TextDecoder().decode(value));
+    if (cutChunks.length === 1) paged.expire(later + 2 * 86400000);
+  }
+} catch (e) {
+  cutError = e.message;
+}
+check("whole: a channel dropped while read errors the answer", cutError, "channel dropped while read");
+check("whole: and what was written does not parse", (() => {
+  try {
+    JSON.parse(cutChunks.join(""));
+    return "parses";
+  } catch {
+    return "unparseable";
+  }
+})(), "unparseable");
 
 console.log(failures === 0 ? "HARNESS: 0 failures" : `HARNESS: ${failures} failure(s)`);
 process.exit(failures === 0 ? 0 : 1);
