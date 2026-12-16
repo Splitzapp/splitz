@@ -301,6 +301,10 @@ void main() {
     expect(caipEscaped('alice_bob.near'), 'alice%5Fbob.near');
     expect(caipEscaped('alice-bob.near'), 'alice-bob.near');
     expect(caipEscaped('a b:c/é'), 'a%20b%3Ac%2F%C3%A9');
+    // shown decoded when that reads as printable ASCII, else as sent
+    expect(caipShown(caipEscaped('alice_bob.near')), 'alice_bob.near');
+    expect(caipShown('a%20b'), 'a%20b');
+    expect(caipShown('a%E2%80%AEb'), 'a%E2%80%AEb');
     final (c, book, id, w) = await paired();
     await book.setPayout(
       billId: id,

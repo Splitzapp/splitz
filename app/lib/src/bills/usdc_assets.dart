@@ -55,3 +55,17 @@ String caipEscaped(String s) {
   }
   return out.toString();
 }
+
+/// The CAIP-10 [recipient] with its escapes decoded, as the wallet pays it,
+/// when every decoded character is printable ASCII; else as written, so a
+/// decoded character cannot change how the line reads.
+String caipShown(String recipient) {
+  try {
+    final decoded = Uri.decodeComponent(recipient);
+    return decoded.codeUnits.every((c) => c >= 0x21 && c <= 0x7E) ? decoded : recipient;
+  } on ArgumentError {
+    return recipient;
+  } on FormatException {
+    return recipient;
+  }
+}

@@ -80,6 +80,22 @@ void main() {
     expect(find.text('0.001 ZEC → $orchardUa2'), findsOneWidget);
   });
 
+  testWidgets('a swap request\'s details name the recipient as the wallet pays it', (t) async {
+    final r = TrackedRequest(
+      bytes(9),
+      const [],
+      swap: const SwapPaymentSpec(
+        zat: 100000,
+        asset: 'near:mainnet/nep141:17208628f84f5d6ad33f0da3bbbeb27ffcb398eac501a31bd6ad2011e36133a1',
+        recipient: 'alice%5Fbob.near',
+        label: 'Bo',
+      ),
+    )..state = RequestPhase.waiting;
+    await show(t, r);
+    await open(t, r);
+    expect(find.text('0.001 ZEC → USDC on NEAR, alice_bob.near'), findsOneWidget);
+  });
+
   testWidgets('two payees: the total, the first payee and +1', (t) async {
     final r = TrackedRequest(bytes(8), const [
       PaymentSpec(address: orchardUa2, amountZat: 150000, label: null),

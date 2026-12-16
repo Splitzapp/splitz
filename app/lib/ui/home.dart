@@ -15,6 +15,7 @@ import '../src/connect/controller.dart';
 import '../src/connect/wallet_handoff.dart';
 import '../src/ffi/zeconnect_ffi.dart';
 import '../src/settle_form.dart';
+import '../src/bills/usdc_assets.dart' show caipShown;
 import 'payouts.dart' show swapAssetName;
 import 'bills.dart';
 import 'chrome.dart';
@@ -986,7 +987,7 @@ class RequestDetails extends StatelessWidget {
             if (r.swap case final s?)
               Text(
                 '${zecText(s.zat)} → ${swapAssetName(s.asset)}, '
-                '${s.recipient}',
+                '${caipShown(s.recipient)}',
               ),
             const SizedBox(height: 8),
             Text(
