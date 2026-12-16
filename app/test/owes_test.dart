@@ -1,5 +1,5 @@
 // What this device owes on a bill, as BillView decides it and the settle
-// screen shows it (BillView.owesNothing, hasToPay).
+// screen and the bills list show it (BillView.owesNothing, hasToPay).
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:splitz_app/src/bills/bill_book.dart';
@@ -56,6 +56,12 @@ Future<void> _settleScreen(WidgetTester t, BillBook book, String id) async {
   await settle(t);
 }
 
+Future<void> _list(WidgetTester t, BillBook book) async {
+  await t.pumpWidget(MaterialApp(
+      home: Scaffold(body: BillsPanel(book: book, controller: unpaired()))));
+  await settle(t);
+}
+
 void main() {
   setUpAll(loadConnectLibrary);
 
@@ -69,6 +75,9 @@ void main() {
     await _settleScreen(t, book, id);
     expect(find.byKey(const Key('owesNothing')), findsNothing);
     expect(find.byKey(const Key('unpayable0')), findsOneWidget);
+    await _list(t, book);
+    expect(find.byKey(Key('settleBill-$id')), findsNothing,
+        reason: 'nothing Settle up can pay');
   });
 
   for (final (name, payout, row) in [
@@ -76,7 +85,8 @@ void main() {
     ('USDC by a swap', _usdc, 'swapTo0'),
     ('cash', const protocol.Payout(type: 'cash'), 'cashTo0'),
   ]) {
-    testWidgets('a payee paid by $name: Ann owes', (t) async {
+    testWidgets('a payee paid by $name: Ann owes, and the closed bill reads '
+        'ready to settle', (t) async {
       final (book, id) = await _bill(t, payout: payout);
       final v = book.view(id)!;
       expect(v.hasToPay, isTrue);
@@ -84,8 +94,19 @@ void main() {
       await _settleScreen(t, book, id);
       expect(find.byKey(const Key('owesNothing')), findsNothing);
       expect(find.byKey(Key(row)), findsOneWidget);
+      await _list(t, book);
+      expect(find.byKey(Key('settleBill-$id')), findsOneWidget);
+      expect(find.textContaining('ready to settle'), findsOneWidget);
     });
   }
+
+  testWidgets('a bill still open does not read ready to settle', (t) async {
+    final (book, id) =
+        await _bill(t, payout: const protocol.Payout(type: 'cash'), close: false);
+    expect(book.view(id)!.hasToPay, isTrue);
+    await _list(t, book);
+    expect(find.byKey(Key('settleBill-$id')), findsNothing);
+  });
 
   testWidgets('Ann paid and is owed: she owes nothing, and it says so',
       (t) async {
@@ -96,5 +117,7 @@ void main() {
     expect(v.owesNothing, isTrue);
     await _settleScreen(t, book, id);
     expect(find.byKey(const Key('owesNothing')), findsOneWidget);
+    await _list(t, book);
+    expect(find.byKey(Key('settleBill-$id')), findsNothing);
   });
 }

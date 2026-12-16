@@ -205,7 +205,7 @@ class _BillCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final v = view;
-    final due = v.closed && v.toPay.isNotEmpty;
+    final due = v.closed && v.hasToPay;
     final theme = Theme.of(context);
     return RowCard(
       onTap: () => open(bill),
