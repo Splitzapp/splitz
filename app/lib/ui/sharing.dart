@@ -333,9 +333,13 @@ class _MergeScreenState extends State<MergeScreen> {
     }
   }
 
+  /// True while a merge is written: a second tap meanwhile writes nothing.
+  bool _merging = false;
+
   Future<void> _merge() async {
     final plan = _plan;
-    if (plan == null) return;
+    if (plan == null || _merging) return;
+    setState(() => _merging = true);
     try {
       await widget.book.merge(widget.billId, from: _from!, into: _into!, reviewed: plan);
       if (mounted) Navigator.of(context).pop();
@@ -344,6 +348,8 @@ class _MergeScreenState extends State<MergeScreen> {
       // review clears the words, so they are set after it.
       await _review();
       if (mounted) setState(() => _refusal = failureWords(e));
+    } finally {
+      if (mounted) setState(() => _merging = false);
     }
   }
 
@@ -359,7 +365,7 @@ class _MergeScreenState extends State<MergeScreen> {
         children: [
           FilledButton(
             key: const Key('mergeConfirm'),
-            onPressed: plan != null && plan.complete ? _merge : null,
+            onPressed: plan != null && plan.complete && !_merging ? _merge : null,
             child: const Text('Merge'),
           ),
         ],

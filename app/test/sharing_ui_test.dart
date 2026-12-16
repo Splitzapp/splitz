@@ -33,6 +33,18 @@ void tall(WidgetTester t) {
   addTearDown(t.view.reset);
 }
 
+/// A BillBook that counts the merges asked of it.
+class _CountingMerges extends BillBook {
+  _CountingMerges({required super.storage, required super.secrets, super.relay});
+  int merges = 0;
+  @override
+  Future<void> merge(String billId,
+      {required String from, required String into, required RemovalPlan reviewed}) {
+    merges++;
+    return super.merge(billId, from: from, into: into, reviewed: reviewed);
+  }
+}
+
 Future<BillBook> device(WidgetTester t, SplitsRelay? relay) async {
   final b = BillBook(storage: InMemoryBillStorage(), secrets: InMemorySecretStore(), relay: relay);
   await t.runAsync(b.load);
@@ -155,6 +167,44 @@ void main() {
     expect(find.byKey(const Key('menuMerge')), findsNothing, reason: 'nothing left to merge');
     expect(find.byKey(const Key('closeBill')), findsOneWidget, reason: 'the creator may still close it');
   });
+
+  for (final taps in [1, 2]) {
+    testWidgets('Merge tapped $taps time(s) merges once', (t) async {
+      tall(t);
+      final relay = InMemorySplitsRelay();
+      final ann = _CountingMerges(storage: InMemoryBillStorage(), secrets: InMemorySecretStore(), relay: relay);
+      await t.runAsync(ann.load);
+      final bob = await device(t, relay);
+      final id = (await t.runAsync(() async {
+        final id = await ann.createBill(
+            name: 'Dinner', myName: 'Ann', currency: 'USD', people: const [('Bob', sapling4)]);
+        await ann.addExpense(billId: id, paidBy: ann.me, amount: '10', among: {ann.me, 'bob'});
+        final invite = (await ann.shareBill(id)).invite;
+        await ann.syncAll();
+        await bob.joinScanned(invite, myName: 'Bob', payTo: orchardUa2);
+        await bob.syncAll();
+        await ann.syncAll();
+        return id;
+      }))!;
+      await t.pumpWidget(MaterialApp(home: MergeScreen(book: ann, billId: id)));
+      await settle(t);
+      final v = ann.view(id)!;
+      await t.tap(find.byKey(const Key('mergeFrom')));
+      await settle(t);
+      await t.tap(find.text(v.nameOf('bob')).last);
+      await settle(t);
+      await t.tap(find.byKey(const Key('mergeInto')));
+      await settle(t);
+      await t.tap(find.text(v.nameOf(bob.me)).last);
+      await settle(t);
+      for (var i = 0; i < taps; i++) {
+        await t.tap(find.byKey(const Key('mergeConfirm')), warnIfMissed: false);
+      }
+      await settle(t);
+      expect(ann.merges, 1);
+      expect(ann.view(id)!.bill.participant('bob'), isNull);
+    });
+  }
 
   testWidgets('a creator owed money and owing nothing closes the bill from the menu', (t) async {
     tall(t);
