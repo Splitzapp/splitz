@@ -313,21 +313,21 @@ export class Relay extends DurableObject {
   }
 
   // One page of `channel` from index `from`, as §15.5 answers it, reading
-  // only the segments from the one holding `from` until the page is full.
+  // one segment row at a time from the one holding `from` until the page is
+  // full, so at most one segment and one page are held at once.
   pageOf(channel, from) {
-    const start = this.sql
-      .exec("SELECT MAX(first) AS f FROM segments WHERE channel = ? AND first <= ?", channel, from)
-      .one().f;
     const taken = [];
     let size = 0;
     let more = false;
-    let index = start ?? 0;
-    const rows = this.sql.exec(
-      "SELECT blobs FROM segments WHERE channel = ? AND first >= ? ORDER BY first",
-      channel,
-      start ?? 0,
-    );
-    for (const row of rows) {
+    let row = this.sql
+      .exec(
+        "SELECT first, blobs FROM segments WHERE channel = ? AND first <= ? ORDER BY first DESC LIMIT 1",
+        channel,
+        from,
+      )
+      .toArray()[0];
+    while (row !== undefined && !more) {
+      let index = row.first;
       for (const b of JSON.parse(row.blobs)) {
         if (index++ < from) continue;
         const cost = b.length + 3;
@@ -338,9 +338,43 @@ export class Relay extends DurableObject {
         taken.push(b);
         size += cost;
       }
-      if (more) break;
+      if (!more) {
+        row = this.sql
+          .exec(
+            "SELECT first, blobs FROM segments WHERE channel = ? AND first > ? ORDER BY first LIMIT 1",
+            channel,
+            row.first,
+          )
+          .toArray()[0];
+      }
     }
     return more ? { blobs: taken, next: from + taken.length } : { blobs: taken };
+  }
+
+  // Every blob of `channel`, as the one page with no `next` that a GET
+  // without `from` answers (§15.5), written a page (pageOf) at a time as the
+  // answer is read, so a channel of any size is never held whole. A push
+  // that lands while it is read is included from where it lands; a channel
+  // dropped while it is read ends the answer there.
+  wholeOf(channel) {
+    const encoder = new TextEncoder();
+    let from = 0;
+    let opened = false;
+    return new ReadableStream({
+      pull: (controller) => {
+        const page = this.pageOf(channel, from);
+        if (page.blobs.length > 0) {
+          const items = page.blobs.map((b) => JSON.stringify(b)).join(",");
+          controller.enqueue(encoder.encode(`${opened ? "," : '{"blobs":['}${items}`));
+          opened = true;
+          from += page.blobs.length;
+        }
+        if (page.next === undefined) {
+          controller.enqueue(encoder.encode(opened ? "]}" : '{"blobs":[]}'));
+          controller.close();
+        }
+      },
+    });
   }
 
   // Drops every channel last pushed to before `now - expireMs`, and every
@@ -383,7 +417,10 @@ export class Relay extends DurableObject {
     if (method === "GET") {
       this.expire(now);
       if (from !== null) return answer(200, this.pageOf(channel, from));
-      return answer(200, { blobs: this.segmentsOf(channel).flatMap((s) => s.blobs) });
+      return new Response(this.wholeOf(channel), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      });
     }
     const raw = await boundedText(body);
     if (raw === null) {

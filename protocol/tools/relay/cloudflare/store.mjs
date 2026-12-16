@@ -183,5 +183,34 @@ check("nor beside one that is", await push(relay, E, [b("ok"), "s".repeat(54)], 
 check("refused whole", await get(relay, E, later), [b("x1")]);
 check("a 55-character blob is", await push(relay, E, ["s".repeat(55)], later), 200);
 
+// a GET without `from` is the whole channel, written a page at a time
+const paged = new NewRelay(ctxOver(db), { ...env, PAGE_BYTES: "130" });
+const H = "7".repeat(64);
+const h = Array.from({ length: 9 }, (_, i) => b(`h${i}`));
+await push(paged, H, h.slice(0, 7), later);
+const whole = await paged.handle("GET", H, null, "", later, null);
+const reader = whole.body.getReader();
+const chunks = [];
+for (;;) {
+  const { done, value } = await reader.read();
+  if (done) break;
+  chunks.push(new TextDecoder().decode(value));
+  // a push that lands while the answer is read is included from there
+  if (chunks.length === 1) await push(paged, H, h.slice(7), later);
+}
+check("whole: read in pages", chunks.length > 2, true);
+check("whole: the same text as one answer", chunks.join(""), JSON.stringify({ blobs: h }));
+check("whole: what a paged read finds", await get(paged, H, later), await (async () => {
+  const all = [];
+  for (let from = 0; ; ) {
+    const page = await (await paged.handle("GET", H, null, "", later, from)).json();
+    all.push(...page.blobs);
+    if (page.next === undefined) return all;
+    from = page.next;
+  }
+})());
+check("whole: an empty channel", await (await paged.handle("GET", "8".repeat(64), null, "", later, null)).text(), '{"blobs":[]}');
+check("whole: a page from the last blob", await (await paged.handle("GET", H, null, "", later, 8)).text(), JSON.stringify({ blobs: [h[8]] }));
+
 console.log(failures === 0 ? "HARNESS: 0 failures" : `HARNESS: ${failures} failure(s)`);
 process.exit(failures === 0 ? 0 : 1);
