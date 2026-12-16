@@ -292,6 +292,36 @@ void main() {
     expect(HttpSplitsRelay.pushBodies(const []), isEmpty);
   });
 
+  test('a push is split at 16 MiB, stamp included', () {
+    // 16 MiB is the most the app's Tor route carries (app/native/src/tor.rs).
+    expect(HttpSplitsRelay.maxBodyBytes, 16 * 1024 * 1024);
+    // 255 blobs at the ceiling and a last one of `last` characters: the
+    // estimate is 44 + 255 × 65539 - 1 + 1 + (last + 2) bytes, which is
+    // exactly 16 MiB at 64725.
+    for (final (last, bodies) in [(64724, 1), (64725, 1), (64726, 2)]) {
+      final blobs = [
+        for (var i = 0; i < 255; i++)
+          '${i.toString().padLeft(5, '0')}${'b' * (HttpSplitsRelay.maxBlobChars - 5)}',
+        'L' * last,
+      ];
+      final built = HttpSplitsRelay.pushBodies(blobs);
+      expect(built, hasLength(bodies), reason: 'last $last');
+      for (final body in built) {
+        final batch = (jsonDecode(body) as Map)['blobs'] as List;
+        // The longest stamp a push carries: 20 digits.
+        final stamped = jsonEncode({'blobs': batch, 'work': '9' * 20});
+        expect(
+          utf8.encode(stamped).length,
+          lessThanOrEqualTo(HttpSplitsRelay.maxBodyBytes),
+          reason: 'last $last',
+        );
+      }
+      expect([
+        for (final body in built) ...(jsonDecode(body)['blobs'] as List),
+      ], blobs);
+    }
+  });
+
   test('a blob over the cap is refused before it is sent', () async {
     await expectLater(
       () => relay.push(SplitsChannel.forBill('b1'), [

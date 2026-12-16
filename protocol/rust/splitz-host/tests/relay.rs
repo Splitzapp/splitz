@@ -154,6 +154,34 @@ fn a_push_past_one_body_is_split_into_bodies_that_each_fit() {
 }
 
 #[test]
+fn a_push_is_split_at_16_mib_stamp_included() {
+    // 16 MiB is the most the app's Tor route carries (app/native/src/tor.rs).
+    assert_eq!(HttpSplitsRelay::MAX_BODY_BYTES, 16 * 1024 * 1024);
+    // 255 blobs at the ceiling and a last one of `last` characters: the
+    // estimate is 44 + 255 × 65539 - 1 + 1 + (last + 2) bytes, which is
+    // exactly 16 MiB at 64725.
+    for (last, count) in [(64724, 1), (64725, 1), (64726, 2)] {
+        let mut blobs: Vec<String> = (0..255)
+            .map(|i| format!("{i:05}{}", "b".repeat(HttpSplitsRelay::MAX_BLOB_CHARS - 5)))
+            .collect();
+        blobs.push("L".repeat(last));
+        let bodies = HttpSplitsRelay::push_bodies(&blobs).unwrap();
+        assert_eq!(bodies.len(), count, "last {last}");
+        let mut carried = Vec::new();
+        for body in &bodies {
+            let v: serde_json::Value = serde_json::from_str(body).unwrap();
+            // The longest stamp a push carries: 20 digits.
+            let stamped = serde_json::json!({ "blobs": v["blobs"], "work": "9".repeat(20) }).to_string();
+            assert!(stamped.len() <= HttpSplitsRelay::MAX_BODY_BYTES, "last {last}");
+            for b in v["blobs"].as_array().unwrap() {
+                carried.push(b.as_str().unwrap().to_owned());
+            }
+        }
+        assert_eq!(carried, blobs);
+    }
+}
+
+#[test]
 fn a_blob_over_the_cap_is_refused_before_it_is_sent() {
     let server = FakeServer::default();
     let relay = HttpSplitsRelay::new("https://relay.example", &server).unwrap();

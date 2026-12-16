@@ -3528,8 +3528,10 @@ or a blob over its bound, 428 for too little work, 507 for a full store — and
 treats any answer but `{"ok":true}` as a refusal, transient. A blob is a
 §11.3 frame: base64url with no padding, so each character is one byte, at
 least 55 of them — the 41 bytes of the shortest frame a reader parses, a
-version byte, the nonce and the tag — and at most 65,536; a body is at most 32 MiB, and a client splits a push
-that would be larger into several (`HttpSplitsRelay` in both host packages).
+version byte, the nonce and the tag — and at most 65,536. A relay takes a
+body of at most 32 MiB, and a client splits a push into bodies of at most
+16 MiB (`HttpSplitsRelay` in both host packages), so a route that carries
+no more than that in one request still carries every push.
 A relay refuses, with 400, a blob that is not base64url or is shorter than
 55 characters, so every relay counts a push's characters alike.
 

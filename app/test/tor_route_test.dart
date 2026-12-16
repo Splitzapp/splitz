@@ -1,9 +1,9 @@
 // TorRoute against a fake of the native binding. The fake has the
 // signatures of the generated functions (lib/src/ffi/splitz_native.dart):
 // the constants below fail to compile if the binding's shape changes. It
-// refuses what tor_http refuses for scheme and method (check_request in
-// native/src/tor.rs) and answers NotStarted before a start, as the library
-// does.
+// refuses what tor_http refuses for scheme, method and body size
+// (check_request in native/src/tor.rs) and answers NotStarted before a
+// start, as the library does.
 import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
@@ -20,6 +20,7 @@ import 'package:splitz_app/src/ffi/splitz_native.dart'
         TorErrorExceptionHttp,
         TorErrorExceptionNotStarted,
         TorErrorExceptionRefused,
+        TorErrorExceptionTooLarge,
         TorHeader,
         TorRequest,
         TorResponse,
@@ -31,6 +32,9 @@ import 'package:splitz_host/splitz_host.dart' show HttpSplitsRelay;
 const TorHttp bindingHttp = native.torHttp;
 const TorStart bindingStart = native.torStart;
 const TorStatusOf bindingStatus = native.torStatus;
+
+/// The largest request body tor_http sends (`MAX_BODY` in native/src/tor.rs).
+const torMaxBody = 16 * 1024 * 1024;
 
 class Sent {
   Sent(this.method, this.url, this.headers, this.body, [this.circuit = '']);
@@ -57,6 +61,7 @@ class FakeTor {
     if (!url.startsWith('https://')) {
       throw const TorErrorExceptionRefused(detail: 'https only');
     }
+    if (body.length > torMaxBody) throw const TorErrorExceptionTooLarge();
     if (status != TorStatus.ready) throw const TorErrorExceptionNotStarted();
     sent.add(Sent(method, url, headers, body, r.circuit));
     final a = answers.isEmpty ? ok('') : answers.removeAt(0);
@@ -132,6 +137,29 @@ void main() {
       expect(byChannel[one], {'/c/$one'});
       expect(byChannel[two], {'/c/$two'});
       expect([for (final s in tor.sent) if (s.circuit == '/c/$one') s.method], containsAll(['GET', 'POST']));
+    });
+
+    test('every push body the bill relay builds is one the route carries', () async {
+      final tor = FakeTor()..status = TorStatus.ready;
+      final route = tor.route();
+      final url = Uri.parse('https://bills.example/c/${'1' * 64}');
+      // A log of about 39 MB at the blob ceiling: several bodies, each with
+      // the longest stamp a push carries.
+      final blobs = [
+        for (var i = 0; i < 600; i++)
+          '${i.toString().padLeft(5, '0')}${'b' * (HttpSplitsRelay.maxBlobChars - 5)}',
+      ];
+      for (final body in HttpSplitsRelay.pushBodies(blobs)) {
+        final batch = (jsonDecode(body) as Map)['blobs'] as List;
+        final stamped = jsonEncode({'blobs': batch, 'work': '9' * 20});
+        await route.post(url, body: stamped);
+      }
+      expect(tor.sent, hasLength(greaterThan(2)));
+      // One byte past the route's cap is refused, so the check above is live.
+      await expectLater(
+        route.post(url, body: 'x' * (torMaxBody + 1)),
+        throwsA(isA<http.ClientException>().having((e) => e.message, 'message', contains('TooLarge'))),
+      );
     });
 
     test('over a plain client the bill relay sends as before', () async {

@@ -208,9 +208,11 @@ class HttpSplitsRelay implements SplitsRelay {
     }
   }
 
-  /// A push body longer than this, in UTF-8 bytes, is refused by the server,
-  /// so a push is split into requests that each fit. Mirrored by the server.
-  static const int maxBodyBytes = 32 * 1024 * 1024;
+  /// The longest push body sent, in UTF-8 bytes: a push is split into
+  /// requests that each fit. A relay takes up to 32 MiB (§15.5); 16 MiB is
+  /// the most the app's Tor route carries in one request (`MAX_BODY` in
+  /// app/native/src/tor.rs), so every body this builds reaches the relay.
+  static const int maxBodyBytes = 16 * 1024 * 1024;
 
   /// The bytes a body keeps free for its stamp: `,"work":"`, at most 20
   /// digits, and `"`.
