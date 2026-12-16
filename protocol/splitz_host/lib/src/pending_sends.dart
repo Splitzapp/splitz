@@ -361,7 +361,8 @@ class PendingSends {
   /// transaction are left out: a second record under one payment id is a
   /// duplicate the fold sets aside.
   ///
-  /// [txid] is trimmed and lower-cased. Throws [Unrecordable] when it is not
+  /// [txid] is trimmed of Unicode White_Space and its ASCII letters
+  /// lower-cased; nothing else is folded, as the Rust host folds it. Throws [Unrecordable] when it is not
   /// 64 hexadecimal digits, when [send] is [PendingSend.damaged] or carries
   /// nothing, and when it was a swap's deposit.
   Future<List<Map<String, dynamic>>> recordsFor(
@@ -370,7 +371,7 @@ class PendingSends {
     PendingSend send,
     String txid,
   ) async {
-    final id = txid.trim().toLowerCase();
+    final id = _asciiLower(_trimWhiteSpace(txid));
     if (!RegExp(r'^[0-9a-f]{64}$').hasMatch(id)) {
       throw const Unrecordable(UnrecordableReason.notATransactionId);
     }
@@ -580,3 +581,34 @@ OwnPaymentWithdrawal? ownPaymentWithdrawalRefusal(
     TransactionState.expired || null => null,
   };
 }
+
+/// [text] without leading and trailing Unicode White_Space — the set Rust's
+/// `str::trim` removes. Dart's `trim` also removes U+FEFF, which is not
+/// White_Space.
+String _trimWhiteSpace(String text) {
+  bool space(int r) =>
+      (r >= 0x09 && r <= 0x0D) ||
+      r == 0x20 ||
+      r == 0x85 ||
+      r == 0xA0 ||
+      r == 0x1680 ||
+      (r >= 0x2000 && r <= 0x200A) ||
+      r == 0x2028 ||
+      r == 0x2029 ||
+      r == 0x202F ||
+      r == 0x205F ||
+      r == 0x3000;
+  var start = 0, end = text.length;
+  while (start < end && space(text.codeUnitAt(start))) {
+    start++;
+  }
+  while (end > start && space(text.codeUnitAt(end - 1))) {
+    end--;
+  }
+  return text.substring(start, end);
+}
+
+/// [text] with A-Z lower-cased and every other character as it is.
+String _asciiLower(String text) => String.fromCharCodes([
+  for (final c in text.codeUnits) c >= 0x41 && c <= 0x5A ? c + 0x20 : c,
+]);

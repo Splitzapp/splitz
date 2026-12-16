@@ -276,6 +276,34 @@ void main() {
       expect(payment.to, 'ben');
     });
 
+    Future<Object?> outcome(String txid) async {
+      final b = bill();
+      try {
+        return (await PendingSends(
+          InMemoryBillStorage(),
+        ).recordsFor(b.ana, b.log, _send(), txid)).length;
+      } on Unrecordable catch (e) {
+        return e.reason;
+      }
+    }
+
+    test(
+      'a txid is trimmed of White_Space, as the Rust host trims it',
+      () async {
+        expect(await outcome('\u3000\u00A0$_txid\n'), 1);
+        expect(await outcome(' ${_txid.toUpperCase()}\u2029'), 1);
+        // U+FEFF is not White_Space: kept, and the text is no txid.
+        expect(
+          await outcome('\uFEFF$_txid'),
+          UnrecordableReason.notATransactionId,
+        );
+        expect(
+          await outcome('$_txid\uFEFF'),
+          UnrecordableReason.notATransactionId,
+        );
+      },
+    );
+
     test('does not record a recipient twice', () async {
       final b = bill();
       final sends = PendingSends(InMemoryBillStorage());
@@ -347,6 +375,29 @@ void main() {
         ),
       );
     });
+  });
+
+  test('a null sent reads as an absent one; a wrong-typed one does not', () {
+    final written = _send().toJson()..remove('sent');
+    final absent = PendingSend.fromJson(written)!;
+    expect(absent.sent, isEmpty);
+    final nulled = PendingSend.fromJson({...written, 'sent': null});
+    expect(nulled?.toJson(), absent.toJson());
+    expect(PendingSend.fromJson({...written, 'sent': 'x'}), isNull);
+    expect(
+      PendingSend.fromJson({
+        ...written,
+        'sent': {'ben': 1.5},
+      }),
+      isNull,
+    );
+    expect(
+      PendingSend.fromJson({
+        ...written,
+        'sent': {'ben': 7},
+      })?.sent,
+      {'ben': 7},
+    );
   });
 
   test('a note reads back as it was written', () {

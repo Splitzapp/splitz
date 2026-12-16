@@ -233,7 +233,6 @@ impl PendingSend {
                 .map(|(k, v)| Some((k.clone(), v.as_i64()?)))
                 .collect()
         };
-        let empty = Value::Object(Map::new());
         let rate = match raw.get("rate") {
             None | Some(Value::Null) => None,
             Some(r) => Some(decode_rate(r).ok()?),
@@ -255,7 +254,11 @@ impl PendingSend {
             uri,
             carried: ints(raw.get("carried"))?,
             at: text("at")?,
-            sent: ints(Some(raw.get("sent").unwrap_or(&empty)))?,
+            // Absent and null are alike, as for every optional field here.
+            sent: match raw.get("sent") {
+                None | Some(Value::Null) => BTreeMap::new(),
+                Some(sent) => ints(Some(sent))?,
+            },
             rate,
             swap,
             zatoshi,

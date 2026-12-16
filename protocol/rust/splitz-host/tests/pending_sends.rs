@@ -349,6 +349,51 @@ fn refuses_what_cannot_be_recorded() {
 }
 
 #[test]
+fn a_null_sent_reads_as_an_absent_one_and_a_wrong_typed_one_does_not() {
+    let mut written = send("b1").to_json();
+    written.as_object_mut().unwrap().remove("sent");
+    let absent = PendingSend::from_json(&written).expect("reads");
+    assert!(absent.sent.is_empty());
+    let with = |sent: serde_json::Value| {
+        let mut raw = written.clone();
+        raw["sent"] = sent;
+        PendingSend::from_json(&raw)
+    };
+    assert_eq!(with(serde_json::Value::Null), Some(absent));
+    assert_eq!(with(serde_json::json!("x")), None);
+    assert_eq!(with(serde_json::json!({"ben": 1.5})), None);
+    assert_eq!(
+        with(serde_json::json!({"ben": 7})).map(|s| s.sent),
+        Some(BTreeMap::from([("ben".to_owned(), 7)]))
+    );
+}
+
+#[test]
+fn a_txid_is_trimmed_of_white_space_and_not_of_u_feff() {
+    let outcome = |txid: &str| {
+        let ana = FakeWallet::new("ana", Some("u1ana"));
+        let ben = FakeWallet::new("ben", None);
+        let host = WalletBillHost::new(&ana);
+        let mut log = BillLog::with_entries(&host, bill(&ana, &ben));
+        let storage = InMemoryBillStorage::default();
+        let outcome = PendingSends::new(&storage)
+            .records_for(&host, &mut log, &send("b1"), txid)
+            .map(|r| r.len());
+        outcome
+    };
+    assert_eq!(outcome(&format!("\u{3000}\u{A0}{TXID}\n")), Ok(1));
+    assert_eq!(outcome(&format!(" {}\u{2029}", TXID.to_uppercase())), Ok(1));
+    assert_eq!(
+        outcome(&format!("\u{FEFF}{TXID}")),
+        Err(Unrecordable::NotATransactionId)
+    );
+    assert_eq!(
+        outcome(&format!("{TXID}\u{FEFF}")),
+        Err(Unrecordable::NotATransactionId)
+    );
+}
+
+#[test]
 fn a_note_reads_back_as_it_was_written() {
     let written = send("b1").sent_as(Some(TXID));
     let back = PendingSend::from_json(&written.to_json()).expect("reads back");
