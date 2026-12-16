@@ -57,15 +57,19 @@ void main() {
 
   final channel = 'a' * 64;
 
+  /// A blob of the shortest length a relay takes (§15.5): [tag], then `A`s.
+  String frame(String tag) =>
+      tag + 'A' * (HttpSplitsRelay.minBlobChars - tag.length);
+
   test('what one device pushes, another fetches', () async {
     expect(await relay.fetch(channel), isEmpty);
-    await relay.push(channel, ['blob-one', 'blob-two']);
-    expect(await relay.fetch(channel), ['blob-one', 'blob-two']);
+    await relay.push(channel, [frame('blob-one'), frame('blob-two')]);
+    expect(await relay.fetch(channel), [frame('blob-one'), frame('blob-two')]);
   });
 
   test('a push that repeats itself adds nothing', () async {
     final before = await relay.fetch(channel);
-    await relay.push(channel, ['blob-one']);
+    await relay.push(channel, [frame('blob-one')]);
     expect(
       await relay.fetch(channel),
       before,
@@ -91,6 +95,45 @@ void main() {
     );
     expect(jsonDecode(body)['ok'], isNot(true));
     expect(await relay.fetch(channel), isNot(contains(startsWith('xxx'))));
+  });
+
+  test('the server keeps the shortest blob the client keeps', () async {
+    // Reach past the client, which refuses these before sending.
+    final io = _io();
+    // §15.5: 55 characters, the 41 bytes of the shortest frame.
+    final short = 'S' * 54;
+    for (final blobs in [
+      [short],
+      [frame('good'), short],
+      [''],
+    ]) {
+      final chars = blobs.fold<int>(0, (n, b) => n + b.length);
+      final body = await io.post(
+        Uri.parse('${relay.origin}/c/$channel'),
+        jsonEncode({
+          'blobs': blobs,
+          'work': await relayWorkStamp(
+            channel,
+            blobs,
+            relayWorkBits(chars, blobs.length),
+          ),
+        }),
+      );
+      expect(jsonDecode(body), {'error': 'not a push'}, reason: '$blobs');
+    }
+    expect(await relay.fetch(channel), isNot(contains(frame('good'))));
+    await expectLater(
+      relay.push(channel, [short]),
+      throwsA(
+        isA<SplitsRelayException>().having(
+          (e) => e.isTransient,
+          'isTransient',
+          isFalse,
+        ),
+      ),
+    );
+    await relay.push(channel, [frame('good')]);
+    expect(await relay.fetch(channel), contains(frame('good')));
   });
 
   test('a path that is not a channel is refused', () async {
@@ -141,7 +184,7 @@ void main() {
           origin: Uri.parse('http://127.0.0.1:${first.port}'),
           post: io.post,
           get: io.get,
-        ).push('d' * 64, ['kept']);
+        ).push('d' * 64, [frame('kept')]);
       } finally {
         first.process.kill();
         await first.process.exitCode;
@@ -160,7 +203,7 @@ void main() {
 
     test('carries what was pushed across a restart', () async {
       final file = '${dir.path}/state.json';
-      expect(await pushThenRestart(['--state-file', file]), ['kept']);
+      expect(await pushThenRestart(['--state-file', file]), [frame('kept')]);
     });
 
     test('without one, a restart forgets', () async {
@@ -194,7 +237,10 @@ void main() {
     late Uri origin;
 
     setUpAll(() async {
-      final up = await _relay(['--max-body', '1000', '--max-held', '30']);
+      // Two of the shortest blobs hold 110 of 400, so the base the relay
+      // asks stays at 18 and a push stamps quickly; a 300-character blob
+      // then crosses the bound.
+      final up = await _relay(['--max-body', '1000', '--max-held', '400']);
       small = up.process;
       origin = Uri.parse('http://127.0.0.1:${up.port}/c/${'c' * 64}');
     });
@@ -225,22 +271,22 @@ void main() {
       final work = await relayWorkStamp(
         origin.pathSegments.last,
         blobs,
-        relayWorkBits(chars, base: base),
+        relayWorkBits(chars, blobs.length, base: base),
       );
       return post(jsonEncode({'blobs': blobs, 'work': work}));
     }
 
     test('a push under both bounds is stored', () async {
-      expect((await push(['0123456789'])).$1, 200);
-      expect((await push(['abcdefghij'])).$1, 200);
+      expect((await push([frame('0123456789')])).$1, 200);
+      expect((await push([frame('abcdefghij')])).$1, 200);
     });
 
     test(
       'a push that would cross what the relay holds is refused whole',
       () async {
-        final (status, _) = await push(['ABCDEFGHIJK', 'z']);
+        final (status, _) = await push(['ABCDEFGHIJK'.padRight(300, 'z')]);
         expect(status, 507);
-        final (_, held) = await push(['0123456789']);
+        final (_, held) = await push([frame('0123456789')]);
         expect(
           jsonDecode(held)['ok'],
           isTrue,

@@ -307,6 +307,51 @@ void main() {
     );
   });
 
+  test('a blob no relay takes is refused before it is sent', () async {
+    final sent = <String>[];
+    final watched = HttpSplitsRelay(
+      origin: Uri.parse('https://relay.example'),
+      post: (url, body) async {
+        sent.add(body);
+        return '{"ok":true}';
+      },
+      get: (url) async => '{"blobs":[]}',
+    );
+    // §15.5: 55 characters, the 41 bytes of the shortest frame.
+    const min = 55;
+    final good = 'G' * min;
+    for (final bad in [
+      'A' * (min - 1),
+      '',
+      '${'A' * min}=',
+      '${'A' * min} ',
+      '${'A' * min}é',
+    ]) {
+      for (final blobs in [
+        [bad],
+        [good, bad],
+      ]) {
+        await expectLater(
+          () => watched.push(SplitsChannel.forBill('b1'), blobs),
+          throwsA(
+            isA<SplitsRelayException>().having(
+              (e) => e.isTransient,
+              'isTransient',
+              isFalse,
+            ),
+          ),
+          reason: bad,
+        );
+      }
+    }
+    expect(sent, isEmpty, reason: 'nothing was sent');
+    // At the bound, and every base64url character, still goes.
+    const every =
+        'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
+    await watched.push(SplitsChannel.forBill('b1'), [good, every]);
+    expect(jsonDecode(sent.single)['blobs'], [good, every]);
+  });
+
   test('an origin carrying a query or a fragment is refused', () {
     // The channel is appended to the path. An origin carrying either would put
     // it after them, addressing something else entirely.

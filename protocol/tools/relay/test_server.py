@@ -22,6 +22,11 @@ import server  # noqa: E402
 CH = "a" * 64
 
 
+def frame(tag):
+    """A blob of the shortest length a relay takes: `tag`, then `A`s."""
+    return tag + "A" * (server.MIN_BLOB_CHARS - len(tag))
+
+
 def stamp(channel, blobs, bits):
     """The first nonce from zero whose stamp has `bits` leading zero bits."""
     n = 0
@@ -136,8 +141,8 @@ def a_stop_by_any_signal_keeps_the_last_push():
                 origin = relay.stdout.readline().split()[-1]
                 push = urllib.request.Request(
                     f"{origin}/c/{CH}",
-                    data=json.dumps({"blobs": [stop.name],
-                                     "work": stamp(CH, [stop.name], 16)}).encode(),
+                    data=json.dumps({"blobs": [frame(stop.name)],
+                                     "work": stamp(CH, [frame(stop.name)], 16)}).encode(),
                     method="POST",
                 )
                 with urllib.request.urlopen(push, timeout=10) as answer:
@@ -158,7 +163,7 @@ def a_stop_by_any_signal_keeps_the_last_push():
                 relay.stdout.close()
                 relay.stderr.close()
             with open(state, encoding="utf-8") as f:
-                assert json.load(f) == {CH: [stop.name]}, stop.name
+                assert json.load(f) == {CH: [frame(stop.name)]}, stop.name
 
 
 def a_push_carries_enough_work():
@@ -171,8 +176,18 @@ def a_push_carries_enough_work():
     assert server.work_done(CH, ["x"], "75445") == 15
     # One list of blobs re-split into another is another stamp.
     assert server.work_done(CH, ["a", "b"], stamp(CH, ["a\nb"], 16)) < 16
-    assert server.work_bits(0, 16) == 16 and server.work_bits(1024, 16) == 16
-    assert server.work_bits(1025, 16) == 17 and server.work_bits(2049, 16) == 18
+    assert server.work_bits(0, 1, 16) == 16 and server.work_bits(1024, 1, 16) == 16
+    assert server.work_bits(1025, 1, 16) == 17 and server.work_bits(2049, 1, 16) == 18
+    # A blob is a unit however short; characters past the blobs' units set
+    # the bits as before. Pinned alike in splitz-host's relay_work tests.
+    assert [server.work_bits(c, n, 16) for c, n in
+            ((0, 0), (55, 1), (110, 2), (165, 3), (220, 4), (275, 5))] == [16, 16, 17, 18, 18, 19]
+    assert server.work_bits(2840, 2, 16) == 18
+    assert stamp(CH, ["x" * 55], 16) == "2534"
+    assert stamp(CH, ["d" * 55], 16) == "154370"
+    assert stamp(CH, ["d" * 55], 17) == "200972"
+    assert stamp(CH, ["a" * 55, "b" * 55], 16) == "52630"
+    assert stamp(CH, ["a" * 55, "b" * 55], 17) == "225636"
     assert server.work_base(0, 512) == 16 and server.work_base(256, 512) == 20
     assert server.work_base(511, 512) == 23
     assert server.NONCE.fullmatch("568171") and not server.NONCE.fullmatch("568171\n")
@@ -198,22 +213,32 @@ def a_push_carries_enough_work():
         try:
             origin = relay.stdout.readline().split()[-1]
             if legacy:
-                assert post(origin, {"blobs": ["old"]})[0] == 200
+                assert post(origin, {"blobs": [frame("old")]})[0] == 200
+                # The shortest blob is the rule for an unstamped push too.
+                assert post(origin, {"blobs": [frame("old")[1:]]})[0] == 400
                 continue
-            assert post(origin, {"blobs": ["u"]}) == (
+            u, s, r, x = frame("u"), frame("s"), frame("r"), frame("x")
+            assert post(origin, {"blobs": [u]}) == (
                 428, {"error": "a push carries work", "work": 16})
-            assert post(origin, {"blobs": ["s"], "work": short_stamp(CH, ["s"], 16)})[0] == 428
-            assert post(origin, {"blobs": ["r"], "work": stamp(CH, ["x"], 16)})[0] == 428
-            assert post(origin, {"blobs": ["x"], "work": "abc"})[0] == 400
-            assert post(origin, {"blobs": ["x"], "work": 127719})[0] == 400
-            assert post(origin, {"blobs": ["x"], "work": None})[0] == 400
+            assert post(origin, {"blobs": [s], "work": short_stamp(CH, [s], 16)})[0] == 428
+            assert post(origin, {"blobs": [r], "work": stamp(CH, [x], 16)})[0] == 428
+            assert post(origin, {"blobs": [x], "work": "abc"})[0] == 400
+            assert post(origin, {"blobs": [x], "work": 2534})[0] == 400
+            assert post(origin, {"blobs": [x], "work": None})[0] == 400
             # A nonce or a channel is read whole: a trailing newline is not one.
-            assert post(origin, {"blobs": ["x"], "work": stamp(CH, ["x"], 16) + "\n"})[0] == 400
-            # A blob is base64url with no padding; anything else is no client's.
-            for junk in ("a=", "a b", "é", "\U0001F600", ""):
-                assert post(origin, {"blobs": [junk], "work": stamp(CH, [junk], 16)})[0] == 400, junk
-            assert post(origin, {"blobs": ["x"], "work": stamp(CH, ["x"], 16)}) == (
+            assert post(origin, {"blobs": [x], "work": stamp(CH, [x], 16) + "\n"})[0] == 400
+            # A blob is base64url with no padding and at least the shortest
+            # frame; anything else is no client's, alone or beside a good one.
+            for junk in ("a=", "a b", "é", "\U0001F600", "", "x" * 54,
+                         x + "=", x + " ", x + "é"):
+                for blobs in ([junk], [x, junk]):
+                    assert post(origin, {"blobs": blobs, "work": stamp(CH, blobs, 17)})[0] == 400, junk
+            assert post(origin, {"blobs": [x], "work": stamp(CH, [x], 16)}) == (
                 200, {"ok": True})
+            # Two shortest blobs are two units: 16 bits is short, 17 holds.
+            two = [frame("one"), frame("two")]
+            assert post(origin, {"blobs": two, "work": short_stamp(CH, two, 17)})[0] == 428
+            assert post(origin, {"blobs": two, "work": stamp(CH, two, 17)}) == (200, {"ok": True})
             big = ["b" * 2049]
             assert post(origin, {"blobs": big, "work": short_stamp(CH, big, 18)})[0] == 428
             assert post(origin, {"blobs": big, "work": stamp(CH, big, 18)})[0] == 200
@@ -263,7 +288,7 @@ def a_body_is_framed_by_digits():
         # Nothing refused above was stored.
         with urllib.request.urlopen(f"{origin}/c/{CH}", timeout=10) as answer:
             assert json.load(answer) == {"blobs": []}
-        ok = body(["x"])
+        ok = body([frame("x")])
         assert raw(f"Content-Length: {len(ok)}\r\n", ok) == 200
         assert raw("Transfer-Encoding: chunked\r\n", chunked(ok, b"%x" % len(ok))) == 200
         assert raw("Transfer-Encoding: chunked\r\n", chunked(ok, b"%X;ext=1" % len(ok))) == 200

@@ -7,6 +7,14 @@ use splitz_host::{
     UnconfiguredSplitsRelay,
 };
 
+/// A channel: 64 lower-case hex digits, as a bill's is.
+const CH: &str = "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc";
+
+/// A blob of the shortest length a relay takes (§15.5): `tag`, then `A`s.
+fn frame(tag: &str) -> String {
+    format!("{tag}{}", "A".repeat(HttpSplitsRelay::MIN_BLOB_CHARS.saturating_sub(tag.len())))
+}
+
 /// A relay server that answers from memory and records what it was asked.
 #[derive(Default)]
 struct FakeServer {
@@ -75,7 +83,7 @@ fn the_relay_never_sees_the_bill_id_only_its_hash() {
     let relay = HttpSplitsRelay::new("https://relay.example", &server).unwrap();
     let bill_id = "a-bill-anyone-who-scanned-the-code-knows";
     let channel = channel_for_bill(bill_id);
-    relay.push(&channel, &["blob-1".to_owned()]).unwrap();
+    relay.push(&channel, &[frame("blob-1")]).unwrap();
     let asked = server.urls.borrow().join(" ");
     assert!(
         !asked.contains(bill_id),
@@ -91,12 +99,9 @@ fn pushing_the_same_blob_twice_stores_one_copy() {
     // everything; §15.5 makes push idempotent.
     let server = FakeServer::default();
     let relay = HttpSplitsRelay::new("https://relay.example", &server).unwrap();
-    relay.push("ch", &["a".to_owned(), "b".to_owned()]).unwrap();
-    relay.push("ch", &["a".to_owned(), "b".to_owned()]).unwrap();
-    assert_eq!(
-        relay.fetch("ch").unwrap(),
-        vec!["a".to_owned(), "b".to_owned()]
-    );
+    relay.push(CH, &[frame("a"), frame("b")]).unwrap();
+    relay.push(CH, &[frame("a"), frame("b")]).unwrap();
+    assert_eq!(relay.fetch(CH).unwrap(), vec![frame("a"), frame("b")]);
 }
 
 #[test]
@@ -106,14 +111,14 @@ fn a_relay_that_is_not_there_is_reported_not_swallowed() {
         ..Default::default()
     };
     let relay = HttpSplitsRelay::new("https://relay.example", &server).unwrap();
-    match relay.push("ch", &["a".to_owned()]) {
+    match relay.push(CH, &[frame("a")]) {
         Err(HostError::Relay { message, transient }) => {
             assert!(message.contains("Could not reach the relay"));
             assert!(transient, "a connection may come back");
         }
         other => panic!("expected a relay refusal, got {other:?}"),
     }
-    assert!(relay.fetch("ch").is_err());
+    assert!(relay.fetch(CH).is_err());
 }
 
 #[test]
@@ -124,7 +129,7 @@ fn an_answer_that_is_not_a_channel_is_refused() {
             ..Default::default()
         };
         let relay = HttpSplitsRelay::new("https://relay.example", &server).unwrap();
-        assert!(relay.fetch("ch").is_err(), "answer {answer:?}");
+        assert!(relay.fetch(CH).is_err(), "answer {answer:?}");
     }
 }
 
@@ -153,7 +158,7 @@ fn a_blob_over_the_cap_is_refused_before_it_is_sent() {
     let server = FakeServer::default();
     let relay = HttpSplitsRelay::new("https://relay.example", &server).unwrap();
     let too_big = "A".repeat(HttpSplitsRelay::MAX_BLOB_CHARS + 1);
-    match relay.push("ch", &[too_big]) {
+    match relay.push(CH, &[too_big]) {
         Err(HostError::Relay { transient, .. }) => {
             assert!(!transient, "a blob that is too big stays too big")
         }
@@ -163,10 +168,42 @@ fn a_blob_over_the_cap_is_refused_before_it_is_sent() {
 }
 
 #[test]
+fn a_blob_no_relay_takes_is_refused_before_it_is_sent() {
+    // §15.5: 55 characters, the 41 bytes of the shortest frame.
+    let short = "A".repeat(54);
+    let padded = format!("{}=", "A".repeat(55));
+    let spaced = format!("{} ", "A".repeat(55));
+    let accented = format!("{}é", "A".repeat(55));
+    for bad in [short, String::new(), padded, spaced, accented] {
+        let server = FakeServer::default();
+        let relay = HttpSplitsRelay::new("https://relay.example", &server).unwrap();
+        // Alone, and after a good blob: one bad blob refuses the whole push.
+        for push in [vec![bad.clone()], vec![frame("ok"), bad.clone()]] {
+            assert!(
+                matches!(relay.push(CH, &push), Err(HostError::Relay { transient: false, .. })),
+                "{bad:?}"
+            );
+        }
+        assert!(matches!(
+            HttpSplitsRelay::push_body(CH, &[bad.clone()], 16),
+            Err(HostError::Relay { transient: false, .. })
+        ));
+        assert!(server.urls.borrow().is_empty(), "nothing was sent for {bad:?}");
+    }
+    // At the bound, and every base64url character, still goes.
+    let server = FakeServer::default();
+    let relay = HttpSplitsRelay::new("https://relay.example", &server).unwrap();
+    let every = format!("{}-_", ('A'..='Z').chain('a'..='z').chain('0'..='9').collect::<String>());
+    let least = "A".repeat(55);
+    relay.push(CH, &[least.clone(), every.clone()]).unwrap();
+    assert_eq!(relay.fetch(CH).unwrap(), vec![least, every]);
+}
+
+#[test]
 fn a_channel_nobody_has_pushed_to_is_empty_not_an_error() {
     let server = FakeServer::default();
     let relay = HttpSplitsRelay::new("https://relay.example", &server).unwrap();
-    assert!(relay.fetch("ch").unwrap().is_empty());
+    assert!(relay.fetch(CH).unwrap().is_empty());
 }
 
 #[test]
@@ -227,19 +264,20 @@ fn the_wire_a_foreign_client_speaks_is_the_one_this_client_speaks() {
     ));
     let channel = "a".repeat(64);
     assert_eq!(HttpSplitsRelay::push_body(&channel, &[], 16).unwrap(), None);
-    let two = ["a".to_owned(), "b".to_owned()];
+    let two = [frame("a"), frame("b")];
     let body: serde_json::Value = serde_json::from_str(
         &HttpSplitsRelay::push_body(&channel, &two, 16)
             .unwrap()
             .unwrap(),
     )
     .unwrap();
-    assert_eq!(body["blobs"], serde_json::json!(["a", "b"]));
+    assert_eq!(body["blobs"], serde_json::json!(two));
+    // Two blobs are two units: one bit over the base.
     assert!(splitz_host::relay_work_holds(
         &channel,
         &two,
         body["work"].as_str().unwrap(),
-        16
+        17
     ));
     // Bodies tools/relay/server.py answers with, a refusal's status aside.
     assert!(HttpSplitsRelay::push_answer(r#"{"ok": true}"#).is_ok());

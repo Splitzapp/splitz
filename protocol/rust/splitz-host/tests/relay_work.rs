@@ -15,6 +15,11 @@ fn blobs(of: &[&str]) -> Vec<String> {
     of.iter().map(|s| s.to_string()).collect()
 }
 
+/// A blob of the shortest length a relay takes (§15.5), all `c`.
+fn frame(c: char) -> String {
+    c.to_string().repeat(HttpSplitsRelay::MIN_BLOB_CHARS)
+}
+
 #[test]
 fn the_stamp_is_the_one_tools_relay_test_server_pins() {
     assert_eq!(relay_work_stamp(CHANNEL, &blobs(&["x"]), 16), "127719");
@@ -33,10 +38,22 @@ fn the_stamp_is_the_one_tools_relay_test_server_pins() {
 fn the_bits_grow_with_the_units_a_push_carries() {
     let bits: Vec<u32> = [0, 1, 1024, 1025, 2048, 2049, 65536, 65537]
         .iter()
-        .map(|&c| relay_work_bits(c, 16))
+        .map(|&c| relay_work_bits(c, 1, 16))
         .collect();
     assert_eq!(bits, [16, 16, 16, 17, 17, 18, 22, 23]);
-    assert_eq!(relay_work_bits(1, 20), 20);
+    assert_eq!(relay_work_bits(1, 1, 20), 20);
+    // A blob is a unit however short: blobs past the characters' units set
+    // the bits, and characters past the blobs' do (tools/relay/server.py
+    // pins the same figures).
+    let by_count: Vec<u32> = [(0, 0), (55, 1), (110, 2), (165, 3), (220, 4), (275, 5)]
+        .iter()
+        .map(|&(c, n)| relay_work_bits(c, n, 16))
+        .collect();
+    assert_eq!(by_count, [16, 16, 17, 18, 18, 19]);
+    assert_eq!(relay_work_bits(2049, 1, 16), 18);
+    // Two version 2 frames of 1420 characters: three units by characters.
+    assert_eq!(relay_work_bits(2840, 2, 16), 18);
+    assert_eq!(relay_work_bits(100 * 1420, 100, 16), relay_work_bits(100 * 1420, 1, 16));
     assert_eq!(leading_zero_bits(&[0, 0x0f]), 12);
     assert_eq!(leading_zero_bits(&[0x80]), 0);
     assert_eq!(leading_zero_bits(&[0, 0]), 16);
@@ -65,7 +82,9 @@ impl HttpTransport for Asking {
         let channel = url.rsplit('/').next().unwrap();
         let ok = push["work"]
             .as_str()
-            .is_some_and(|w| relay_work_holds(channel, &blobs, w, relay_work_bits(chars, base)));
+            .is_some_and(|w| {
+                relay_work_holds(channel, &blobs, w, relay_work_bits(chars, blobs.len(), base))
+            });
         Ok(if ok {
             json!({"ok": true})
         } else {
@@ -85,7 +104,9 @@ fn pushed(asks: Vec<u32>) -> (bool, Vec<Value>) {
         seen: RefCell::new(Vec::new()),
     };
     let relay = HttpSplitsRelay::new("https://relay.test", &transport).unwrap();
-    let ok = relay.push(CHANNEL, &blobs(&["x"])).is_ok();
+    // Its first 16-bit stamp has exactly 16 bits, and its first 17-bit one
+    // exactly 17, so a relay asking more refuses each.
+    let ok = relay.push(CHANNEL, &[frame('d')]).is_ok();
     (ok, transport.seen.into_inner())
 }
 
@@ -93,7 +114,8 @@ fn pushed(asks: Vec<u32>) -> (bool, Vec<Value>) {
 fn a_push_carries_a_stamp_at_the_base() {
     let (ok, seen) = pushed(vec![16]);
     assert!(ok);
-    assert_eq!(seen, [json!({"blobs": ["x"], "work": "127719"})]);
+    // tools/relay/server.py's work_done finds the same first nonce.
+    assert_eq!(seen, [json!({"blobs": [frame('d')], "work": "154370"})]);
 }
 
 #[test]
@@ -103,7 +125,7 @@ fn a_push_is_stamped_once_more_at_the_base_a_refusal_asks() {
     assert_eq!(seen.len(), 2);
     assert!(relay_work_holds(
         CHANNEL,
-        &blobs(&["x"]),
+        &[frame('d')],
         seen[1]["work"].as_str().unwrap(),
         18
     ));
@@ -139,9 +161,22 @@ fn the_most_a_relay_asks_is_read_and_one_more_is_not() {
 
 #[test]
 fn a_push_body_for_a_base_past_the_most_a_relay_asks_is_refused() {
-    let body = |base: u32| HttpSplitsRelay::push_body(CHANNEL, &blobs(&["x"]), base);
+    let body = |base: u32| HttpSplitsRelay::push_body(CHANNEL, &[frame('x')], base);
     assert!(body(RELAY_WORK_MAX_BASE + 1).is_err());
     assert!(body(u32::MAX).is_err());
     assert!(body(16).unwrap().is_some());
-    assert_eq!(relay_work_bits(1 << 20, u32::MAX), u32::MAX, "saturates");
+    assert_eq!(relay_work_bits(1 << 20, 1, u32::MAX), u32::MAX, "saturates");
+}
+
+#[test]
+fn a_push_of_two_short_blobs_is_stamped_for_two_units() {
+    let two = [frame('a'), frame('b')];
+    let body: Value =
+        serde_json::from_str(&HttpSplitsRelay::push_body(CHANNEL, &two, 16).unwrap().unwrap())
+            .unwrap();
+    let work = body["work"].as_str().unwrap();
+    // tools/relay/server.py: the first nonce with 17 bits for these two;
+    // the first with 16 is 52630, which has fewer than 17.
+    assert_eq!(work, "225636");
+    assert!(relay_work_holds(CHANNEL, &two, work, 17));
 }

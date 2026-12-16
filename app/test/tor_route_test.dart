@@ -26,6 +26,7 @@ import 'package:splitz_app/src/ffi/splitz_native.dart'
         TorStatus;
 import 'package:splitz_app/src/retry.dart';
 import 'package:splitz_app/src/tor_route.dart';
+import 'package:splitz_host/splitz_host.dart' show HttpSplitsRelay;
 
 const TorHttp bindingHttp = native.torHttp;
 const TorStart bindingStart = native.torStart;
@@ -118,17 +119,19 @@ void main() {
           // the answer is not a relay page
         }
       }
-      await attempt(() => relay.fetch('one'));
-      await attempt(() => relay.fetch('two'));
-      await attempt(() => relay.push('one', ['blob']));
+      final one = '1' * 64, two = '2' * 64;
+      await attempt(() => relay.fetch(one));
+      await attempt(() => relay.fetch(two));
+      await attempt(() => relay.push(one, ['b' * HttpSplitsRelay.minBlobChars]));
       final byChannel = <String, Set<String>>{};
       for (final s in tor.sent) {
         final channel = Uri.parse(s.url).pathSegments.last;
         (byChannel[channel] ??= {}).add(s.circuit);
       }
-      expect(byChannel.keys, containsAll(['one', 'two']));
-      expect(byChannel['one'], {'/c/one'});
-      expect(byChannel['two'], {'/c/two'});
+      expect(byChannel.keys, containsAll([one, two]));
+      expect(byChannel[one], {'/c/$one'});
+      expect(byChannel[two], {'/c/$two'});
+      expect([for (final s in tor.sent) if (s.circuit == '/c/$one') s.method], containsAll(['GET', 'POST']));
     });
 
     test('over a plain client the bill relay sends as before', () async {
@@ -139,11 +142,11 @@ void main() {
       });
       final relay = chooseBillRelay(defined: 'https://bills.example', client: plain, debug: false)!;
       try {
-        await relay.fetch('one');
+        await relay.fetch('1' * 64);
       } on Object {
         // empty answer
       }
-      expect(calls.single.path, '/c/one');
+      expect(calls.single.path, '/c/${'1' * 64}');
     });
   });
 

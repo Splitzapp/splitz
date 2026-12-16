@@ -31,12 +31,13 @@ stop() {
 }
 trap stop EXIT
 
-# Both local relays answer 16-byte pages, so every fetch the test makes spans
-# pages and the two are held to the same page edges.
-page=16
-# The Worker keeps 40-character segments, so the same tests cross segment
+# Both local relays answer 128-byte pages, two of the shortest blobs, so every
+# fetch the test makes spans pages and the two are held to the same page
+# edges.
+page=128
+# The Worker keeps 150-character segments, so the same tests cross segment
 # edges as well as page edges.
-segment=40
+segment=150
 origin_test() {
   (cd "$root/splitz_host" && SPLITZ_RELAY_ORIGIN="$1" SPLITZ_RELAY_PAGE_BYTES="${2:-}" \
     dart test test/relay_origin_test.dart)
@@ -76,7 +77,7 @@ echo "== the Worker at http://127.0.0.1:$port"
 origin_test "http://127.0.0.1:$port" "$page"
 # With LEGACY_UNSTAMPED off, a push with no work is 428 and names the base.
 unstamped="$(curl -s --max-time 30 -o /dev/stdout -w ' %{http_code}' -X POST \
-  --data '{"blobs":["x"]}' "http://127.0.0.1:$port/c/$(printf 'a%.0s' $(seq 64))")"
+  --data "{\"blobs\":[\"$(printf 'x%.0s' $(seq 55))\"]}" "http://127.0.0.1:$port/c/$(printf 'a%.0s' $(seq 64))")"
 echo "unstamped: $unstamped"
 [ "$unstamped" = '{"error":"a push carries work","work":16} 428' ] || exit 1
 # A chunked body carries no Content-Length; one past 32 MiB is still 413,
@@ -123,24 +124,24 @@ expect() { # what url want
 }
 push() { curl -s --max-time 30 -o /dev/null -w '%{http_code}' -X POST --data "$1" "http://127.0.0.1:$port/c/$2"; }
 serve "$old" old.log
-[ "$(push '{"blobs":["one_aaaaaaaaaaaaaaaaaaaaaaaaaa","two-bbbbbbbbbbbbbbbbbbbbbbbbbb"]}' "$chan_a")" = 200 ] || exit 1
-[ "$(push '{"blobs":["three_cccccccccccccccccccccccc"]}' "$chan_a")" = 200 ] || exit 1
-[ "$(push '{"blobs":["bee1","bee2","bee3"]}' "$chan_b")" = 200 ] || exit 1
+[ "$(push '{"blobs":["one_aaaaaaaaaaaaaaaaaaaaaaaaaa_________________________","two-bbbbbbbbbbbbbbbbbbbbbbbbbb_________________________"]}' "$chan_a")" = 200 ] || exit 1
+[ "$(push '{"blobs":["three_cccccccccccccccccccccccc_________________________"]}' "$chan_a")" = 200 ] || exit 1
+[ "$(push '{"blobs":["bee1___________________________________________________","bee2___________________________________________________","bee3___________________________________________________"]}' "$chan_b")" = 200 ] || exit 1
 pkill -f "wrangler.* dev --port $port" 2>/dev/null || true
 sleep 2
-a3='{"blobs":["one_aaaaaaaaaaaaaaaaaaaaaaaaaa","two-bbbbbbbbbbbbbbbbbbbbbbbbbb","three_cccccccccccccccccccccccc"]}'
-a4='{"blobs":["one_aaaaaaaaaaaaaaaaaaaaaaaaaa","two-bbbbbbbbbbbbbbbbbbbbbbbbbb","three_cccccccccccccccccccccccc","four_dddddddddddddddddddddddd"]}'
-b3='{"blobs":["bee1","bee2","bee3"]}'
+a3='{"blobs":["one_aaaaaaaaaaaaaaaaaaaaaaaaaa_________________________","two-bbbbbbbbbbbbbbbbbbbbbbbbbb_________________________","three_cccccccccccccccccccccccc_________________________"]}'
+a4='{"blobs":["one_aaaaaaaaaaaaaaaaaaaaaaaaaa_________________________","two-bbbbbbbbbbbbbbbbbbbbbbbbbb_________________________","three_cccccccccccccccccccccccc_________________________","four_dddddddddddddddddddddddd__________________________"]}'
+b3='{"blobs":["bee1___________________________________________________","bee2___________________________________________________","bee3___________________________________________________"]}'
 for round in migrated restarted; do
   serve "$here" "$round.log" --var "SEGMENT_CHARS:$segment"
   echo "== a pre-segment store, $round, at http://127.0.0.1:$port"
   if [ "$round" = migrated ]; then
     expect "a" "http://127.0.0.1:$port/c/$chan_a" "$a3"
-    expect "a from 2" "http://127.0.0.1:$port/c/$chan_a?from=2" '{"blobs":["three_cccccccccccccccccccccccc"]}'
-    [ "$(push '{"blobs":["four_dddddddddddddddddddddddd"]}' "$chan_a")" = 200 ] || exit 1
+    expect "a from 2" "http://127.0.0.1:$port/c/$chan_a?from=2" '{"blobs":["three_cccccccccccccccccccccccc_________________________"]}'
+    [ "$(push '{"blobs":["four_dddddddddddddddddddddddd__________________________"]}' "$chan_a")" = 200 ] || exit 1
   fi
   expect "a" "http://127.0.0.1:$port/c/$chan_a" "$a4"
-  expect "a from 3" "http://127.0.0.1:$port/c/$chan_a?from=3" '{"blobs":["four_dddddddddddddddddddddddd"]}'
+  expect "a from 3" "http://127.0.0.1:$port/c/$chan_a?from=3" '{"blobs":["four_dddddddddddddddddddddddd__________________________"]}'
   expect "b" "http://127.0.0.1:$port/c/$chan_b" "$b3"
   pkill -f "wrangler.* dev --port $port" 2>/dev/null || true
   sleep 2
@@ -157,13 +158,13 @@ cp "$here/wrangler.toml" "$seg_old/"
 chan_c="$(printf 'c%.0s' $(seq 64))"
 chan_d="$(printf 'd%.0s' $(seq 64))"
 serve "$seg_old" segold.log --var "SEGMENT_CHARS:$segment"
-[ "$(push '{"blobs":["cone_aaaaaaaaaaaaaaaaaaaaaaaaa","ctwo-bbbbbbbbbbbbbbbbbbbbbbbbb"]}' "$chan_c")" = 200 ] || exit 1
-[ "$(push '{"blobs":["cthree_ccccccccccccccccccccccc"]}' "$chan_c")" = 200 ] || exit 1
-[ "$(push '{"blobs":["dee1","dee2","dee3"]}' "$chan_d")" = 200 ] || exit 1
+[ "$(push '{"blobs":["cone_aaaaaaaaaaaaaaaaaaaaaaaaa_________________________","ctwo-bbbbbbbbbbbbbbbbbbbbbbbbb_________________________"]}' "$chan_c")" = 200 ] || exit 1
+[ "$(push '{"blobs":["cthree_ccccccccccccccccccccccc_________________________"]}' "$chan_c")" = 200 ] || exit 1
+[ "$(push '{"blobs":["dee1___________________________________________________","dee2___________________________________________________","dee3___________________________________________________"]}' "$chan_d")" = 200 ] || exit 1
 pkill -f "wrangler.* dev --port $port" 2>/dev/null || true
 sleep 2
-c3='{"blobs":["cone_aaaaaaaaaaaaaaaaaaaaaaaaa","ctwo-bbbbbbbbbbbbbbbbbbbbbbbbb","cthree_ccccccccccccccccccccccc"]}'
-c4='{"blobs":["cone_aaaaaaaaaaaaaaaaaaaaaaaaa","ctwo-bbbbbbbbbbbbbbbbbbbbbbbbb","cthree_ccccccccccccccccccccccc","cfour_dddddddddddddddddddddddd"]}'
+c3='{"blobs":["cone_aaaaaaaaaaaaaaaaaaaaaaaaa_________________________","ctwo-bbbbbbbbbbbbbbbbbbbbbbbbb_________________________","cthree_ccccccccccccccccccccccc_________________________"]}'
+c4='{"blobs":["cone_aaaaaaaaaaaaaaaaaaaaaaaaa_________________________","ctwo-bbbbbbbbbbbbbbbbbbbbbbbbb_________________________","cthree_ccccccccccccccccccccccc_________________________","cfour_dddddddddddddddddddddddd_________________________"]}'
 for round in indexed restarted; do
   serve "$here" "seg-$round.log" --var "SEGMENT_CHARS:$segment"
   echo "== a segmented store before the index, $round, at http://127.0.0.1:$port"
@@ -171,14 +172,14 @@ for round in indexed restarted; do
     expect "c" "http://127.0.0.1:$port/c/$chan_c" "$c3"
     [ "$(push "$c3" "$chan_c")" = 200 ] || exit 1
     expect "c after a repeat" "http://127.0.0.1:$port/c/$chan_c" "$c3"
-    [ "$(push '{"blobs":["ctwo-bbbbbbbbbbbbbbbbbbbbbbbbb","cfour_dddddddddddddddddddddddd","cfour_dddddddddddddddddddddddd"]}' "$chan_c")" = 200 ] || exit 1
+    [ "$(push '{"blobs":["ctwo-bbbbbbbbbbbbbbbbbbbbbbbbb_________________________","cfour_dddddddddddddddddddddddd_________________________","cfour_dddddddddddddddddddddddd_________________________"]}' "$chan_c")" = 200 ] || exit 1
   fi
   [ "$(push "$c4" "$chan_c")" = 200 ] || exit 1
   expect "c" "http://127.0.0.1:$port/c/$chan_c" "$c4"
-  expect "c from 3" "http://127.0.0.1:$port/c/$chan_c?from=3" '{"blobs":["cfour_dddddddddddddddddddddddd"]}'
+  expect "c from 3" "http://127.0.0.1:$port/c/$chan_c?from=3" '{"blobs":["cfour_dddddddddddddddddddddddd_________________________"]}'
   if [ "$round" = restarted ]; then
-    [ "$(push '{"blobs":["dee3","dee4","dee1"]}' "$chan_d")" = 200 ] || exit 1
-    expect "d" "http://127.0.0.1:$port/c/$chan_d" '{"blobs":["dee1","dee2","dee3","dee4"]}'
+    [ "$(push '{"blobs":["dee3___________________________________________________","dee4___________________________________________________","dee1___________________________________________________"]}' "$chan_d")" = 200 ] || exit 1
+    expect "d" "http://127.0.0.1:$port/c/$chan_d" '{"blobs":["dee1___________________________________________________","dee2___________________________________________________","dee3___________________________________________________","dee4___________________________________________________"]}'
   fi
   pkill -f "wrangler.* dev --port $port" 2>/dev/null || true
   sleep 2

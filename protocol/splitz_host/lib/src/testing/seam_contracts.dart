@@ -187,8 +187,10 @@ Future<List<SeamFinding>> checkSplitsRelay(
   final out = <SeamFinding>[];
   final channel = splitz.channelFor('splitz-contract-$runId');
   final other = splitz.channelFor('splitz-contract-$runId-other');
-  final one = 'contract-$runId-one';
-  final two = 'contract-$runId-two';
+  // 64 hex digits each: base64url, and past the shortest blob a relay takes
+  // (§15.5), so the rules run against a real relay too.
+  final one = splitz.channelFor('contract-$runId-one');
+  final two = splitz.channelFor('contract-$runId-two');
   await _run(
     out,
     seam,

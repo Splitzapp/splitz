@@ -6,7 +6,7 @@
 //     GET  /c/<channel>?from=<n>                   -> {"blobs": [...], "next": <m>}
 //
 // The same two routes, answers and bounds as tools/relay/server.py: a channel
-// is 64 lower-case hex digits, a blob at most MAX_BLOB_CHARS, a body at most
+// is 64 lower-case hex digits, a blob MIN_BLOB_CHARS to MAX_BLOB_CHARS, a body at most
 // MAX_BODY_BYTES, everything held at most MAX_HELD_CHARS. A push of a blob the
 // channel already holds adds nothing; fetch answers every blob in the order it
 // first arrived. It stores ciphertext under channel digests and can read none
@@ -27,10 +27,12 @@
 //   - a push carries work (SPEC.md §15.5): a decimal nonce whose SHA-256 over
 //     "splitz-relay-work-v1|<channel>|<h>|<nonce>", <h> the hex SHA-256 of
 //     every blob's own SHA-256 in order, has `workBits` leading zero bits. That is WORK_BASE, one
-//     more per doubling of the 1024-character units the push carries, and up
-//     to 8 more as the store fills, so filling it costs more the fuller it
-//     is. Too little is 428 with the base asked now as `work`; checking it is
-//     one hash;
+//     more per doubling of the push's units — its characters ÷ 1024 rounded
+//     up, or its number of blobs where that is more, so a blob's own rows
+//     are paid for however short it is — and up to 8 more as the store fills,
+//     so filling it costs more the fuller it is. Too little is 428 with the
+//     base asked now as `work`; checking it is one hash over the blobs'
+//     digests;
 //   - a channel nobody has pushed to for EXPIRE_DAYS is dropped, so what a
 //     stranger wrote does not stay once they stop.
 // A push with no `work` is 428 too, unless LEGACY_UNSTAMPED is "1": then it
@@ -56,6 +58,11 @@
 import { DurableObject } from "cloudflare:workers";
 
 const MAX_BLOB_CHARS = 64 * 1024;
+// The shortest frame a reader parses (SPEC.md §11.3): a version byte, the
+// 24-byte nonce and the 16-byte tag, 41 bytes, which is 55 base64url
+// characters. A version 2 frame is at least 1065 bytes, 1420 characters; a
+// version 1 frame, still opened, may be as short as this.
+const MIN_BLOB_CHARS = 55;
 const MAX_BODY_BYTES = 32 * 1024 * 1024;
 // One page of a fetch (SPEC.md §15.5): blobs while each one's characters plus
 // 3, its quotes and a comma, total at most this, and always at least one.
@@ -78,29 +85,29 @@ const NONCE = /^[0-9]{1,20}$/;
 // is no client's, and a character then counts the same in every relay.
 const BLOB = /^[A-Za-z0-9_-]+$/;
 
-// The leading zero bits a push of `chars` characters needs at a store holding
-// `held` of `maxHeld`.
+// The base at a store holding `held` of `maxHeld`, and the leading zero bits
+// a push of `blobs` blobs and `chars` characters needs at `base`.
 export const workBase = (held, maxHeld) => WORK_BASE + Math.floor((8 * held) / maxHeld);
-export const workBits = (chars, base) => {
-  const units = Math.max(1, Math.ceil(chars / WORK_UNIT_CHARS));
+export const workBits = (chars, blobs, base) => {
+  const units = Math.max(1, Math.ceil(chars / WORK_UNIT_CHARS), blobs);
   return base + (units - 1).toString(2).replace(/^0$/, "").length;
 };
 
 const sha256 = async (bytes) => new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
 const utf8 = (text) => new TextEncoder().encode(text);
 
-// The hex SHA-256 of every blob's own SHA-256, in order: fixed-length pieces,
-// so no other list of blobs hashes to it.
-const blobsDigest = async (blobs) => {
-  const each = await Promise.all(blobs.map((b) => sha256(utf8(b))));
+// The hex SHA-256 of every blob's own SHA-256, `each`, in order:
+// fixed-length pieces, so no other list of blobs hashes to it.
+const blobsDigest = async (each) => {
   const all = new Uint8Array(32 * each.length);
   each.forEach((d, i) => all.set(d, 32 * i));
   return hex(await sha256(all));
 };
 
-// The leading zero bits of `nonce`'s stamp of `blobs` on `channel`.
-export const workDone = async (channel, blobs, nonce) => {
-  const digest = await sha256(utf8(`splitz-relay-work-v1|${channel}|${await blobsDigest(blobs)}|${nonce}`));
+// The leading zero bits of `nonce`'s stamp, on `channel`, of the blobs whose
+// own SHA-256 digests are `each`, in order.
+export const workDone = async (channel, each, nonce) => {
+  const digest = await sha256(utf8(`splitz-relay-work-v1|${channel}|${await blobsDigest(each)}|${nonce}`));
   let bits = 0;
   for (const byte of digest) {
     if (byte !== 0) return bits + Math.clz32(byte) - 24;
@@ -386,7 +393,10 @@ export class Relay extends DurableObject {
     let work;
     try {
       ({ blobs, work } = JSON.parse(raw || "{}"));
-      if (!Array.isArray(blobs) || blobs.some((b) => typeof b !== "string" || !BLOB.test(b))) {
+      if (
+        !Array.isArray(blobs) ||
+        blobs.some((b) => typeof b !== "string" || !BLOB.test(b) || b.length < MIN_BLOB_CHARS)
+      ) {
         throw new Error();
       }
       if (work !== undefined && (typeof work !== "string" || !NONCE.test(work))) throw new Error();
@@ -398,8 +408,9 @@ export class Relay extends DurableObject {
     }
     // Taken before anything is read: the digests are awaited, and every step
     // after them runs without yielding, so no other push lands in between.
-    const done = work === undefined ? -1 : await workDone(channel, blobs, work);
-    const digests = await Promise.all(blobs.map(async (b) => hex(await sha256(utf8(b)))));
+    const each = await Promise.all(blobs.map((b) => sha256(utf8(b))));
+    const done = work === undefined ? -1 : await workDone(channel, each, work);
+    const digests = each.map(hex);
     // A channel from before `seen` is indexed by this push when nothing
     // reaches it while its digests are taken: the count it had then is
     // compared with the count it has once nothing more can land.
@@ -417,7 +428,7 @@ export class Relay extends DurableObject {
     if (work === undefined && !this.legacy) {
       return answer(428, { error: "a push carries work", work: base });
     }
-    if (work !== undefined && done < workBits(blobs.reduce((n, b) => n + b.length, 0), base)) {
+    if (work !== undefined && done < workBits(blobs.reduce((n, b) => n + b.length, 0), blobs.length, base)) {
       return answer(428, { error: "not enough work", work: base });
     }
     // A repeat is the ordinary case, not an error: sync is idempotent, and a

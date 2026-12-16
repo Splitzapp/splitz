@@ -75,6 +75,11 @@ from urllib.parse import parse_qs, urlsplit
 # to find a server that accepts it.
 MAX_BLOB_CHARS = 64 * 1024
 
+# The shortest frame a reader parses (SPEC.md §11.3): a version byte, the
+# 24-byte nonce and the 16-byte tag, 41 bytes, which is 55 base64url
+# characters. Mirrored by the Worker and the clients.
+MIN_BLOB_CHARS = 55
+
 # One request. A sync pushes a bill's whole sealed log every time, so this is
 # the largest bill the relay carries: 512 blobs at the blob ceiling, tens of
 # thousands at an ordinary entry's size.
@@ -131,9 +136,11 @@ def work_base(held: int, max_held: int) -> int:
     return WORK_BASE + (8 * held) // max_held
 
 
-def work_bits(chars: int, base: int) -> int:
-    """The leading zero bits a push of `chars` characters needs at `base`."""
-    units = max(1, -(-chars // WORK_UNIT_CHARS))
+def work_bits(chars: int, blobs: int, base: int) -> int:
+    """The leading zero bits a push of `blobs` blobs and `chars` characters
+    needs at `base`: one more per doubling of its units, its characters
+    ÷ 1024 rounded up or its number of blobs, whichever is more."""
+    units = max(1, -(-chars // WORK_UNIT_CHARS), blobs)
     return base + (units - 1).bit_length()
 
 
@@ -362,9 +369,10 @@ class Relay(BaseHTTPRequestHandler):
             body = json.loads(raw or b"{}")
             blobs = body["blobs"]
             if not isinstance(blobs, list) or any(
-                not isinstance(b, str) or not BLOB.fullmatch(b) for b in blobs
+                not isinstance(b, str) or not BLOB.fullmatch(b)
+                or len(b) < MIN_BLOB_CHARS for b in blobs
             ):
-                raise ValueError("blobs is a list of base64url strings")
+                raise ValueError("blobs is a list of base64url frames")
             work = body.get("work")
             if "work" in body and (not isinstance(work, str) or not NONCE.fullmatch(work)):
                 raise ValueError("work is a decimal nonce")
@@ -381,7 +389,7 @@ class Relay(BaseHTTPRequestHandler):
             if work is None and not LEGACY_UNSTAMPED:
                 self._send(428, {"error": "a push carries work", "work": base})
                 return
-            if work is not None and done < work_bits(sum(len(b) for b in blobs), base):
+            if work is not None and done < work_bits(sum(len(b) for b in blobs), len(blobs), base):
                 self._send(428, {"error": "not enough work", "work": base})
                 return
             held = CHANNELS.get(channel, [])

@@ -73,8 +73,11 @@ void main() {
     test('push then fetch', () async {
       final r = pick('http://127.0.0.1:$port', debug: true)!;
       final ch = 'b' * 64;
-      await r.push(ch, ['one', 'two']);
-      expect(await r.fetch(ch), ['one', 'two']);
+      // The shortest blobs a relay takes (SPEC §15.5).
+      final one = 'one'.padRight(HttpSplitsRelay.minBlobChars, '_');
+      final two = 'two'.padRight(HttpSplitsRelay.minBlobChars, '_');
+      await r.push(ch, [one, two]);
+      expect(await r.fetch(ch), [one, two]);
     });
 
     test('a refusal is read from the body whatever its status', () async {

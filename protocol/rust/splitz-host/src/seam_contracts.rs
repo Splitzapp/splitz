@@ -181,8 +181,10 @@ pub fn check_splits_relay(relay: &dyn SplitsRelay, run_id: &str) -> Vec<SeamFind
     let mut out = Vec::new();
     let channel = channel_for(&format!("splitz-contract-{run_id}"));
     let other = channel_for(&format!("splitz-contract-{run_id}-other"));
-    let one = format!("contract-{run_id}-one");
-    let two = format!("contract-{run_id}-two");
+    // 64 hex digits each: base64url, and past the shortest blob a relay
+    // takes (§15.5), so the rules run against a real relay too.
+    let one = channel_for(&format!("contract-{run_id}-one"));
+    let two = channel_for(&format!("contract-{run_id}-two"));
     run(
         &mut out,
         SEAM,

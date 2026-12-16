@@ -12,6 +12,11 @@ import 'package:test/test.dart';
 const _channel =
     'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
 
+/// A blob of the shortest length a relay takes (§15.5), all [c]. `d`'s first
+/// 16-bit stamp has exactly 16 bits and its first 17-bit one exactly 17, so
+/// a relay asking more refuses each.
+String _frame(String c) => c * HttpSplitsRelay.minBlobChars;
+
 void main() {
   test('the stamp is the one tools/relay/test_server.py pins', () async {
     expect(await relayWorkStamp(_channel, ['x'], 16), '127719');
@@ -35,11 +40,32 @@ void main() {
     expect(
       [
         for (final c in [0, 1, 1024, 1025, 2048, 2049, 65536, 65537])
-          relayWorkBits(c),
+          relayWorkBits(c, 1),
       ],
       [16, 16, 16, 17, 17, 18, 22, 23],
     );
-    expect(relayWorkBits(1, base: 20), 20);
+    expect(relayWorkBits(1, 1, base: 20), 20);
+    // A blob is a unit however short: blobs past the characters' units set
+    // the bits, and characters past the blobs' do (tools/relay/server.py and
+    // splitz-host pin the same figures).
+    expect(
+      [
+        for (final (c, n) in [
+          (0, 0),
+          (55, 1),
+          (110, 2),
+          (165, 3),
+          (220, 4),
+          (275, 5),
+        ])
+          relayWorkBits(c, n),
+      ],
+      [16, 16, 17, 18, 18, 19],
+    );
+    expect(relayWorkBits(2049, 1), 18);
+    // Two version 2 frames of 1420 characters: three units by characters.
+    expect(relayWorkBits(2840, 2), 18);
+    expect(relayWorkBits(100 * 1420, 100), relayWorkBits(100 * 1420, 1));
     expect(leadingZeroBits([0, 0x0f]), 12);
     expect(leadingZeroBits([0x80]), 0);
     expect(leadingZeroBits([0, 0]), 16);
@@ -66,7 +92,7 @@ void main() {
                   url.pathSegments.last,
                   blobs,
                   work,
-                  relayWorkBits(chars, base: base),
+                  relayWorkBits(chars, blobs.length, base: base),
                 )) {
               return '{"ok":true}';
             }
@@ -80,19 +106,36 @@ void main() {
 
     test('carries a stamp at the base', () async {
       final (r, seen) = relay([16]);
-      await r.push(_channel, ['x']);
+      await r.push(_channel, [_frame('d')]);
+      // tools/relay/server.py's work_done finds the same first nonce.
       expect(seen.single, {
-        'blobs': ['x'],
-        'work': '127719',
+        'blobs': [_frame('d')],
+        'work': '154370',
       });
+    });
+
+    test('of two shortest blobs is stamped for two units', () async {
+      final (r, seen) = relay([16]);
+      final two = [_frame('a'), _frame('b')];
+      await r.push(_channel, two);
+      // tools/relay/server.py: the first nonce with 17 bits for these two;
+      // the first with 16 is 52630, which has fewer than 17.
+      expect(seen.single['work'], '225636');
+      expect(relayWorkHolds(_channel, two, '225636', 17), isTrue);
+      expect(relayWorkHolds(_channel, two, '52630', 17), isFalse);
     });
 
     test('is stamped once more at the base a refusal asks', () async {
       final (r, seen) = relay([18, 18]);
-      await r.push(_channel, ['x']);
+      await r.push(_channel, [_frame('d')]);
       expect(seen, hasLength(2));
       expect(
-        relayWorkHolds(_channel, ['x'], seen.last['work'] as String, 18),
+        relayWorkHolds(
+          _channel,
+          [_frame('d')],
+          seen.last['work'] as String,
+          18,
+        ),
         isTrue,
       );
     });
@@ -100,7 +143,7 @@ void main() {
     test('a second refusal stands, though it asks a base in bounds', () async {
       final (r, seen) = relay([17, 18, 19]);
       await expectLater(
-        r.push(_channel, ['x']),
+        r.push(_channel, [_frame('d')]),
         throwsA(isA<SplitsRelayException>()),
       );
       expect(seen, hasLength(2), reason: 'stamped again once, never twice');
@@ -109,7 +152,7 @@ void main() {
     test('a second refusal stands', () async {
       final (r, seen) = relay([18, 40]);
       await expectLater(
-        r.push(_channel, ['x']),
+        r.push(_channel, [_frame('d')]),
         throwsA(isA<SplitsRelayException>()),
       );
       expect(seen, hasLength(2));
@@ -121,7 +164,7 @@ void main() {
         () async {
           final (r, seen) = relay([ask]);
           await expectLater(
-            r.push(_channel, ['x']),
+            r.push(_channel, [_frame('d')]),
             throwsA(isA<SplitsRelayException>()),
           );
           expect(seen, hasLength(1));
@@ -135,12 +178,12 @@ void main() {
 
     test('an ask of exactly the most a relay asks is worked for', () async {
       final (r, seen) = relay([relayWorkMaxBase, relayWorkMaxBase]);
-      await r.push(_channel, ['x']);
+      await r.push(_channel, [_frame('d')]);
       expect(seen, hasLength(2));
       expect(
         relayWorkHolds(
           _channel,
-          ['x'],
+          [_frame('d')],
           seen.last['work'] as String,
           relayWorkMaxBase,
         ),

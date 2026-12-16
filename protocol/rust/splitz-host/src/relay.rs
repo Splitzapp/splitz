@@ -128,6 +128,12 @@ impl<'a> HttpSplitsRelay<'a> {
     /// server: a bound only one side keeps is not a bound.
     pub const MAX_BLOB_CHARS: usize = 64 * 1024;
 
+    /// A blob shorter than this is refused rather than sent: the shortest
+    /// frame a reader parses (§11.3), a version byte, the 24-byte nonce and
+    /// the 16-byte tag, is 41 bytes, 55 base64url characters. Mirrored by the
+    /// server, which refuses a shorter one.
+    pub const MIN_BLOB_CHARS: usize = 55;
+
     /// A push body longer than this, in UTF-8 bytes, is refused by the
     /// server, so a push is split into requests that each fit. Mirrored by the
     /// server.
@@ -185,8 +191,8 @@ impl<'a> HttpSplitsRelay<'a> {
     /// The body `POST <origin>/c/<channel>` carries for `blobs`:
     /// `{"blobs":[…],"work":"…"}`, stamped for a relay asking `base`, or
     /// `None` when there is nothing to push and no request is made. A blob
-    /// over `MAX_BLOB_CHARS` is refused, not retryable, before anything is
-    /// sent.
+    /// no relay takes (`check_blob`) is refused, not retryable, before
+    /// anything is sent.
     pub fn push_body(
         channel: &str,
         blobs: &[String],
@@ -202,24 +208,51 @@ impl<'a> HttpSplitsRelay<'a> {
             ));
         }
         for blob in blobs {
-            let chars = blob.chars().count();
-            if chars > Self::MAX_BLOB_CHARS {
-                return Err(relay_error(
-                    format!(
-                        "A blob of {chars} characters is over the {} the relay accepts",
-                        Self::MAX_BLOB_CHARS
-                    ),
-                    false,
-                ));
-            }
+            Self::check_blob(blob)?;
         }
         Ok(Some(Self::stamped(channel, blobs, base)))
+    }
+
+    /// Refuses, not retryable, a blob no relay takes (§15.5): one that is not
+    /// base64url with no padding, or is shorter than `MIN_BLOB_CHARS` or
+    /// longer than `MAX_BLOB_CHARS`. Sealing never writes one, and sending it
+    /// would only be refused again on every sync.
+    fn check_blob(blob: &str) -> Result<(), HostError> {
+        let chars = blob.chars().count();
+        if chars > Self::MAX_BLOB_CHARS {
+            return Err(relay_error(
+                format!(
+                    "A blob of {chars} characters is over the {} the relay accepts",
+                    Self::MAX_BLOB_CHARS
+                ),
+                false,
+            ));
+        }
+        if chars < Self::MIN_BLOB_CHARS {
+            return Err(relay_error(
+                format!(
+                    "A blob of {chars} characters is under the {} of the shortest sealed frame",
+                    Self::MIN_BLOB_CHARS
+                ),
+                false,
+            ));
+        }
+        if !blob
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
+        {
+            return Err(relay_error(
+                "A blob is a sealed frame in base64url with no padding",
+                false,
+            ));
+        }
+        Ok(())
     }
 
     /// `{"blobs":[…],"work":"…"}` for `blobs`, stamped at `base`.
     fn stamped(channel: &str, blobs: &[String], base: u32) -> String {
         let chars = blobs.iter().map(|b| b.chars().count()).sum();
-        let nonce = relay_work_stamp(channel, blobs, relay_work_bits(chars, base));
+        let nonce = relay_work_stamp(channel, blobs, relay_work_bits(chars, blobs.len(), base));
         json!({ "blobs": blobs, "work": nonce }).to_string()
     }
 
@@ -235,16 +268,7 @@ impl<'a> HttpSplitsRelay<'a> {
         let mut batch: Vec<String> = Vec::new();
         let mut size = empty;
         for blob in blobs {
-            let chars = blob.chars().count();
-            if chars > Self::MAX_BLOB_CHARS {
-                return Err(relay_error(
-                    format!(
-                        "A blob of {chars} characters is over the {} the relay accepts",
-                        Self::MAX_BLOB_CHARS
-                    ),
-                    false,
-                ));
-            }
+            Self::check_blob(blob)?;
             let encoded = Value::String(blob.clone()).to_string();
             // One more blob costs its bytes and, after the first, a comma.
             if !batch.is_empty() && size + 1 + encoded.len() > Self::MAX_BODY_BYTES {

@@ -3526,11 +3526,12 @@ channel holds. `POST` takes `{"blobs":[…],"work":"<nonce>"}` and answers
 that is not a push, 404 for a path that is not a channel, 413 for a body
 or a blob over its bound, 428 for too little work, 507 for a full store — and
 treats any answer but `{"ok":true}` as a refusal, transient. A blob is a
-§11.3 frame: base64url with no padding, so each character is one byte, and at
-most 65,536 of them; a body is at most 32 MiB, and a client splits a push
+§11.3 frame: base64url with no padding, so each character is one byte, at
+least 55 of them — the 41 bytes of the shortest frame a reader parses, a
+version byte, the nonce and the tag — and at most 65,536; a body is at most 32 MiB, and a client splits a push
 that would be larger into several (`HttpSplitsRelay` in both host packages).
-A relay refuses a blob that is not base64url, so every relay counts a push's
-characters alike.
+A relay refuses, with 400, a blob that is not base64url or is shorter than
+55 characters, so every relay counts a push's characters alike.
 
 **A fetch is read in pages.** `GET <origin>/c/<channel>?from=<n>` answers one
 page: the channel's blobs in the order they first arrived, starting at the
@@ -3576,9 +3577,13 @@ lower-case hex SHA-256 of the concatenated 32-byte SHA-256 digests of the
 push's blobs, each over its UTF-8, in order, has at least
 `bits` leading zero bits (`relayWorkStamp` / `relay_work_stamp`,
 `relayWorkHolds` / `relay_work_holds`). `bits` is the relay's base, plus one
-for every doubling of the 1024-character units the push's blobs fill, rounded
-up (`relayWorkBits` / `relay_work_bits`): 16 at an empty relay for a push of
-up to 1024 characters, 17 up to 2048, 18 up to 4096. A relay's base is 16
+for every doubling of the push's units, rounded up: its blob characters
+÷ 1024 rounded up, or its number of blobs where that is more
+(`relayWorkBits` / `relay_work_bits`). At an empty relay that is 16 for one
+blob of up to 1024 characters, 17 up to 2048 characters or two blobs, 18 up
+to 4096 characters or four blobs. A blob therefore pays at least one unit
+however short it is; a version 2 frame is at least 1420 characters, so a
+push of them is priced by its characters alone. A relay's base is 16
 plus up to 8 as its store fills — `16 + ⌊8 × held ÷ capacity⌋` — so filling it
 costs more the fuller it is. A push with too little work, or none, is answered
 `{"error":…,"work":<base>}` with status 428; a client stamps it once more at

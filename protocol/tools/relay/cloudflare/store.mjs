@@ -51,7 +51,10 @@ const ctxOver = (db) => ({
   },
 });
 
-const env = { LEGACY_UNSTAMPED: "1", SEGMENT_CHARS: "40", EXPIRE_DAYS: "1" };
+// Segments of 150 characters hold two of the shortest blobs a relay takes.
+const env = { LEGACY_UNSTAMPED: "1", SEGMENT_CHARS: "150", EXPIRE_DAYS: "1" };
+// `name` as a blob a relay takes: padded to the shortest, 55 characters.
+const b = (name) => name.padEnd(55, "_");
 const body = (x) => new Response(JSON.stringify(x)).body;
 let failures = 0;
 const check = (what, got, want) => {
@@ -81,10 +84,10 @@ const sumOf = (...chs) => chs.flatMap((c) => rows("SELECT blobs FROM segments WH
 
 // a store written by the Worker before the index
 const old = new OldRelay(ctxOver(db), env);
-const c3 = ["cone_aaaaaaaaaaaaaaaaaaaaaaaaa", "ctwo-bbbbbbbbbbbbbbbbbbbbbbbbb", "cthree_ccccccccccccccccccccccc"];
+const c3 = [b("cone_aaaaaaaaaaaaaaaaaaaaaaaaa"), b("ctwo-bbbbbbbbbbbbbbbbbbbbbbbbb"), b("cthree_ccccccccccccccccccccccc")];
 await push(old, C, c3.slice(0, 2));
 await push(old, C, c3.slice(2));
-await push(old, D, ["dee1", "dee2", "dee3"]);
+await push(old, D, [b("dee1"), b("dee2"), b("dee3")]);
 check("old store has no seen table", rows("SELECT name FROM sqlite_master WHERE name = 'seen'").length, 0);
 
 let relay = new NewRelay(ctxOver(db), env);
@@ -94,7 +97,7 @@ check("a repeat answers 200", await push(relay, C, c3), 200);
 check("a repeat adds nothing", await get(relay, C), c3);
 check("the repeat indexed c", rows("SELECT * FROM indexed WHERE channel = ?", C).length, 1);
 check("c's digests are held", rows("SELECT COUNT(*) AS n FROM seen WHERE channel = ?", C)[0].n, 3);
-const c4 = [...c3, "cfour_dddddddddddddddddddddddd"];
+const c4 = [...c3, b("cfour_dddddddddddddddddddddddd")];
 check("one new among repeats, twice in one push", await push(relay, C, [c3[1], c4[3], c4[3]]), 200);
 check("c holds it once, last", await get(relay, C), c4);
 check("c from 3", await get(relay, C, now, 3), [c4[3]]);
@@ -103,13 +106,13 @@ check("c's digests follow", rows("SELECT COUNT(*) AS n FROM seen WHERE channel =
 // restarted: a new instance over the same store
 relay = new NewRelay(ctxOver(db), env);
 check("a repeat after a restart adds nothing", (await push(relay, C, c4), await get(relay, C)), c4);
-check("d indexed by a push that grows it", (await push(relay, D, ["dee3", "dee4", "dee1"]), await get(relay, D)), ["dee1", "dee2", "dee3", "dee4"]);
+check("d indexed by a push that grows it", (await push(relay, D, [b("dee3"), b("dee4"), b("dee1")]), await get(relay, D)), [b("dee1"), b("dee2"), b("dee3"), b("dee4")]);
 check("d's digests", rows("SELECT COUNT(*) AS n FROM seen WHERE channel = ?", D)[0].n, 4);
 
 // a new channel is indexed from its first push
-check("e first push", await push(relay, E, ["x1", "y1"]), 200);
+check("e first push", await push(relay, E, [b("x1"), b("y1")]), 200);
 check("e indexed at once", rows("SELECT * FROM indexed WHERE channel = ?", E).length, 1);
-check("e grows by what is new", (await push(relay, E, ["y1", "z1"]), await get(relay, E)), ["x1", "y1", "z1"]);
+check("e grows by what is new", (await push(relay, E, [b("y1"), b("z1")]), await get(relay, E)), [b("x1"), b("y1"), b("z1")]);
 
 // held counts what is stored, whatever path took the push
 check("held matches the segments", held(), sumOf(C, D, E));
@@ -118,7 +121,7 @@ check("channels.chars match", rows("SELECT chars FROM channels WHERE channel = ?
 // pushes racing on a channel still being indexed: no blob twice, none lost
 const F = "f".repeat(64);
 const old2 = new OldRelay(ctxOver(db), env);
-const many = Array.from({ length: 30 }, (_, i) => `f${i}_${"z".repeat(20)}`);
+const many = Array.from({ length: 30 }, (_, i) => b(`f${i}_${"z".repeat(20)}`));
 await push(old2, F, many.slice(0, 20));
 relay = new NewRelay(ctxOver(db), env);
 await Promise.all([
@@ -139,7 +142,7 @@ check("held still matches", held(), sumOf(C, D, E, F));
 // a channel grown without its digests while a push takes them (no path in
 // this Worker does that; an older writer would) is compared by reading it
 const G = "g".repeat(64);
-const g = Array.from({ length: 6 }, (_, i) => `g${i}_${"q".repeat(20)}`);
+const g = Array.from({ length: 6 }, (_, i) => b(`g${i}_${"q".repeat(20)}`));
 await push(old2, G, g.slice(0, 3));
 relay = new NewRelay(ctxOver(db), env);
 const real = crypto.subtle.digest.bind(crypto.subtle);
@@ -171,8 +174,14 @@ await get(relay, E, later);
 check("expired: e gone", await get(relay, E, later), []);
 check("expired: e's digests gone", rows("SELECT COUNT(*) AS n FROM seen WHERE channel = ?", E)[0].n, 0);
 check("expired: e not indexed", rows("SELECT * FROM indexed WHERE channel = ?", E).length, 0);
-check("expired: e pushed again is whole", (await push(relay, E, ["x1"], later), await get(relay, E, later)), ["x1"]);
+check("expired: e pushed again is whole", (await push(relay, E, [b("x1")], later), await get(relay, E, later)), [b("x1")]);
 check("held after expiry", held(), sumOf(C, D, E, F, G));
+
+// the shortest blob a relay takes, and one character less
+check("a 54-character blob is not a push", await push(relay, E, ["s".repeat(54)], later), 400);
+check("nor beside one that is", await push(relay, E, [b("ok"), "s".repeat(54)], later), 400);
+check("refused whole", await get(relay, E, later), [b("x1")]);
+check("a 55-character blob is", await push(relay, E, ["s".repeat(55)], later), 200);
 
 console.log(failures === 0 ? "HARNESS: 0 failures" : `HARNESS: ${failures} failure(s)`);
 process.exit(failures === 0 ? 0 : 1);

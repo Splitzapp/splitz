@@ -86,14 +86,15 @@ expect("an address in the next /64", push("g", "f" * 3000, source="2001:db8:1:3:
 # day's bound above; 3000 characters are three units, 18 bits at base 16.
 three = "h" * 3000
 expect("a stamped push past the address's bound",
-       push("h", three, work=stamp("h", [three], work_bits(3000, 16))), 200)
+       push("h", three, work=stamp("h", [three], work_bits(3000, 1, 16))), 200)
 expect("a stamp made for other blobs", push("h", "i" * 3000, work=stamp("h", [three], 18)), 428)
 expect("a stamp one bit short",
        push("j", "j" * 3000, work=stamp("j", ["j" * 3000], 17, exact=True)), 428)
-expect("a stamp that is not a nonce", push("j", "j", work="12a"), 400)
-expect("a nonce with a trailing newline", push("j", "j", work=stamp("j", ["j"], 16) + "\n"), 400)
-for junk in ("a=", "a b", "\u00e9", ""):
-    expect(f"a blob that is not base64url ({junk!r})",
+short = "j" * 55
+expect("a stamp that is not a nonce", push("j", short, work="12a"), 400)
+expect("a nonce with a trailing newline", push("j", short, work=stamp("j", [short], 16) + "\n"), 400)
+for junk in ("a=", "a b", "\u00e9", "", "j" * 54):
+    expect(f"a blob that is not a base64url frame ({junk!r})",
            push("k", junk, work=stamp("k", [junk], 16)), 400)
 expect("a channel to re-push", push("e", "x" * 100, "y" * 100, source="192.0.2.3"), 200)
 time.sleep(6)

@@ -173,6 +173,41 @@ class HttpSplitsRelay implements SplitsRelay {
   /// server: a bound only one side keeps is not a bound.
   static const int maxBlobChars = 64 * 1024;
 
+  /// A blob shorter than this is refused rather than sent: the shortest frame
+  /// a reader parses (§11.3), a version byte, the 24-byte nonce and the
+  /// 16-byte tag, is 41 bytes, 55 base64url characters. Mirrored by the
+  /// server, which refuses a shorter one.
+  static const int minBlobChars = 55;
+
+  static final RegExp _base64url = RegExp(r'^[A-Za-z0-9_-]*$');
+
+  /// Refuses, not retryable, a blob no relay takes (§15.5): one that is not
+  /// base64url with no padding, or is shorter than [minBlobChars] or longer
+  /// than [maxBlobChars]. Sealing never writes one, and sending it would only
+  /// be refused again on every sync.
+  static void checkBlob(String blob) {
+    if (blob.length > maxBlobChars) {
+      throw SplitsRelayException(
+        'A blob of ${blob.length} characters is over the '
+        '$maxBlobChars the relay accepts',
+        isTransient: false,
+      );
+    }
+    if (blob.length < minBlobChars) {
+      throw SplitsRelayException(
+        'A blob of ${blob.length} characters is under the '
+        '$minBlobChars of the shortest sealed frame',
+        isTransient: false,
+      );
+    }
+    if (!_base64url.hasMatch(blob)) {
+      throw const SplitsRelayException(
+        'A blob is a sealed frame in base64url with no padding',
+        isTransient: false,
+      );
+    }
+  }
+
   /// A push body longer than this, in UTF-8 bytes, is refused by the server,
   /// so a push is split into requests that each fit. Mirrored by the server.
   static const int maxBodyBytes = 32 * 1024 * 1024;
@@ -262,15 +297,7 @@ class HttpSplitsRelay implements SplitsRelay {
   @override
   Future<void> push(String channel, List<String> blobs) async {
     if (blobs.isEmpty) return;
-    for (final blob in blobs) {
-      if (blob.length > maxBlobChars) {
-        throw SplitsRelayException(
-          'A blob of ${blob.length} characters is over the '
-          '$maxBlobChars the relay accepts',
-          isTransient: false,
-        );
-      }
-    }
+    blobs.forEach(checkBlob);
     for (final request in pushBodies(blobs)) {
       final batch = [
         for (final b in (jsonDecode(request) as Map)['blobs'] as List)
@@ -284,7 +311,7 @@ class HttpSplitsRelay implements SplitsRelay {
         final nonce = await relayWorkStamp(
           channel,
           batch,
-          relayWorkBits(chars, base: base),
+          relayWorkBits(chars, batch.length, base: base),
         );
         final String body;
         try {

@@ -14,11 +14,13 @@ pub const RELAY_WORK_MAX_BASE: u32 = RELAY_WORK_BASE + 8;
 /// The characters of blob one unit of work pays for.
 pub const RELAY_WORK_UNIT_CHARS: usize = 1024;
 
-/// The leading zero bits a push of `chars` blob characters needs at a relay
-/// asking `base`: one more bit for every doubling of the units it carries,
-/// rounded up, so the work grows with what it stores.
-pub fn relay_work_bits(chars: usize, base: u32) -> u32 {
-    let units = chars.div_ceil(RELAY_WORK_UNIT_CHARS).max(1);
+/// The leading zero bits a push of `blobs` blobs and `chars` blob characters
+/// needs at a relay asking `base`: one more bit for every doubling of its
+/// units, rounded up — its characters ÷ [`RELAY_WORK_UNIT_CHARS`] rounded up,
+/// or its number of blobs where that is more — so the work grows with what it
+/// stores, a blob's own rows included.
+pub fn relay_work_bits(chars: usize, blobs: usize, base: u32) -> u32 {
+    let units = chars.div_ceil(RELAY_WORK_UNIT_CHARS).max(blobs).max(1);
     base.saturating_add(usize::BITS - (units - 1).leading_zeros())
 }
 

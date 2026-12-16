@@ -17,13 +17,16 @@ const int relayWorkMaxBase = relayWorkBase + 8;
 /// The characters of blob one unit of work pays for.
 const int relayWorkUnitChars = 1024;
 
-/// The leading zero bits a push of [chars] blob characters needs at a relay
-/// asking [base]: one more bit for every doubling of the units it carries,
-/// rounded up, so the work grows with what it stores.
-int relayWorkBits(int chars, {int base = relayWorkBase}) {
-  final units = chars <= 0
-      ? 1
+/// The leading zero bits a push of [blobs] blobs and [chars] blob characters
+/// needs at a relay asking [base]: one more bit for every doubling of its
+/// units, rounded up — its characters ÷ [relayWorkUnitChars] rounded up, or
+/// its number of blobs where that is more — so the work grows with what it
+/// stores, a blob's own rows included.
+int relayWorkBits(int chars, int blobs, {int base = relayWorkBase}) {
+  final byChars = chars <= 0
+      ? 0
       : (chars + relayWorkUnitChars - 1) ~/ relayWorkUnitChars;
+  final units = [1, byChars, blobs].reduce((a, b) => a > b ? a : b);
   return base + (units - 1).bitLength;
 }
 
