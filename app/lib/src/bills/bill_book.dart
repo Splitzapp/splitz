@@ -2262,7 +2262,7 @@ class BillBook extends ChangeNotifier {
           SwapPaymentSpec(
             zat: send.zatoshi,
             asset: asset,
-            recipient: send.recipient,
+            recipient: caipEscaped(send.recipient),
             label: paymentLabel(folded.bill.displayNameOf(to, creatorId: folded.creatorId)) ?? '',
           ),
           onSealed: (id) =>

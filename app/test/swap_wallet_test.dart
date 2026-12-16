@@ -296,6 +296,25 @@ void main() {
     expect(swapAssetName(other), other);
   });
 
+  test('a recipient travels CAIP-escaped: only bytes outside [-.a-zA-Z0-9]', () async {
+    expect(caipEscaped('0xf842d34A6Ee667a6aDa37791dCc030e6c0eC2Eb2'), '0xf842d34A6Ee667a6aDa37791dCc030e6c0eC2Eb2');
+    expect(caipEscaped('alice_bob.near'), 'alice%5Fbob.near');
+    expect(caipEscaped('alice-bob.near'), 'alice-bob.near');
+    expect(caipEscaped('a b:c/é'), 'a%20b%3Ac%2F%C3%A9');
+    final (c, book, id, w) = await paired();
+    await book.setPayout(
+      billId: id,
+      id: 'bob',
+      payout: const protocol.Payout(type: 'swap', asset: 'USDC', chain: 'near', address: 'alice_bob.near'),
+    );
+    expect(await book.swapThroughWallet(billId: id, to: 'bob', connect: c), isNull);
+    final got = await w.nextSwapRequest();
+    expect((got.payment.asset, got.payment.recipient), (usdcAssetByChain['near'], 'alice%5Fbob.near'));
+    // the bill keeps the address as the person wrote it
+    expect(book.swapSendOf(id)!.recipient, 'alice_bob.near');
+    c.dispose();
+  });
+
   // A poll while the swap request is kept consumes an earlier request's
   // answer whose handler throws; its undo rebuilds the session from the
   // same state, the swap's frame still queued. The session did not end, so

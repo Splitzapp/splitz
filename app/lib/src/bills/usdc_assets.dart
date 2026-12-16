@@ -5,10 +5,13 @@
 /// Chain ids: CAIP-2 with the Chain Agnostic namespace profiles (`solana`,
 /// `stellar`, `sui`, `aptos`), SWAP §2.1 for `near`, and the `eip155` chain
 /// ids of ethereum-lists/chains. Token ids: Circle's published USDC
-/// addresses; on Gnosis, BNB Chain and X Layer, where Circle issues none,
-/// the bridged USDC contract (`USDC.e` on Gnosis, 18 decimals on BNB
-/// Chain).
+/// addresses, except on Gnosis and BNB Chain, where Circle issues none, and
+/// X Layer, where the swap provider carries only a bridged USDC beside
+/// Circle's: there the bridged contract (`USDC.e` on Gnosis, 18 decimals on
+/// BNB Chain, `0x74b7…6d22` on X Layer).
 library;
+
+import 'dart:convert';
 
 const usdcAssetByChain = <String, String>{
   'aptos': 'aptos:1/aip21:0xbae207659db88bea0cbead6da0ed00aac12edcdda169e591cd41c94180b46f3b',
@@ -35,4 +38,20 @@ String? usdcChainOf(String asset) {
     if (e.value == asset) return e.key;
   }
   return null;
+}
+
+/// [s] as a CAIP-10 account_address writes it (zeconnect SWAP §2 rule 3):
+/// each UTF-8 byte outside `[-.a-zA-Z0-9]` as `%` and two upper-case hex
+/// digits (`_` as `%5F`), every other byte as itself.
+String caipEscaped(String s) {
+  final out = StringBuffer();
+  for (final byte in utf8.encode(s)) {
+    final plain = byte == 0x2D ||
+        byte == 0x2E ||
+        (byte >= 0x30 && byte <= 0x39) ||
+        (byte >= 0x41 && byte <= 0x5A) ||
+        (byte >= 0x61 && byte <= 0x7A);
+    out.write(plain ? String.fromCharCode(byte) : '%${byte.toRadixString(16).toUpperCase().padLeft(2, '0')}');
+  }
+  return out.toString();
 }
