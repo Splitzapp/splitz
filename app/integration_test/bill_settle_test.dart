@@ -27,7 +27,7 @@ import '../test/fixtures.dart';
 import '../test/paid_by.dart';
 import '../test/test_wallet.dart';
 import 'pair_settle_test.dart'
-    show addSomeoneShown, backShown, closeShown, enterShown, pumpUntil, tapShown, tapWhenEnabled, textOf, unixNow, waitForMailbox;
+    show addSomeoneShown, backShown, closeShown, enterShown, pumpUntil, pumpUntilTrue, tapShown, tapWhenEnabled, textOf, unixNow, waitForMailbox;
 
 /// Pairs, opens a USD bill on screen where I owe Bob and Cat, and returns
 /// the wallet, the book and the bill id, on the bill's screen. The wallet
@@ -282,7 +282,9 @@ void main() {
       await enterShown(t, find.byKey(const Key('txidInput')), hexOf(txid));
       await tapShown(t, find.byKey(const Key('recordTxid')));
       await pumpUntil(t, find.byKey(const Key('awaiting1')), scroll: true);
-      expect(book.view(id)!.pending, isNull);
+      // the payments are kept before the send is cleared, each step its own
+      // write: the clear is read once it has run
+      await pumpUntilTrue(t, 'the send is cleared', () => book.view(id)!.pending == null);
       expect(
         book.view(id)!.payments.map((p) => p.reference).toSet(),
         {hexOf(txid)},
@@ -307,7 +309,9 @@ void main() {
       final (q, _) = await wallet.nextStatusQueries();
       await wallet.answerRequestStatus(q, RequestState.mined, txid: txid, height: 1200);
       await pumpUntil(t, find.byKey(const Key('awaiting1')), scroll: true);
-      expect(book.view(id)!.pending, isNull);
+      // the payments are kept before the send is cleared, each step its own
+      // write: the clear is read once it has run
+      await pumpUntilTrue(t, 'the send is cleared', () => book.view(id)!.pending == null);
       expect(
         book.view(id)!.payments.map((p) => p.reference).toSet(),
         {hexOf(txid)},

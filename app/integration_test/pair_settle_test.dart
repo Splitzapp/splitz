@@ -214,6 +214,16 @@ Future<void> _pumpUntil(WidgetTester t, Finder f,
   fail('timed out waiting for $f; error banner: $shown');
 }
 
+/// Pumps until [done] holds: for state the screen reaches in steps, read
+/// once the last step has run rather than at the first widget it shows.
+Future<void> pumpUntilTrue(WidgetTester t, String what, bool Function() done, {int seconds = 30}) =>
+    timed('wait until $what', () async {
+      for (var i = 0; i < seconds * 10 && !done(); i++) {
+        await t.pump(const Duration(milliseconds: 100));
+      }
+      expect(done(), isTrue, reason: 'timed out waiting until $what');
+    });
+
 String textOf(WidgetTester t, Key k) {
   final w = t.widget(find.byKey(k));
   return switch (w) {
