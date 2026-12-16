@@ -410,6 +410,23 @@ def a_removal_case(rng: random.Random) -> dict:
     }
 
 
+# Names and ids that collide in §9.1's qualification: look-alikes, copies of
+# a qualified form, hidden characters, and ids sharing a tail or a skeleton.
+NAMES = ["Ana", "ANA", "\u0410na", "Ana\u202e", "Ana\n", "Ana\u0000", "",
+         "\u202e\u2066", "Ana (organiser)", "Ana (\u2026aaaaaaaa)", "Ben",
+         "Ana (ana-1111111111aaaaaaaa)", "organiser", "\u05e9\u05dc\u200f",
+         "Bo", "Bo (p)", "p"]
+IDS = ["ana-1111111111aaaaaaaa", "ana-2222222222aaaaaaaa", "organiser", "p",
+       "P", "ben", "eve-3333333333bbbbbbbb", "Ana (organiser)", "x", "\u0430na"]
+
+
+def a_naming_case(rng: random.Random) -> dict:
+    ids = rng.sample(IDS, rng.randrange(1, 7))
+    return {"op": "display_names",
+            "people": [[i, rng.choice(NAMES)] for i in ids],
+            "creator": rng.choice(ids + [None, "nobody"])}
+
+
 def main() -> int:
     seed = int(sys.argv[1]) if len(sys.argv) > 1 else 1
     count = int(sys.argv[2]) if len(sys.argv) > 2 else 400
@@ -422,7 +439,7 @@ def main() -> int:
             "well_formed_key", "b64_round_trip", "seal_open", "open_raw",
             "store_read", "store_merge", "activity", "split_draft",
             "swap_encode", "swap_status", "swap_quote", "swap_watch",
-            "settle_records", "removal_plan", "open_text", "lane",
+            "settle_records", "removal_plan", "open_text", "lane", "display_names",
         ])
         if op == "settle_records":
             json.dump(a_settle_case(rng), out)
@@ -430,6 +447,10 @@ def main() -> int:
             continue
         if op == "removal_plan":
             json.dump(a_removal_case(rng), out)
+            out.write("\n")
+            continue
+        if op == "display_names":
+            json.dump(a_naming_case(rng), out)
             out.write("\n")
             continue
         if op == "public_key":

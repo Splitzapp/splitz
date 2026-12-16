@@ -840,6 +840,35 @@ fn answer(op: &Value) -> Value {
                 }),
             }
         }
+        "display_names" => {
+            let people: Vec<(String, String)> =
+                serde_json::from_value(op["people"].clone()).unwrap();
+            let bill = splitz_core::Bill {
+                id: "b".into(),
+                name: "Dinner".into(),
+                currency: "EUR".into(),
+                split_mode: "equal".into(),
+                participants: people
+                    .iter()
+                    .map(|(id, name)| splitz_core::Participant {
+                        id: id.clone(),
+                        name: name.clone(),
+                        pay_to: None,
+                        identity_key: None,
+                        payouts: vec![],
+                    })
+                    .collect(),
+                expenses: vec![],
+                payments: vec![],
+                confirmed_payments: Default::default(),
+                rate: None,
+            };
+            json!({
+                "names": splitz_host::display_names(&bill, op["creator"].as_str()),
+                "shared": splitz_host::shared_names(&bill),
+                "texts": people.iter().map(|(_, n)| splitz_host::display_text(n)).collect::<Vec<_>>(),
+            })
+        }
         "well_formed_key" => json!(is_well_formed_key(op["key"].as_str().unwrap())),
         "b64_round_trip" => match base64url_decode(op["text"].as_str().unwrap()) {
             None => json!(Value::Null),

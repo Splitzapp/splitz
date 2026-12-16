@@ -7,41 +7,92 @@
 /// qualifies the same names the same way, so one bill reads alike on each.
 library;
 
+import 'dart:math' show min;
+
 import 'package:splitz_core/splitz_core.dart' as splitz;
 
 extension BillNaming on splitz.Bill {
-  /// A participant's name, made unambiguous when more than one answers to it.
+  /// A participant's name as shown (§9.1): [displayText] of their name, made
+  /// unambiguous when another participant's shown name has the same
+  /// skeleton. An id not on the bill is shown by its last four characters.
   ///
   /// A display name is chosen by whoever joins and can be chosen twice — by two
   /// friends both called Ana, or by somebody who read the invite and picked a
-  /// name already on the bill. A collision cannot move money. What it can do is
+  /// name already on the bill, or picked another's qualified form such as
+  /// "Ana (organiser)". A collision cannot move money. What it can do is
   /// make the record of who did what unreadable, which is where the record's
   /// whole value is.
   ///
   /// Only a colliding name is qualified, so the ordinary case stays plain.
   String displayNameOf(String id, {String? creatorId}) {
-    final person = participant(id);
-    if (person == null) return shortId(id);
-    final name = person.name.isEmpty ? shortId(id) : person.name;
-    final alike = participants
-        .where((p) => nameSkeleton(p.name) == nameSkeleton(person.name))
-        .toList();
-    if (alike.length < 2) return name;
-    // The one who opened the bill is named as the organiser rather than by a
-    // fragment of an id, because that is the half a reader can act on. Eight
-    // characters otherwise: a key's id is a digest (§10.7), and matching
-    // eight of its characters takes 2^48 tries where four take 2^24. An id
-    // nobody's key derives is chosen freely, so one that copies another's
-    // eight is shown whole: ids are unique on a bill.
-    if (id == creatorId) return '$name (organiser)';
-    final tail = shortId(id, length: 8);
-    final copied = alike.any(
-      (p) => p.id != id && shortId(p.id, length: 8) == tail,
-    );
-    return '$name (${copied ? id : tail})';
+    if (participant(id) == null) return shortId(id);
+    return displayNames(creatorId: creatorId)[id]!;
   }
 
-  /// Every display name more than one participant answers to, in order.
+  /// Every participant's shown name, by id: §9.1's qualification run over
+  /// the whole bill, so no two participants are shown the same string.
+  ///
+  /// Each participant starts at level 0 and is shown at their level as:
+  /// 0, the name; 1, the name and, in parentheses, "organiser" for
+  /// [creatorId] or [shortId] of eight characters for anybody else; 2, the
+  /// name and the whole id in parentheses; 3, the id alone. The name is
+  /// [displayText] of the participant's name, or [shortId] of four
+  /// characters when that is empty. Then, while any two shown names share a
+  /// [nameSkeleton], each group sharing one raises by one those of its
+  /// members below level 3 that are at the lowest level among them — never
+  /// [creatorId] above level 0 while another member is below level 3, so a
+  /// name copying the organiser's is raised past it — until every member of
+  /// every such group is at level 3. Ids are unique on a bill, so the shown
+  /// strings are then pairwise distinct.
+  Map<String, String> displayNames({String? creatorId}) {
+    final ids = [for (final p in participants) p.id];
+    final names = {
+      for (final p in participants)
+        p.id: switch (displayText(p.name)) {
+          '' => shortId(p.id),
+          final shown => shown,
+        },
+    };
+    final level = {for (final id in ids) id: 0};
+    String shown(String id) => switch (level[id]!) {
+      0 => names[id]!,
+      1 =>
+        '${names[id]!} (${id == creatorId ? 'organiser' : shortId(id, length: 8)})',
+      2 => '${names[id]!} ($id)',
+      _ => id,
+    };
+    while (true) {
+      final groups = <String, List<String>>{};
+      for (final id in ids) {
+        (groups[nameSkeleton(shown(id))] ??= []).add(id);
+      }
+      final raise = <String>[];
+      for (final group in groups.values) {
+        if (group.length < 2) continue;
+        // The organiser keeps their qualified form while anybody they
+        // collide with can still be raised.
+        final spared =
+            group.contains(creatorId) &&
+            level[creatorId]! > 0 &&
+            group.any((id) => id != creatorId && level[id]! < 3);
+        final candidates = [
+          for (final id in group)
+            if (level[id]! < 3 && !(spared && id == creatorId)) id,
+        ];
+        if (candidates.isEmpty) continue;
+        final lowest = candidates.map((id) => level[id]!).reduce(min);
+        raise.addAll(candidates.where((id) => level[id] == lowest));
+      }
+      if (raise.isEmpty) break;
+      for (final id in raise) {
+        level[id] = level[id]! + 1;
+      }
+    }
+    return {for (final id in ids) id: shown(id)};
+  }
+
+  /// Every display name more than one participant answers to, in order,
+  /// each as [displayText] shows it.
   ///
   /// Two names count as one when a reader cannot tell them apart: see
   /// [nameSkeleton].
@@ -49,15 +100,16 @@ extension BillNaming on splitz.Bill {
     final first = <String, String>{};
     final shared = <String>{};
     for (final p in participants) {
-      if (p.name.isEmpty) continue;
-      final skeleton = nameSkeleton(p.name);
+      final name = displayText(p.name);
+      if (name.isEmpty) continue;
+      final skeleton = nameSkeleton(name);
       final held = first[skeleton];
       if (held == null) {
-        first[skeleton] = p.name;
+        first[skeleton] = name;
       } else {
         shared
           ..add(held)
-          ..add(p.name);
+          ..add(name);
       }
     }
     // §2.3's order, so every implementation lists them alike.
@@ -73,6 +125,40 @@ extension BillNaming on splitz.Bill {
     return '…${String.fromCharCodes(runes.sublist(runes.length - length))}';
   }
 }
+
+/// [text], written by a peer, as a host shows it (§9.1): every character
+/// that breaks, reorders or hides text on screen removed — a control
+/// character (Unicode Cc: U+0000..U+001F, U+007F..U+009F), a line or
+/// paragraph separator (U+2028, U+2029), a bidirectional embedding,
+/// override or isolate (U+202A..U+202E, U+2066..U+2069), an invisible
+/// character (U+00AD, U+180E, U+200B, U+2060..U+2064, U+FEFF,
+/// U+FFF9..U+FFFB, U+E0000..U+E007F) — and every unpaired surrogate. The
+/// set is zeconnect CONNECT §6.2 rule 8's, so a name shown here is one a
+/// wallet accepts as a payment label. Bidi marks (U+061C, U+200E, U+200F)
+/// and U+200C, U+200D are kept: right-to-left text, scripts and emoji
+/// sequences use them.
+String displayText(String text) {
+  final out = StringBuffer();
+  for (final r in text.runes) {
+    if (!_hidden(r)) out.writeCharCode(r);
+  }
+  return out.toString();
+}
+
+bool _hidden(int r) =>
+    r <= 0x1F ||
+    (r >= 0x7F && r <= 0x9F) ||
+    r == 0xAD ||
+    r == 0x180E ||
+    r == 0x200B ||
+    (r >= 0x2028 && r <= 0x2029) ||
+    (r >= 0x202A && r <= 0x202E) ||
+    (r >= 0x2060 && r <= 0x2064) ||
+    (r >= 0x2066 && r <= 0x2069) ||
+    (r >= 0xD800 && r <= 0xDFFF) ||
+    r == 0xFEFF ||
+    (r >= 0xFFF9 && r <= 0xFFFB) ||
+    (r >= 0xE0000 && r <= 0xE007F);
 
 /// [name] as a reader sees it, for telling whether two names can be told apart.
 ///

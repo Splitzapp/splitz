@@ -24,61 +24,148 @@ pub fn short_id(id: &str, length: usize) -> String {
     )
 }
 
-/// A participant's name, made unambiguous when more than one answers to it.
+/// A participant's name as shown (§9.1): [`display_text`] of their name,
+/// made unambiguous when another participant's shown name has the same
+/// skeleton; see [`display_names`]. An id not on the bill is shown by its
+/// last four characters.
 ///
-/// Only a colliding name is qualified, so the ordinary case stays plain. The
-/// one who opened the bill is named as the organiser rather than by a
-/// fragment of an id, because that is the half a reader can act on. Eight
-/// characters otherwise: a key's id is a digest (§10.7), and matching eight of
-/// its characters takes 2^48 tries where four take 2^24. An id nobody's key
-/// derives is chosen freely, so one that copies another's eight is shown
-/// whole: ids are unique on a bill.
+/// A display name is chosen by whoever joins and can be chosen twice — by two
+/// friends both called Ana, or by somebody who read the invite and picked a
+/// name already on the bill, or picked another's qualified form such as
+/// "Ana (organiser)". A collision cannot move money; it can make the record
+/// of who did what unreadable. Only a colliding name is qualified, so the
+/// ordinary case stays plain.
 pub fn display_name_of(bill: &Bill, id: &str, creator_id: Option<&str>) -> String {
-    let Some(person) = bill.participant(id) else {
+    if bill.participant(id).is_none() {
         return short_id(id, 4);
-    };
-    let name = if person.name.is_empty() {
-        short_id(id, 4)
-    } else {
-        person.name.clone()
-    };
-    let skeleton = name_skeleton(&person.name);
-    let alike: Vec<_> = bill
-        .participants
-        .iter()
-        .filter(|p| name_skeleton(&p.name) == skeleton)
-        .collect();
-    if alike.len() < 2 {
-        return name;
     }
-    if creator_id == Some(id) {
-        return format!("{name} (organiser)");
-    }
-    let tail = short_id(id, 8);
-    let copied = alike
-        .iter()
-        .any(|p| p.id != id && short_id(&p.id, 8) == tail);
-    format!("{name} ({})", if copied { id.to_owned() } else { tail })
+    display_names(bill, creator_id)
+        .remove(id)
+        .unwrap_or_else(|| short_id(id, 4))
 }
 
-/// Every display name more than one participant answers to, in §2.3's order.
-/// Two names count as one when a reader cannot tell them apart: see
+/// Every participant's shown name, by id: §9.1's qualification run over the
+/// whole bill, so no two participants are shown the same string.
+///
+/// Each participant starts at level 0 and is shown at their level as: 0, the
+/// name; 1, the name and, in parentheses, "organiser" for `creator_id` or
+/// [`short_id`] of eight characters for anybody else; 2, the name and the
+/// whole id in parentheses; 3, the id alone. The name is [`display_text`] of
+/// the participant's name, or [`short_id`] of four characters when that is
+/// empty. Then, while any two shown names share a [`name_skeleton`], each
+/// group sharing one raises by one those of its members below level 3 that
+/// are at the lowest level among them — never `creator_id` above level 0
+/// while another member is below level 3, so a name copying the organiser's
+/// is raised past it — until every member of every such group is at level 3.
+/// Ids are unique on a bill, so the shown strings are then pairwise distinct.
+/// Eight characters: a key's id is a digest (§10.7), and matching eight of
+/// its characters takes 2^48 tries where four take 2^24.
+pub fn display_names(bill: &Bill, creator_id: Option<&str>) -> BTreeMap<String, String> {
+    let people = &bill.participants;
+    let names: Vec<String> = people
+        .iter()
+        .map(|p| match display_text(&p.name) {
+            shown if shown.is_empty() => short_id(&p.id, 4),
+            shown => shown,
+        })
+        .collect();
+    let creator = people.iter().position(|p| Some(p.id.as_str()) == creator_id);
+    let mut level = vec![0u8; people.len()];
+    let shown = |i: usize, level: &[u8]| -> String {
+        let p = &people[i];
+        match level[i] {
+            0 => names[i].clone(),
+            1 if creator == Some(i) => format!("{} (organiser)", names[i]),
+            1 => format!("{} ({})", names[i], short_id(&p.id, 8)),
+            2 => format!("{} ({})", names[i], p.id),
+            _ => p.id.clone(),
+        }
+    };
+    loop {
+        // Groups in first-member order, as the Dart host's map keeps them.
+        let mut groups: Vec<(String, Vec<usize>)> = Vec::new();
+        for i in 0..people.len() {
+            let skeleton = name_skeleton(&shown(i, &level));
+            match groups.iter_mut().find(|(s, _)| *s == skeleton) {
+                Some((_, members)) => members.push(i),
+                None => groups.push((skeleton, vec![i])),
+            }
+        }
+        let mut raise = Vec::new();
+        for (_, group) in &groups {
+            if group.len() < 2 {
+                continue;
+            }
+            // The organiser keeps their qualified form while anybody they
+            // collide with can still be raised.
+            let spared = creator.is_some_and(|c| {
+                group.contains(&c)
+                    && level[c] > 0
+                    && group.iter().any(|&i| i != c && level[i] < 3)
+            });
+            let candidates: Vec<usize> = group
+                .iter()
+                .copied()
+                .filter(|&i| level[i] < 3 && !(spared && creator == Some(i)))
+                .collect();
+            let Some(lowest) = candidates.iter().map(|&i| level[i]).min() else {
+                continue;
+            };
+            raise.extend(candidates.into_iter().filter(|&i| level[i] == lowest));
+        }
+        if raise.is_empty() {
+            break;
+        }
+        for i in raise {
+            level[i] += 1;
+        }
+    }
+    (0..people.len())
+        .map(|i| (people[i].id.clone(), shown(i, &level)))
+        .collect()
+}
+
+/// `text`, written by a peer, as a host shows it (§9.1): every character
+/// that breaks, reorders or hides text on screen removed — a control
+/// character (Unicode Cc: U+0000..=U+001F, U+007F..=U+009F), a line or
+/// paragraph separator (U+2028, U+2029), a bidirectional embedding, override
+/// or isolate (U+202A..=U+202E, U+2066..=U+2069), an invisible character
+/// (U+00AD, U+180E, U+200B, U+2060..=U+2064, U+FEFF, U+FFF9..=U+FFFB,
+/// U+E0000..=U+E007F). The set is zeconnect CONNECT §6.2 rule 8's, so a name
+/// shown here is one a wallet accepts as a payment label. Bidi marks
+/// (U+061C, U+200E, U+200F) and U+200C, U+200D are kept: right-to-left text,
+/// scripts and emoji sequences use them. A `str` holds no unpaired
+/// surrogate, which the Dart host also removes.
+pub fn display_text(text: &str) -> String {
+    text.chars().filter(|&c| !hidden(c as u32)).collect()
+}
+
+fn hidden(r: u32) -> bool {
+    matches!(r,
+        0x00..=0x1F | 0x7F..=0x9F | 0xAD | 0x180E | 0x200B | 0x2028..=0x2029
+        | 0x202A..=0x202E | 0x2060..=0x2064 | 0x2066..=0x2069 | 0xFEFF
+        | 0xFFF9..=0xFFFB | 0xE0000..=0xE007F)
+}
+
+/// Every display name more than one participant answers to, in §2.3's order,
+/// each as [`display_text`] shows it. Two names count as one when a reader cannot tell them apart: see
 /// [`name_skeleton`].
 pub fn shared_names(bill: &Bill) -> Vec<String> {
     let mut first: BTreeMap<String, String> = BTreeMap::new();
     let mut shared: BTreeSet<String> = BTreeSet::new();
     for p in &bill.participants {
-        if p.name.is_empty() {
+        let name = display_text(&p.name);
+        if name.is_empty() {
             continue;
         }
-        let skeleton = name_skeleton(&p.name);
+        let skeleton = name_skeleton(&name);
         match first.get(&skeleton) {
             None => {
-                first.insert(skeleton, p.name.clone());
+                first.insert(skeleton, name);
             }
             Some(held) => {
                 shared.insert(held.clone());
-                shared.insert(p.name.clone());
+                shared.insert(name);
             }
         }
     }

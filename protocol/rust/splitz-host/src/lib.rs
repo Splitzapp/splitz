@@ -56,7 +56,9 @@ pub use keys::{
     identity_secret_from_mnemonic, identity_seed_from, is_well_formed_key, Randomness, SplitsKeys,
     SystemRandomness, IDENTITY_DOMAIN, KEY_LENGTH_BYTES, MAX_ACCOUNT_INDEX,
 };
-pub use naming::{display_name_of, name_skeleton, shared_names, short_id};
+pub use naming::{
+    display_name_of, display_names, display_text, name_skeleton, shared_names, short_id,
+};
 pub use payer_review::{
     check_payee_review, check_payer_review, rate_figure, short_form, ReviewFinding, ReviewRule,
     REPLACED_ADDRESS_WORDS,

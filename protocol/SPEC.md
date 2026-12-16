@@ -865,14 +865,46 @@ payment's own, an entry's own field, and a rate's — MUST be an ISO 4217
 alpha-3 code in upper case (`bill_bad_currency`, §2.1). An empty one other
 than the bill's is not a code, and is refused as `bill_bad_currency`.
 
+**Text a peer wrote is shown without what breaks, reorders or hides it.** A
+display `name`, the bill's `name`, an expense's or item's `description`, a
+payment's `note` and a rate's `source` are written by whoever wrote the entry.
+A host MUST show each with these characters removed (`displayText` /
+`display_text`): a control character (Unicode Cc: U+0000–U+001F,
+U+007F–U+009F), a line or paragraph separator (U+2028, U+2029), a
+bidirectional embedding, override or isolate (U+202A–U+202E, U+2066–U+2069),
+an invisible character (U+00AD, U+180E, U+200B, U+2060–U+2064, U+FEFF,
+U+FFF9–U+FFFB, U+E0000–U+E007F), and an unpaired surrogate where the
+platform's strings can hold one. Bidi marks (U+061C, U+200E, U+200F) and
+U+200C, U+200D are kept: right-to-left text, scripts and emoji sequences use
+them. An override drawn beside a figure reverses it — `91.00` reads `00.19`.
+The set is zeconnect CONNECT §6.2 rule 8's, so a name shown is one a wallet
+accepts as a payment label (§8.5).
+
 A display **`name`** is chosen by whoever joins, and two people can choose
 one a reader cannot tell apart, by accident or to pass as somebody already on
-the bill. A host SHOULD show such a name qualified: the bill's creator as the
-organiser, anybody else with the last eight characters of their id, or the
-whole id when another's last eight match. Two names collide when their
-skeletons match (`nameSkeleton` / `name_skeleton`, `displayNameOf` /
-`display_name_of`, `display_names` in the binding). A skeleton is the name
-with, in this order:
+the bill — or as another's qualified form, such as `Ana (organiser)`. **No two
+participants are shown the same string.** A host MUST show names as
+`displayNameOf` / `display_name_of` (`displayNames` / `display_names`, and
+`display_names` in the binding) shows them. Each participant has a level,
+starting at 0, and is shown at it as:
+
+0. their name: the shown text of their `name`, or `…` and the last four
+   characters of their id (§2.3 scalar values) when that is empty;
+1. the name and, in parentheses, `organiser` for the bill's creator, or for
+   anybody else `…` and the last eight characters of their id (the whole id
+   when it is at most ten characters);
+2. the name and the whole id in parentheses;
+3. the id alone.
+
+While any two participants' shown strings have the same skeleton, every group
+sharing one raises by one those of its members below level 3 that are at the
+lowest level among them — except the creator above level 0, while another
+member of the group is below level 3 — and the shown strings are taken again.
+It ends when every member of every such group is at level 3; ids are unique
+on a bill, so the shown strings are then pairwise distinct. Eight characters:
+a key's id is a digest (§10.7), and matching eight of its characters takes
+2^48 tries where four take 2^24. A skeleton (`nameSkeleton` /
+`name_skeleton`) is the text with, in this order:
 
 1. Greek and Cyrillic capitals that render as a Latin capital mapped to that
    Latin letter in lower case — Α Β Ε Ζ Η Ι Κ Μ Ν Ο Ρ Τ Υ Χ and Ѕ І Ј А В Е К
@@ -899,7 +931,8 @@ These sets are the whole of steps 3 and 4. Characters outside them — other
 combining marks, other format characters — are kept, so every implementation
 folds alike whatever Unicode version its library carries.
 
-The vectors in both host packages' naming tests pin the table.
+The vectors in both host packages' naming tests pin the table, the shown
+text and the levels.
 
 **Participant ids** MUST be unique within a document (`duplicate_participant`).
 

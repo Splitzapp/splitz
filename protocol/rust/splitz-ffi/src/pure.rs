@@ -2926,6 +2926,15 @@ pub fn name_skeleton(name: String) -> String {
     splitz_host::name_skeleton(&name)
 }
 
+/// `text`, written by a peer, as a host shows it (§9.1): control characters,
+/// line and paragraph separators, bidirectional embeddings, overrides and
+/// isolates, and invisible characters removed. A bill's name, an expense's
+/// description and a payment's note are shown through it.
+#[uniffi::export]
+pub fn display_text(text: String) -> String {
+    splitz_host::display_text(&text)
+}
+
 /// The transactions [`arrivals_of`] reads memos for, across `bills`: every
 /// one a record names that is to this device, is `shieldedZec`, and is not
 /// confirmed. A wallet reads these memos and no others (§14.7).

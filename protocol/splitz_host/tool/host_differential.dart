@@ -479,6 +479,27 @@ Future<Object?> answer(Map<String, dynamic> op) async {
       return settleRecords(op);
     case 'removal_plan':
       return removalPlan(op);
+    case 'display_names':
+      final bill = protocol.Bill(
+        id: 'b',
+        name: 'Dinner',
+        currency: 'EUR',
+        participants: [
+          for (final p in op['people'] as List)
+            protocol.Participant(
+              id: (p as List)[0] as String,
+              name: p[1] as String,
+            ),
+        ],
+      );
+      return {
+        'names': bill.displayNames(creatorId: op['creator'] as String?),
+        'shared': bill.sharedNames,
+        'texts': [
+          for (final p in op['people'] as List)
+            displayText((p as List)[1] as String),
+        ],
+      };
     case 'public_key':
       return signer.publicKeyFromSeed(
         SplitsSigner.decode(op['seed'] as String),
