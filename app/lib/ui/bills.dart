@@ -8,6 +8,7 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:splitz_core/splitz_core.dart' as protocol;
+import 'package:splitz_host/splitz_host.dart' show displayText;
 
 import '../src/bills/bill_book.dart';
 import '../src/bills/prices.dart';
@@ -215,7 +216,7 @@ class _BillCard extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(v.bill.name, style: theme.textTheme.bodyLarge),
+                Text(displayText(v.bill.name), style: theme.textTheme.bodyLarge),
                 Text(
                   due
                       ? '${billHeadline(v)} · ready to settle'
@@ -474,7 +475,7 @@ class _BillScreenState extends State<BillScreen> with BillActions {
         );
         return Scaffold(
           appBar: AppBar(
-            title: Text(v.bill.name.isEmpty ? 'Bill' : v.bill.name),
+            title: Text(displayText(v.bill.name).isEmpty ? 'Bill' : displayText(v.bill.name)),
             actions: [
               IconButton(
                 key: const Key('shareBill'),
@@ -665,9 +666,9 @@ class _BillScreenState extends State<BillScreen> with BillActions {
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Text(
-                                    e.description.isEmpty
+                                    displayText(e.description).isEmpty
                                         ? 'Expense'
-                                        : e.description,
+                                        : displayText(e.description),
                                     key: Key('expense$i'),
                                   ),
                                   Text(

@@ -661,6 +661,32 @@ void main() {
     expect(find.text('You → Cat'), findsOneWidget);
   });
 
+  testWidgets('a bill name and an expense written with hidden characters are shown without '
+      'them (§9.1); plain text is unchanged', (t) async {
+    tall(t);
+    final book = BillBook(storage: InMemoryBillStorage(), secrets: await t.runAsync(seeded) as SecretStore);
+    late String id;
+    late String plain;
+    await t.runAsync(() async {
+      await book.load();
+      id = await book.createBill(
+          name: 'Trip\u202E19', myName: 'Ann', currency: 'USD', people: [('Bob', orchardUa2)]);
+      await book.addExpense(
+          billId: id, paidBy: 'bob', amount: '10', among: {book.me, 'bob'}, description: 'Taxi\u2066 91');
+      plain = await book.createBill(name: 'Dinner', myName: 'Ann', currency: 'USD', people: [('Bob', orchardUa2)]);
+    });
+    expect(book.view(id)!.bill.name, 'Trip\u202E19', reason: 'the stored name keeps what was written');
+    await t.pumpWidget(MaterialApp(home: BillScreen(book: book, controller: unpaired(), billId: id)));
+    await settle(t);
+    final shown = visibleText(t);
+    expect(shown, contains('Trip19'));
+    expect(shown, contains('Taxi 91'));
+    expect(shown.where((s) => s.contains('\u202E') || s.contains('\u2066')), isEmpty);
+    await t.pumpWidget(MaterialApp(home: BillScreen(book: book, controller: unpaired(), billId: plain)));
+    await settle(t);
+    expect(visibleText(t), contains('Dinner'));
+  });
+
   group('a payment beyond what the bill\'s debts explain is said (SPEC §6.3)', () {
     const words = {...unpayableWords, replacedAddressWords: replacedWords};
 

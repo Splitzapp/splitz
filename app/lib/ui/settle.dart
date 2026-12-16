@@ -12,7 +12,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:splitz_core/splitz_core.dart' show PaymentRecord;
-import 'package:splitz_host/splitz_host.dart' show shortForm;
+import 'package:splitz_host/splitz_host.dart' show displayText, shortForm;
 
 import '../src/bills/bill_book.dart';
 import '../src/connect/controller.dart';
@@ -465,7 +465,7 @@ class _SettleScreenState extends State<SettleScreen> with BillActions {
                             '${v.nameOf(p.from)} paid ${v.nameOf(p.to)} ${fiatText(p.amount, p.currency)}'
                             '${switch (p.method) {
                               'cash' => ' in cash',
-                              'swap' => ' by a swap${p.note == null ? '' : ' (${p.note})'}',
+                              'swap' => ' by a swap${p.note == null ? '' : ' (${displayText(p.note!)})'}',
                               _ => p.reference == null ? '' : ' (tx ${shortReference(p.reference!)})',
                             }}'
                             '${v.bill.confirmedPayments.contains(p.id) ? '' : ', unconfirmed'}',

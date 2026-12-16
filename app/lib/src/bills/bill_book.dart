@@ -86,21 +86,13 @@ enum WalletAnswer {
 }
 
 /// A payment's label for the wallet's approval screen (CONNECT §6.2 rule 8,
-/// SPEC §8.5): [name] with every control character (Unicode Cc: U+0000 to
-/// U+001F, U+007F to U+009F), bidirectional embedding, override or isolate
-/// (U+202A to U+202E, U+2066 to U+2069) and unpaired surrogate removed, then
-/// cut to at most [maxLabelBytes] bytes of UTF-8 at a character boundary.
-/// Null when nothing is left.
+/// SPEC §8.5): [name] as [displayText] shows it, which removes exactly the
+/// characters rule 8 bars, then cut to at most [maxLabelBytes] bytes of
+/// UTF-8 at a character boundary. Null when nothing is left.
 String? paymentLabel(String name) {
   final out = StringBuffer();
   var bytes = 0;
-  for (final c in name.runes) {
-    final dropped = c <= 0x1f ||
-        (c >= 0x7f && c <= 0x9f) ||
-        (c >= 0x202a && c <= 0x202e) ||
-        (c >= 0x2066 && c <= 0x2069) ||
-        (c >= 0xd800 && c <= 0xdfff);
-    if (dropped) continue;
+  for (final c in displayText(name).runes) {
     final width = c < 0x80 ? 1 : c < 0x800 ? 2 : c < 0x10000 ? 3 : 4;
     if (bytes + width > maxLabelBytes) break;
     bytes += width;
@@ -3400,7 +3392,8 @@ class BillBook extends ChangeNotifier {
 
   /// Why [b] holds a merge back, in words.
   static String mergeBlockWords(RemovalBlocker b) {
-    final what = b.description.isEmpty ? 'an expense' : '"${b.description}"';
+    final shown = displayText(b.description);
+    final what = shown.isEmpty ? 'an expense' : '"$shown"';
     return switch (b.block) {
       RemovalBlock.unapplied => 'The bill does not apply $what, which names them.',
       RemovalBlock.paidFor => 'They paid for $what.',

@@ -22,7 +22,24 @@ void main() {
           reason: 'U+${c.toRadixString(16)}');
     }
     // neighbours that are not in the ranges stay
-    expect(paymentLabel('a\u2029b\u206Ac'), 'a\u2029b\u206Ac');
+    expect(paymentLabel('a\u2065b\u206Ac'), 'a\u2065b\u206Ac');
+  });
+
+  test('a line or paragraph separator and every invisible character of rule 8 are removed', () {
+    for (final c in [
+      0x2028, 0x2029, 0xad, 0x180e, 0x200b, 0x2060, 0x2061, 0x2062, 0x2063, 0x2064, //
+      0xfeff, 0xfff9, 0xfffa, 0xfffb, 0xe0000, 0xe0041, 0xe007f,
+    ]) {
+      expect(paymentLabel('Bob${String.fromCharCode(c)}evil'), 'Bobevil',
+          reason: 'U+${c.toRadixString(16)}');
+    }
+    // the bidi marks and joiners rule 8 allows stay
+    for (final c in [0x061c, 0x200e, 0x200f, 0x200c, 0x200d, 0xe0080, 0xfffc]) {
+      final kept = 'Bob${String.fromCharCode(c)}evil';
+      expect(paymentLabel(kept), kept, reason: 'U+${c.toRadixString(16)}');
+    }
+    // nothing left but barred characters: no label
+    expect(paymentLabel('\u200b\ufeff\u2029'), isNull);
   });
 
   test('C0 and C1 control characters are removed; U+00A0 stays', () {
