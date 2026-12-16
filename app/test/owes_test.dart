@@ -5,10 +5,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:splitz_app/src/bills/bill_book.dart';
 import 'package:splitz_app/src/connect/native.dart';
 import 'package:splitz_app/ui/bills.dart';
+import 'package:splitz_core/host.dart' as splitz;
 import 'package:splitz_core/splitz_core.dart' as protocol;
 import 'package:splitz_host/splitz_host.dart';
 
-import 'bill_book_test.dart' show seeded;
+import 'bill_book_test.dart' show AddedPerson, seeded;
 import 'bill_ui_test.dart' show settle, tall, unpaired;
 import 'fixtures.dart';
 
@@ -119,5 +120,66 @@ void main() {
     expect(find.byKey(const Key('owesNothing')), findsOneWidget);
     await _list(t, book);
     expect(find.byKey(Key('settleBill-$id')), findsNothing);
+  });
+
+  group('"Paid outside" names the close only to the creator', () {
+    /// Bob's bill, open, read by [creator] or by Dee's device, which joined
+    /// it; Ann, added by hand, owes.
+    Future<(BillBook, String)> openBill(WidgetTester t, {required bool creator}) async {
+      tall(t);
+      final storage = InMemoryBillStorage();
+      final bob = BillBook(
+          storage: storage, secrets: await t.runAsync(seeded) as SecretStore);
+      await t.runAsync(bob.load);
+      late String id;
+      late BillBook dee;
+      await t.runAsync(() async {
+        id = await bob.createBill(
+            name: 'Lunch', myName: 'Bob', currency: 'USD', people: const [('Ann', orchardUa2)]);
+        await bob.setRate(billId: id, typed: '100');
+        await bob.addExpense(
+            billId: id, paidBy: bob.me, amount: '10', among: {bob.me, 'ann'});
+        dee = BillBook(storage: storage, secrets: await seeded(3));
+        await dee.load();
+        await BillStore(storage).merge(id, [
+          splitz.joinBill(host: AddedPerson(dee.me), name: 'Dee'),
+        ]);
+        await dee.refresh();
+      });
+      final book = creator ? bob : dee;
+      await t.pumpWidget(MaterialApp(
+          home: ReceivedScreen(book: book, controller: unpaired(), billId: id)));
+      await settle(t);
+      return (book, id);
+    }
+
+    testWidgets('the creator of an open bill closes it and records', (t) async {
+      final (book, id) = await openBill(t, creator: true);
+      expect(book.view(id)!.closed, isFalse);
+      expect(find.text('Close bill and record it'), findsOneWidget);
+    });
+
+    testWidgets('anyone else reads "Record it", and the open bill refuses it',
+        (t) async {
+      final (book, id) = await openBill(t, creator: false);
+      final v = book.view(id)!;
+      expect((v.closed, v.iCreated), (false, false));
+      expect(v.canRecordFrom, contains('ann'));
+      expect(find.text('Close bill and record it'), findsNothing);
+      expect(find.text('Record it'), findsOneWidget);
+      await t.enterText(find.byKey(const Key('receivedAmount')), '5');
+      await t.tap(find.byKey(const Key('recordReceived')));
+      await settle(t);
+      expect(find.byKey(const Key('billRefusal')), findsOneWidget);
+      expect(book.view(id)!.payments, isEmpty);
+    });
+
+    testWidgets('on a closed bill everyone reads "Record it"', (t) async {
+      final (book, id) = await openBill(t, creator: true);
+      await t.runAsync(() => book.close(id));
+      await settle(t);
+      expect(book.view(id)!.closed, isTrue);
+      expect(find.text('Record it'), findsOneWidget);
+    });
   });
 }

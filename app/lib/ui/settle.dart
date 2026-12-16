@@ -990,7 +990,11 @@ class _ReceivedScreenState extends State<ReceivedScreen> with BillActions {
                 });
                 if (written && context.mounted) Navigator.of(context).pop();
               },
-              child: Text(v.closed ? 'Record it' : 'Close bill and record it'),
+              child: Text(
+                v.closed || !v.iCreated
+                    ? 'Record it'
+                    : 'Close bill and record it',
+              ),
             ),
           ],
         ),
