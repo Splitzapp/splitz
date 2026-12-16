@@ -340,8 +340,12 @@ void main() {
       final keys = SplitsKeys(store: _YieldingSecrets(), random: Random(1));
       final invite = SplitsKeys(store: InMemorySecretStore()).generateKey();
       final made = keys.ensureBillKey('b');
-      final stored = keys.storeBillKey('b', invite).then((_) => true,
-          onError: (Object e) => e is BillKeyConflict ? false : throw e);
+      final stored = keys
+          .storeBillKey('b', invite)
+          .then(
+            (_) => true,
+            onError: (Object e) => e is BillKeyConflict ? false : throw e,
+          );
       final answer = await made;
       final accepted = await stored;
       expect(answer, await keys.readBillKey('b'));

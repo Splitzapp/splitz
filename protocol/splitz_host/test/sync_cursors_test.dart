@@ -399,8 +399,9 @@ void main() {
             asked.first.queryParameters['from'],
             '${cursors.countOf(billId)! - 2}',
           );
-          if (!honours)
+          if (!honours) {
             expect(asked, hasLength(1), reason: 'the whole channel, read once');
+          }
           expect(r.channel, hasLength(1));
           expect(
             r.entries.map((e) => (e['participant'] as Map?)?['name']),

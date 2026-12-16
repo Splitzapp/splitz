@@ -53,7 +53,10 @@ fn the_bits_grow_with_the_units_a_push_carries() {
     assert_eq!(relay_work_bits(2049, 1, 16), 18);
     // Two version 2 frames of 1420 characters: three units by characters.
     assert_eq!(relay_work_bits(2840, 2, 16), 18);
-    assert_eq!(relay_work_bits(100 * 1420, 100, 16), relay_work_bits(100 * 1420, 1, 16));
+    assert_eq!(
+        relay_work_bits(100 * 1420, 100, 16),
+        relay_work_bits(100 * 1420, 1, 16)
+    );
     assert_eq!(leading_zero_bits(&[0, 0x0f]), 12);
     assert_eq!(leading_zero_bits(&[0x80]), 0);
     assert_eq!(leading_zero_bits(&[0, 0]), 16);
@@ -80,11 +83,14 @@ impl HttpTransport for Asking {
             .collect();
         let chars = blobs.iter().map(String::len).sum();
         let channel = url.rsplit('/').next().unwrap();
-        let ok = push["work"]
-            .as_str()
-            .is_some_and(|w| {
-                relay_work_holds(channel, &blobs, w, relay_work_bits(chars, blobs.len(), base))
-            });
+        let ok = push["work"].as_str().is_some_and(|w| {
+            relay_work_holds(
+                channel,
+                &blobs,
+                w,
+                relay_work_bits(chars, blobs.len(), base),
+            )
+        });
         Ok(if ok {
             json!({"ok": true})
         } else {
@@ -171,9 +177,12 @@ fn a_push_body_for_a_base_past_the_most_a_relay_asks_is_refused() {
 #[test]
 fn a_push_of_two_short_blobs_is_stamped_for_two_units() {
     let two = [frame('a'), frame('b')];
-    let body: Value =
-        serde_json::from_str(&HttpSplitsRelay::push_body(CHANNEL, &two, 16).unwrap().unwrap())
-            .unwrap();
+    let body: Value = serde_json::from_str(
+        &HttpSplitsRelay::push_body(CHANNEL, &two, 16)
+            .unwrap()
+            .unwrap(),
+    )
+    .unwrap();
     let work = body["work"].as_str().unwrap();
     // tools/relay/server.py: the first nonce with 17 bits for these two;
     // the first with 16 is 52630, which has fewer than 17.
