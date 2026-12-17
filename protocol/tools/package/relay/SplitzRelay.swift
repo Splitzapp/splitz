@@ -5,7 +5,7 @@ import Foundation
 /// the channel's blobs a page at a time.
 ///
 /// The library decides what goes on the wire and what an answer means
-/// (`relayChannelUrl`, `relayPushBody`, `relayWorkAsked`, `relayPushAnswer`,
+/// (`relayChannelUrl`, `relayPushBatches`, `relayPushBody`, `relayWorkAsked`, `relayPushAnswer`,
 /// `relayPageUrl`, `relayFetchPage`); this class moves the bytes with the `URLSession` it is
 /// given. An answer is read whatever its HTTP status: the body says whether
 /// the relay took a push.
@@ -33,7 +33,16 @@ public final class SplitzRelay {
     public func push(channel: String, blobs: [String]) async throws {
         // The push carries work (§15.5), stamped at 16 bits and once more at
         // the base a refusal asks for.
+        // Checks the channel, even when there is nothing to push.
+        _ = try relayPageUrl(origin: origin, channel: channel, from: 0)
         let url = try relayChannelUrl(origin: origin, channel: channel)
+        // One request carries at most 16 MiB; each group is a push of its own.
+        for batch in try relayPushBatches(blobs: blobs) {
+            try await pushOne(url: url, channel: channel, blobs: batch)
+        }
+    }
+
+    private func pushOne(url: String, channel: String, blobs: [String]) async throws {
         guard let body = try relayPushBody(channel: channel, blobs: blobs, base: 16) else { return }
         let answer = try await exchange(method: "POST", url: url, body: body)
         guard let asked = relayWorkAsked(body: answer, done: 16),

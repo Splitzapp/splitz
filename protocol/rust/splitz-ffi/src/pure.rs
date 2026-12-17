@@ -1263,7 +1263,8 @@ pub fn relay_channel_url(origin: String, channel: String) -> Result<String> {
 /// stamped (§15.5) for a relay asking `base` leading zero bits — 16, or what
 /// `relay_work_asked` read from a refusal — or `None` when `blobs` is empty
 /// and no request is made. A channel that is not 64 lower-case hex digits,
-/// a blob that is not base64url of 55 to 65536 characters, or a `base`
+/// a blob that is not base64url of 55 to 65536 characters, blobs needing
+/// more than one request (`relay_push_batches` groups them), or a `base`
 /// above 24, is refused, not transient, before anything is sent. The stamp takes about 2^`base` hashes
 /// and more for a large push, so call it off the thread that draws.
 #[uniffi::export]
@@ -1271,6 +1272,16 @@ pub fn relay_push_body(channel: String, blobs: Vec<String>, base: u32) -> Result
     Ok(splitz_host::HttpSplitsRelay::push_body(
         &channel, &blobs, base,
     )?)
+}
+
+/// `blobs` grouped as the push requests that carry them (§15.5), in order:
+/// each group, stamped by `relay_push_body`, is at most 16 MiB, the most one
+/// request carries. A push sends each group as its own request;
+/// `relay_push_body` refuses blobs that need more than one. A blob no relay
+/// takes is refused, not transient.
+#[uniffi::export]
+pub fn relay_push_batches(blobs: Vec<String>) -> Result<Vec<Vec<String>>> {
+    Ok(splitz_host::HttpSplitsRelay::push_batches(&blobs)?)
 }
 
 /// The seconds between one sync of every held bill and the next (§15.5): one

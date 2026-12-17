@@ -160,6 +160,15 @@ fun main(args: Array<String>) {
     val oversize = refusal { anaRelay.push(channel, listOf("x".repeat(64 * 1024 + 1))) }
     check("a blob over the cap raises before it is sent, not transient",
           oversize?.transient == false, "${oversize?.detail}")
+    // 255 blobs at the ceiling and one of 64,726: one byte past the 16 MiB one
+    // request carries, stamp included.
+    val past = List(255) { "%05d".format(it) + "b".repeat(64 * 1024 - 5) } + "L".repeat(64726)
+    val groups = relayPushBatches(past)
+    check("a push past 16 MiB is two requests, every blob once, in order",
+          groups.size == 2 && groups.flatten() == past, "${groups.map { it.size }}")
+    val oneBody = refusal { relayPushBody(channel, past, 16u) }
+    check("one body for two requests raises before it is stamped, not transient",
+          oneBody?.transient == false, "${oneBody?.detail}")
     val queried = refusal { SplitzRelay("$origin?t=1") }
     check("an origin carrying a query raises, not transient",
           queried?.transient == false, "${queried?.detail}")

@@ -10,7 +10,7 @@ import java.net.URL
 /// the channel's blobs a page at a time.
 ///
 /// The library decides what goes on the wire and what an answer means
-/// (`relayChannelUrl`, `relayPushBody`, `relayWorkAsked`, `relayPushAnswer`,
+/// (`relayChannelUrl`, `relayPushBatches`, `relayPushBody`, `relayWorkAsked`, `relayPushAnswer`,
 /// `relayPageUrl`, `relayFetchPage`); this class moves the bytes with `HttpURLConnection`,
 /// which every JVM and every Android API level carries. An answer is read
 /// whatever its HTTP status: the body says whether the relay took a push.
@@ -37,7 +37,14 @@ class SplitzRelay(
     /// makes no request. The push carries work (§15.5), stamped at 16 bits
     /// and once more at the base a refusal asks for, so it is slow to call.
     fun push(channel: String, blobs: List<String>) {
+        // Checks the channel, even when there is nothing to push.
+        relayPageUrl(origin, channel, 0u)
         val url = relayChannelUrl(origin, channel)
+        // One request carries at most 16 MiB; each group is a push of its own.
+        for (batch in relayPushBatches(blobs)) pushOne(url, channel, batch)
+    }
+
+    private fun pushOne(url: String, channel: String, blobs: List<String>) {
         val body = relayPushBody(channel, blobs, 16u) ?: return
         val answer = exchange("POST", url, body)
         val asked = relayWorkAsked(answer, 16u)

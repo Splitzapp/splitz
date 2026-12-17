@@ -212,8 +212,10 @@ impl<'a> HttpSplitsRelay<'a> {
     /// The body `POST <origin>/c/<channel>` carries for `blobs`:
     /// `{"blobs":[…],"work":"…"}`, stamped for a relay asking `base`, or
     /// `None` when there is nothing to push and no request is made. A
-    /// channel or a blob no relay takes (`check_channel`, `check_blob`) is
-    /// refused, not retryable, before anything is sent.
+    /// channel or a blob no relay takes (`check_channel`, `check_blob`), or
+    /// blobs over the `MAX_BODY_BYTES` one request carries
+    /// ([`Self::push_batches`] groups them), are refused, not retryable,
+    /// before anything is sent or stamped.
     pub fn push_body(
         channel: &str,
         blobs: &[String],
@@ -229,8 +231,16 @@ impl<'a> HttpSplitsRelay<'a> {
                 false,
             ));
         }
-        for blob in blobs {
-            Self::check_blob(blob)?;
+        let batches = Self::push_batches(blobs)?;
+        if batches.len() > 1 {
+            return Err(relay_error(
+                format!(
+                    "A push of {} blobs is over the {} bytes one request carries: send each group relay_push_batches makes",
+                    blobs.len(),
+                    Self::MAX_BODY_BYTES
+                ),
+                false,
+            ));
         }
         Ok(Some(Self::stamped(channel, blobs, base)))
     }
@@ -283,28 +293,37 @@ impl<'a> HttpSplitsRelay<'a> {
     /// every blob is then at most `MAX_BLOB_CHARS`, so every body holds at
     /// least one.
     pub fn push_bodies(blobs: &[String]) -> Result<Vec<String>, HostError> {
+        Ok(Self::push_batches(blobs)?
+            .iter()
+            .map(|batch| json!({ "blobs": batch }).to_string())
+            .collect())
+    }
+
+    /// `blobs` grouped as the push requests that carry them, in order: each
+    /// group, stamped by [`Self::push_body`], is at most `MAX_BODY_BYTES`.
+    /// Refused as [`Self::push_body`] refuses a blob.
+    pub fn push_batches(blobs: &[String]) -> Result<Vec<Vec<String>>, HostError> {
         const OPEN: &str = "{\"blobs\":[";
         const CLOSE: &str = "]}";
         let empty = OPEN.len() + CLOSE.len() + Self::WORK_ROOM;
-        let mut bodies = Vec::new();
+        let mut batches = Vec::new();
         let mut batch: Vec<String> = Vec::new();
         let mut size = empty;
         for blob in blobs {
             Self::check_blob(blob)?;
-            let encoded = Value::String(blob.clone()).to_string();
+            let encoded = Value::String(blob.clone()).to_string().len();
             // One more blob costs its bytes and, after the first, a comma.
-            if !batch.is_empty() && size + 1 + encoded.len() > Self::MAX_BODY_BYTES {
-                bodies.push(format!("{OPEN}{}{CLOSE}", batch.join(",")));
-                batch.clear();
+            if !batch.is_empty() && size + 1 + encoded > Self::MAX_BODY_BYTES {
+                batches.push(std::mem::take(&mut batch));
                 size = empty;
             }
-            size += usize::from(!batch.is_empty()) + encoded.len();
-            batch.push(encoded);
+            size += usize::from(!batch.is_empty()) + encoded;
+            batch.push(blob.clone());
         }
         if !batch.is_empty() {
-            bodies.push(format!("{OPEN}{}{CLOSE}", batch.join(",")));
+            batches.push(batch);
         }
-        Ok(bodies)
+        Ok(batches)
     }
 
     /// Reads the relay's answer to a push, whatever its HTTP status. Anything
@@ -390,13 +409,7 @@ impl SplitsRelay for HttpSplitsRelay<'_> {
     fn push(&self, channel: &str, blobs: &[String]) -> Result<(), HostError> {
         Self::check_channel(channel)?;
         let url = Self::channel_url(&self.origin, channel)?;
-        for body in Self::push_bodies(blobs)? {
-            let batch: Vec<String> = Self::decode(&body)?["blobs"]
-                .as_array()
-                .into_iter()
-                .flatten()
-                .filter_map(|b| b.as_str().map(str::to_owned))
-                .collect();
+        for batch in Self::push_batches(blobs)? {
             let mut base = RELAY_WORK_BASE;
             // A relay that asks for more work than was done answers what it
             // asks for now, and the push is stamped once more for that.

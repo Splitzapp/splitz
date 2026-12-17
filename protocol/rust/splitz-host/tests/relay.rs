@@ -189,6 +189,28 @@ fn a_push_is_split_at_16_mib_stamp_included() {
 }
 
 #[test]
+fn push_batches_group_as_push_bodies_do() {
+    for last in [64724, 64725, 64726] {
+        let mut blobs: Vec<String> = (0..255)
+            .map(|i| format!("{i:05}{}", "b".repeat(HttpSplitsRelay::MAX_BLOB_CHARS - 5)))
+            .collect();
+        blobs.push("L".repeat(last));
+        let batches = HttpSplitsRelay::push_batches(&blobs).unwrap();
+        let bodies = HttpSplitsRelay::push_bodies(&blobs).unwrap();
+        assert_eq!(batches.len(), bodies.len(), "last {last}");
+        for (batch, body) in batches.iter().zip(&bodies) {
+            assert_eq!(&serde_json::json!({ "blobs": batch }).to_string(), body);
+        }
+        if batches.len() > 1 {
+            match HttpSplitsRelay::push_body(CH, &blobs, 16) {
+                Err(HostError::Relay { transient, .. }) => assert!(!transient),
+                other => panic!("expected a refusal, got {other:?}"),
+            }
+        }
+    }
+}
+
+#[test]
 fn a_blob_over_the_cap_is_refused_before_it_is_sent() {
     let server = FakeServer::default();
     let relay = HttpSplitsRelay::new("https://relay.example", &server).unwrap();

@@ -900,12 +900,15 @@ anything that names the sender: `relayPushBody(channel, blobs, base)` finds it,
 which takes about 2^16 hashes for an ordinary push, so call it off the thread
 that draws. A relay that wants more answers with the base it asks for;
 `relayWorkAsked(answer, 16)` reads it when it is at most 24, the most a relay
-asks, and the push is stamped once more at that base and sent again. A blob is
-base64url with no padding, and a relay refuses any other. The binding's `relayChannelUrl`, `relayPushBody`,
+asks, and the push is stamped once more at that base and sent again. One
+request carries at most 16 MiB: `relayPushBatches(blobs)` groups a longer
+list, in order, and each group is stamped and sent as its own push;
+`relayPushBody` refuses a list that needs more than one. A blob is
+base64url with no padding, and a relay refuses any other. The binding's `relayChannelUrl`, `relayPushBatches`, `relayPushBody`,
 `relayWorkAsked`, `relayPushAnswer`, `relayPageUrl` and `relayFetchPage` decide
 the URL, the body and what an answer means, so every client — and
 `splitz_host`'s `HttpSplitsRelay` — refuses alike. A client written for another
-network route calls those six directly, and sends them over the route the wallet's own
+network route calls those seven directly, and sends them over the route the wallet's own
 traffic takes (§15.5): over Tor when the wallet's Tor is on.
 
 Sync every bill the device holds every `relaySyncSeconds()` (30) seconds for

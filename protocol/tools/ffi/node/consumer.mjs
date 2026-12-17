@@ -169,6 +169,17 @@ check("a 4xx the relay answers raises, transient, as every client classifies it"
 const oversize = await refusal(() => anaRelay.push(channel, ["x".repeat(64 * 1024 + 1)]));
 check("a blob over the cap raises before it is sent, not transient",
       oversize?.transient === false, `${oversize?.detail}`);
+// 255 blobs at the ceiling and one of 64,726: one byte past the 16 MiB one
+// request carries, stamp included.
+const past = [...Array(255).keys()].map((i) => String(i).padStart(5, "0") + "b".repeat(64 * 1024 - 5))
+  .concat(["L".repeat(64726)]);
+const groups = splitz.relay_push_batches(past);
+check("a push past 16 MiB is two requests, every blob once, in order",
+      groups.length === 2 && JSON.stringify(groups.flat()) === JSON.stringify(past),
+      `${groups.map((g) => g.length)}`);
+const oneBody = await refusal(() => splitz.relay_push_body(channel, past, 16));
+check("one body for two requests raises before it is stamped, not transient",
+      oneBody?.transient === false, `${oneBody?.detail}`);
 const queried = await refusal(() => new SplitzRelay(`${origin}?t=1`));
 check("an origin carrying a query raises, not transient",
       queried?.transient === false, `${queried?.detail}`);

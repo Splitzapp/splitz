@@ -3,7 +3,7 @@
 // the channel's blobs a page at a time.
 //
 // The library decides what goes on the wire and what an answer means
-// (`relay_channel_url`, `relay_push_body`, `relay_work_asked`,
+// (`relay_channel_url`, `relay_push_batches`, `relay_push_body`, `relay_work_asked`,
 // `relay_push_answer`, `relay_page_url`, `relay_fetch_page`); this class moves the bytes with the `fetch` it is
 // given, the global one of Node 18 and later by default. An answer is read
 // whatever its HTTP status: the body says whether the relay took a push.
@@ -21,6 +21,7 @@ import {
   relay_max_pages,
   relay_page_url,
   relay_push_answer,
+  relay_push_batches,
   relay_push_body,
   relay_work_asked,
 } from "./splitz_ffi.js";
@@ -43,9 +44,18 @@ export class SplitzRelay {
   /// makes no request. The push carries work (§15.5), stamped at 16 bits
   /// and once more at the base a refusal asks for.
   async push(channel, blobs) {
+    // Checks the channel, even when there is nothing to push.
+    relay_page_url(this.origin, channel, 0);
+    const url = relay_channel_url(this.origin, channel);
+    // One request carries at most 16 MiB; each group is a push of its own.
+    for (const batch of relay_push_batches(blobs)) {
+      await this._pushOne(url, channel, batch);
+    }
+  }
+
+  async _pushOne(url, channel, blobs) {
     const body = relay_push_body(channel, blobs, 16);
     if (body === undefined) return;
-    const url = relay_channel_url(this.origin, channel);
     const answer = await this._exchange("POST", url, body);
     const asked = relay_work_asked(answer, 16);
     if (asked === undefined) {

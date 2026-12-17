@@ -187,6 +187,16 @@ func run(origin: String, downOrigin: String) async throws {
     }
     check("a blob over the cap raises before it is sent, not transient",
           oversize?.transient == false, oversize?.detail ?? "nil")
+    // 255 blobs at the ceiling and one of 64,726: one byte past the 16 MiB one
+    // request carries, stamp included.
+    let past = (0..<255).map { String(format: "%05d", $0) + String(repeating: "b", count: 64 * 1024 - 5) }
+        + [String(repeating: "L", count: 64726)]
+    let groups = try relayPushBatches(blobs: past)
+    check("a push past 16 MiB is two requests, every blob once, in order",
+          groups.count == 2 && Array(groups.joined()) == past, "\(groups.map { $0.count })")
+    let oneBody = await refusal { _ = try relayPushBody(channel: channel, blobs: past, base: 16) }
+    check("one body for two requests raises before it is stamped, not transient",
+          oneBody?.transient == false, oneBody?.detail ?? "nil")
     let queried = await refusal { _ = try SplitzRelay(origin: origin + "?t=1") }
     check("an origin carrying a query raises, not transient",
           queried?.transient == false, queried?.detail ?? "nil")
