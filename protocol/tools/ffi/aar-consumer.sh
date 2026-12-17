@@ -35,6 +35,9 @@ if [ ! -f "$aar" ]; then
   echo "  (cd $root/dist/android/splitz && gradle assembleRelease)" >&2
   exit 2
 fi
+# shellcheck source=../package/source.sh
+. "$root/tools/package/source.sh"
+require_current_package "$root" android
 
 echo "consuming: $aar"
 echo "it carries, per ABI:"
@@ -53,8 +56,6 @@ echo "  none of those is loaded below: a JVM run loads the host library."
 # The host cdylib the JVM run binds to. The AAR's Kotlin was generated from a
 # release build of the same crate, so the checksums the binding asserts match.
 (cd "$root/rust" && "${CARGO:-cargo}" build --quiet --release -p splitz-ffi)
-# shellcheck source=../package/source.sh
-. "$root/tools/package/source.sh"
 libdir="$(cargo_target_dir "$root")/release"
 for name in libsplitz_ffi.dylib libsplitz_ffi.so splitz_ffi.dll; do
   [ -f "$libdir/$name" ] && host="$libdir/$name" && break

@@ -100,7 +100,7 @@ echo "== packaging =="
 . "$root/tools/package/source.sh"
 current="$(rust_source_stamp "$root")"
 case "$current" in
-  *+dirty) bad "" "rust/ has uncommitted changes — commit, then rebuild the packages" ;;
+  *+dirty-*) bad "" "rust/ has uncommitted changes — commit, then rebuild the packages" ;;
 esac
 for pkg in ios android npm; do
   [ -d "dist/$pkg" ] || continue
@@ -117,7 +117,7 @@ for pkg in ios android npm; do
   scripts="$(script_source_stamp "$root" "$pkg")"
   built="$(sed -n 's/^scripts //p' "dist/$pkg/SOURCE")"
   case "$scripts" in
-    *+dirty) bad "" "tools/package/$pkg.sh or source.sh has uncommitted changes — commit, then rebuild dist/$pkg" ;;
+    *+dirty-*) bad "" "tools/package/$pkg.sh or source.sh has uncommitted changes — commit, then rebuild dist/$pkg" ;;
     *) if [ "$built" = "$scripts" ]; then
          ok "" "dist/$pkg built by the current tools/package/$pkg.sh"
        else

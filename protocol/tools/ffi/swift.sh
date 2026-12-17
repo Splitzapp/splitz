@@ -28,6 +28,9 @@ if [ ! -d "$pkg/splitz_ffiFFI.xcframework" ]; then
   echo "no package at $pkg — run tools/package/ios.sh first" >&2
   exit 2
 fi
+# shellcheck source=../package/source.sh
+. "$root/tools/package/source.sh"
+require_current_package "$root" ios
 
 # A consumer is its own package depending on ours by path, which is what a
 # wallet writes. Building inside our package instead would prove nothing about

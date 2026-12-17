@@ -24,6 +24,9 @@ if [ ! -d "$pkg/splitz_ffiFFI.xcframework" ]; then
   echo "no package at $pkg — run tools/package/ios.sh first" >&2
   exit 2
 fi
+# shellcheck source=../package/source.sh
+. "$root/tools/package/source.sh"
+require_current_package "$root" ios
 
 udid="${1:-$(xcrun simctl list devices booted -j |
   python3 -c 'import json,sys

@@ -3,8 +3,8 @@
 # code the package compiles, and the scripts that shape it.
 #
 # The stamp is the git tree hash of rust/ at HEAD — every crate the binding
-# compiles and the lock file — with "+dirty" when rust/ carries uncommitted
-# changes, since those are compiled but named by no hash.
+# compiles and the lock file — with "+dirty-<digest>" when rust/ carries
+# uncommitted changes, the digest naming them (dirty_digest).
 
 # A binary carries the paths of the sources it was compiled from, and those
 # name the machine and the account that built it. Each is rewritten to one
@@ -24,11 +24,32 @@ cargo_target_dir() {
     python3 -c 'import json, sys; print(json.load(sys.stdin)["target_directory"])'
 }
 
+# The git hash at HEAD of <path>, relative to <root>, which may sit below the
+# repository's top. Fails, naming the path, when HEAD holds no such object.
+git_object() {
+  local root="$1" path="$2"
+  git -C "$root" rev-parse --verify -q "HEAD:./$path" ||
+    { echo "no $path at HEAD under $root" >&2; return 1; }
+}
+
+# A digest of the uncommitted state of <paths> under <root>: the diff against
+# HEAD, then each untracked file's path and SHA-256. Two builds from different
+# uncommitted trees carry different stamps.
+dirty_digest() {
+  local root="$1"
+  shift
+  {
+    git -C "$root" diff --binary HEAD -- "$@"
+    (cd "$root" && git ls-files -o --exclude-standard -z -- "$@" | LC_ALL=C sort -z |
+      xargs -0 shasum -a 256)
+  } | shasum -a 256 | cut -c1-16
+}
+
 rust_source_stamp() {
   local root="$1" tree
-  tree="$(git -C "$root" rev-parse HEAD:rust)"
+  tree="$(git_object "$root" rust)" || return 1
   if [ -n "$(git -C "$root" status --porcelain -- rust)" ]; then
-    echo "$tree+dirty"
+    echo "$tree+dirty-$(dirty_digest "$root" rust)"
   else
     echo "$tree"
   fi
@@ -41,17 +62,18 @@ rust_source_stamp() {
 # copied in — so a change to one leaves a package stale though rust/ is not.
 script_source_stamp() {
   local root="$1" pkg="$2" a b c extra=() pinned=""
-  a="$(git -C "$root" rev-parse "HEAD:tools/package/$pkg.sh")"
-  b="$(git -C "$root" rev-parse HEAD:tools/package/source.sh)"
-  c="$(git -C "$root" rev-parse HEAD:tools/package/relay)"
+  a="$(git_object "$root" "tools/package/$pkg.sh")" || return 1
+  b="$(git_object "$root" tools/package/source.sh)" || return 1
+  c="$(git_object "$root" tools/package/relay)" || return 1
   # The npm package installs the runtime its generated code loads at the
   # version pinned here: another pin is another package from one script.
   if [ "$pkg" = npm ]; then
     extra=(tools/ffi/node/koffi.version)
-    pinned="+$(git -C "$root" rev-parse HEAD:tools/ffi/node/koffi.version)"
+    pinned="+$(git_object "$root" tools/ffi/node/koffi.version)" || return 1
   fi
   if [ -n "$(git -C "$root" status --porcelain -- "tools/package/$pkg.sh" tools/package/source.sh tools/package/relay ${extra[@]+"${extra[@]}"})" ]; then
-    echo "$a+$b+$c$pinned+dirty"
+    echo "$a+$b+$c$pinned+dirty-$(dirty_digest "$root" "tools/package/$pkg.sh" tools/package/source.sh \
+      tools/package/relay ${extra[@]+"${extra[@]}"})"
   else
     echo "$a+$b+$c$pinned"
   fi
@@ -119,4 +141,22 @@ write_source_stamp() {
   local dir="$1" stamp="$2" root="$3" scripts="$4" build="$5"
   printf 'rust-tree %s\nscripts %s\nbuild %s\ncommit %s\nfiles %s\n' "$stamp" "$scripts" \
     "$build" "$(git -C "$root" rev-parse HEAD)" "$(dist_digest "$dir")" >"$dir/SOURCE"
+}
+
+# Exits 2 when dist/<pkg> was built from other Rust sources or package
+# scripts than <root> holds now: a consumer run against it tests code the
+# tree no longer has.
+require_current_package() {
+  local root="$1" pkg="$2" line
+  local source="$root/dist/$pkg/SOURCE"
+  if [ ! -f "$source" ]; then
+    echo "dist/$pkg has no SOURCE stamp — run tools/package/$pkg.sh" >&2
+    exit 2
+  fi
+  for line in "rust-tree $(rust_source_stamp "$root")" "scripts $(script_source_stamp "$root" "$pkg")"; do
+    if ! grep -qxF "$line" "$source"; then
+      echo "dist/$pkg is stale: not built from ${line} — rerun tools/package/$pkg.sh" >&2
+      exit 2
+    fi
+  done
 }

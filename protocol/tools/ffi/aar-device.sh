@@ -29,6 +29,7 @@ if [ ! -f "$aar" ]; then
   echo "no AAR at $aar — run tools/package/android.sh then gradle assembleRelease" >&2
   exit 2
 fi
+require_current_package "$root" android
 if ! "$sdk/platform-tools/adb" devices | grep -qE "device$"; then
   echo "no device: boot an emulator, e.g." >&2
   echo "  $sdk/emulator/emulator -avd \$($sdk/emulator/emulator -list-avds | head -1) &" >&2
