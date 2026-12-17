@@ -152,7 +152,8 @@ fun main(args: Array<String>) {
     println("a relay that fails says whether retrying could succeed")
     val down = refusal { SplitzRelay(downOrigin).fetch(channel) }
     check("a relay that is down raises, transient", down?.transient == true, "${down?.detail}")
-    val notChannel = refusal { anaRelay.push("not-a-channel", listOf("x")) }
+    // a push the client takes, to an origin whose path the relay does not serve
+    val notChannel = refusal { SplitzRelay("$origin/elsewhere").push(channel, listOf("x".repeat(55))) }
     check("a 4xx the relay answers raises, transient, as every client classifies it",
           notChannel?.transient == true && notChannel.detail.contains("refused"),
           "${notChannel?.detail}")

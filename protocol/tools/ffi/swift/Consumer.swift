@@ -175,7 +175,10 @@ func run(origin: String, downOrigin: String) async throws {
     print("a relay that fails says whether retrying could succeed")
     let down = await refusal { _ = try await SplitzRelay(origin: downOrigin).fetch(channel: channel) }
     check("a relay that is down raises, transient", down?.transient == true, down?.detail ?? "nil")
-    let notChannel = await refusal { try await anaRelay.push(channel: "not-a-channel", blobs: ["x"]) }
+    // a push the client takes, to an origin whose path the relay does not serve
+    let notChannel = await refusal {
+        try await SplitzRelay(origin: origin + "/elsewhere").push(channel: channel, blobs: [String(repeating: "x", count: 55)])
+    }
     check("a 4xx the relay answers raises, transient, as every client classifies it",
           notChannel?.transient == true && notChannel?.detail.contains("refused") == true,
           notChannel?.detail ?? "nil")

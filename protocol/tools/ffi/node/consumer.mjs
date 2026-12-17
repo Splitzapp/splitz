@@ -161,7 +161,8 @@ ana.entries = splitz.merge_entries(ana.entries, opened.entries).entries;
 console.log("a relay that fails says whether retrying could succeed");
 const down = await refusal(() => new SplitzRelay(downOrigin).fetch(channel));
 check("a relay that is down raises, transient", down?.transient === true, `${down?.detail}`);
-const notChannel = await refusal(() => anaRelay.push("not-a-channel", ["x"]));
+// a push the client takes, to an origin whose path the relay does not serve
+const notChannel = await refusal(() => new SplitzRelay(`${origin}/elsewhere`).push(channel, ["x".repeat(55)]));
 check("a 4xx the relay answers raises, transient, as every client classifies it",
       notChannel?.transient === true && notChannel.detail.includes("refused"),
       `${notChannel?.detail}`);

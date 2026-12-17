@@ -6,6 +6,7 @@
 //   flutter test test/bill_settle_test.dart \
 //     --dart-define=SPLITZ_LIBRARY=$PWD/../../zeconnect/ffi/target/debug/libzeconnect_ffi.dylib \
 //     --dart-define=SPLITZ_MAILBOX_BIN=$PWD/../../zeconnect/mailbox/target/debug/zeconnect-mailbox
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -485,7 +486,9 @@ void main() {
     final req = await w.nextRequest();
     // 'Bobevil' is 7 bytes; 44 'é' (88 bytes) fill it to 95; a 45th would
     // make 97, past the 96 the core allows.
-    expect(req.payments.single.label, 'Bobevil${'é' * 44}');
+    // past 96 bytes the label keeps the id's tail (payeeLabel): 7 + 78 + 11
+    expect(req.payments.single.label, 'Bobevil${'é' * 39} (bob-evil)');
+    expect(utf8.encode(req.payments.single.label!).length, 96);
   });
 
   test(
