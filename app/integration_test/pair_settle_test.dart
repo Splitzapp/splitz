@@ -52,7 +52,14 @@ Future<void> showOnScreen(WidgetTester t, Finder f) async {
     if (f.evaluate().isNotEmpty) {
       await t.ensureVisible(f);
     } else {
-      await t.scrollUntilVisible(f, 150, scrollable: find.byType(Scrollable).first);
+      // A list scrolled down (to a chip below, say) builds nothing above
+      // its viewport, so a target there is found only by scrolling back.
+      final list = find.byType(Scrollable).first;
+      try {
+        await t.scrollUntilVisible(f, 150, scrollable: list);
+      } on StateError {
+        await t.scrollUntilVisible(f, -150, scrollable: list);
+      }
     }
     await t.pumpAndSettle();
     if (f.hitTestable().evaluate().isNotEmpty) return;
