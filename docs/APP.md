@@ -682,7 +682,16 @@ empty or holds white space. A `zec` address typed on this device (creating
 a bill, setting an address, joining) is refused unless `checkPayee` reads it
 as shielded on the paired wallet's network, or the app's network while none
 is paired, with Orchard receivers taken: the check a settle-up applies, made
-where the address is typed. An address a peer's entry carries is not
+where the address is typed. On the person's own chip, when the paired
+wallet declared `access` (zeconnect ACCESS §1), the `zec` field also
+offers an address from the wallet (`ConnectController.askAddress`): an
+AccessRequest for the `address` module, approved in the wallet, then an
+AddressQuery; the wallet's answer fills the field, which is then checked
+and saved as a typed one. The address is the pairing's own, given to no
+other app (ACCESS §4), and is kept in memory only; a later run asks
+again, with no approval screen while the module stays granted. A wallet
+that declines leaves the field as it was and says so; a withdrawal in the
+wallet forgets the address. An address a peer's entry carries is not
 checked at entry; a settle-up reports it as `bad_address`. The chains offered are a fixed list in the app
 (`usdcChains`, lib/ui/payouts.dart): those NEAR Intents' 1Click token list
 names USDC on exactly once (`test/swap_fixtures.dart`; `test/swap_test.dart`

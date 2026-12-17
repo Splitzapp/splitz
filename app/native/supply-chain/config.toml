@@ -902,6 +902,10 @@ criteria = "safe-to-deploy"
 version = "0.0.4"
 criteria = "safe-to-deploy"
 
+[[exemptions.libcrux-ml-dsa]]
+version = "0.0.12"
+criteria = "safe-to-deploy"
+
 [[exemptions.libcrux-ml-kem]]
 version = "0.0.12"
 criteria = "safe-to-deploy"
@@ -1982,6 +1986,10 @@ criteria = "safe-to-deploy"
 version = "0.11.0"
 criteria = "safe-to-deploy"
 
+[[exemptions.zcash_spec]]
+version = "0.2.1"
+criteria = "safe-to-deploy"
+
 [[exemptions.zerocopy]]
 version = "0.8.66"
 criteria = "safe-to-deploy"
@@ -2016,6 +2024,10 @@ criteria = "safe-to-deploy"
 
 [[exemptions.zerovec-derive]]
 version = "0.11.7"
+criteria = "safe-to-deploy"
+
+[[exemptions.zip32]]
+version = "0.3.0"
 criteria = "safe-to-deploy"
 
 [[exemptions.zip321]]

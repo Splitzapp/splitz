@@ -421,6 +421,8 @@ class _BillScreenState extends State<BillScreen> with BillActions {
       initial:
           who?.payouts.firstOrNull ??
           protocol.Payout(type: 'zec', address: who?.publishedAddress ?? ''),
+      // Only the person on this device is paid at their wallet's address.
+      wallet: id == v.me ? widget.controller : null,
     );
     if (payout != null) {
       await run(() => book.setPayout(billId: v.id, id: id, payout: payout));

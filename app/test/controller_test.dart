@@ -587,10 +587,14 @@ void main() {
     // `as_v3`): version byte 3, without the code key, the offer time and the
     // sent accept that versions 4 and 5 add at the end. With no previous
     // epoch, version 6 is laid out as version 5; version 7 is version 6 with
-    // a trailing list of swap request ids, empty here.
+    // a trailing list of swap request ids, empty here; version 8 is version
+    // 7 with 18 bytes of access state, empty here (core/src/tests.rs).
     final st = StoredSession.decode(store.encoded!);
-    final v7 = st.session;
-    expect((v7[0], v7[v7.length - 2], v7[v7.length - 1]), (7, 0, 0));
+    final v8 = st.session;
+    expect(v8[0], 8);
+    expect(v8.sublist(v8.length - 18), List.filled(18, 0));
+    final v7 = v8.sublist(0, v8.length - 18);
+    expect((v7[v7.length - 2], v7[v7.length - 1]), (0, 0));
     final v6 = v7.sublist(0, v7.length - 2);
     final n = v6.length;
     expect((v6[n - 35], v6[n - 2], v6[n - 1]), (1, 0, 0));

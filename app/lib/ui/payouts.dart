@@ -11,6 +11,8 @@ import 'package:splitz_host/splitz_host.dart' show shortForm;
 
 import '../src/bills/bill_book.dart';
 import '../src/bills/usdc_assets.dart';
+import '../src/connect/controller.dart';
+import 'open_wallet.dart';
 
 /// The chains a USDC payout may name, by the ids NEAR Intents' 1Click
 /// token list gives them (test/swap_fixtures.dart `tokensBody`, USDC listed
@@ -111,9 +113,15 @@ class PayoutPicker extends StatefulWidget {
     required this.draft,
     this.tag = '',
     this.zecKey,
+    this.wallet,
   });
 
   final PayoutDraft draft;
+
+  /// The pairing that may fill the Zcash address with the wallet's own
+  /// address for this session (ACCESS §4). Given only for the person on
+  /// this device, and used only when the wallet declared `access`.
+  final ConnectController? wallet;
 
   /// The Zcash address field's key, in place of `payZec$tag`.
   final Key? zecKey;
@@ -164,6 +172,8 @@ class _PayoutPickerState extends State<PayoutPicker> {
                 hintText: 'Where they are paid (shielded address)',
               ),
             ),
+            if (widget.wallet case final c? when c.givesAddress)
+              _WalletAddress(controller: c, field: d.zec),
           ],
           PayoutKind.usdc => [_usdc(t)],
           PayoutKind.cash => [
@@ -221,6 +231,100 @@ class _PayoutPickerState extends State<PayoutPicker> {
   }
 }
 
+/// Fills [field] with the address the paired wallet gives this session
+/// (ACCESS §4), once asked and once more whenever it arrives. Waiting, a
+/// refusal in the wallet and a failure to ask each say so.
+class _WalletAddress extends StatefulWidget {
+  const _WalletAddress({required this.controller, required this.field});
+  final ConnectController controller;
+  final TextEditingController field;
+
+  @override
+  State<_WalletAddress> createState() => _WalletAddressState();
+}
+
+class _WalletAddressState extends State<_WalletAddress> {
+  ConnectController get c => widget.controller;
+  String? _problem;
+  bool _asked = false;
+
+  @override
+  void initState() {
+    super.initState();
+    c.addListener(_changed);
+  }
+
+  @override
+  void dispose() {
+    c.removeListener(_changed);
+    super.dispose();
+  }
+
+  void _changed() {
+    final a = c.walletAddress;
+    if (_asked && a != null && widget.field.text != a) {
+      widget.field.text = a;
+      _asked = false;
+    }
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _ask() async {
+    _asked = true;
+    final a = c.walletAddress;
+    if (a != null) {
+      widget.field.text = a;
+      _asked = false;
+      setState(() => _problem = null);
+      return;
+    }
+    final problem = await c.askAddress();
+    if (!mounted) return;
+    setState(() {
+      _problem = problem;
+      if (problem != null) _asked = false;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final name = c.openableWallet?.name ?? 'your wallet';
+    final waiting = _asked && c.addressAsked;
+    final refused = !waiting && c.addressRefused;
+    final err = Theme.of(context).colorScheme.error;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const SizedBox(height: 8),
+        OutlinedButton(
+          key: const Key('walletAddress'),
+          onPressed: waiting ? null : _ask,
+          child: Text('Use an address from $name'),
+        ),
+        if (waiting) ...[
+          Text(
+            'Approve it in $name. Splitz is waiting for its answer.',
+            key: const Key('walletAddressWaiting'),
+          ),
+          OpenWalletButton(controller: c),
+        ],
+        if (refused)
+          Text(
+            'The wallet did not give an address. Enter one instead.',
+            key: const Key('walletAddressRefused'),
+            style: TextStyle(color: err),
+          ),
+        if (_problem != null)
+          Text(
+            _problem!,
+            key: const Key('walletAddressProblem'),
+            style: TextStyle(color: err),
+          ),
+      ],
+    );
+  }
+}
+
 /// Asks how [name] is paid, starting from [initial]. Answers the payout
 /// entered, or null when cancelled. The draft lives as long as the dialog,
 /// so its fields outlast the closing animation.
@@ -228,15 +332,17 @@ Future<protocol.Payout?> askPayout(
   BuildContext context, {
   required String name,
   required protocol.Payout initial,
+  ConnectController? wallet,
 }) => showDialog<protocol.Payout>(
   context: context,
-  builder: (_) => _PayoutDialog(name: name, initial: initial),
+  builder: (_) => _PayoutDialog(name: name, initial: initial, wallet: wallet),
 );
 
 class _PayoutDialog extends StatefulWidget {
-  const _PayoutDialog({required this.name, required this.initial});
+  const _PayoutDialog({required this.name, required this.initial, this.wallet});
   final String name;
   final protocol.Payout initial;
+  final ConnectController? wallet;
 
   @override
   State<_PayoutDialog> createState() => _PayoutDialogState();
@@ -255,7 +361,11 @@ class _PayoutDialogState extends State<_PayoutDialog> {
   Widget build(BuildContext context) => AlertDialog(
     title: Text('How ${widget.name} is paid'),
     content: SingleChildScrollView(
-      child: PayoutPicker(draft: _draft, zecKey: const Key('editAddress')),
+      child: PayoutPicker(
+        draft: _draft,
+        zecKey: const Key('editAddress'),
+        wallet: widget.wallet,
+      ),
     ),
     actions: [
       TextButton(

@@ -30,6 +30,8 @@ final every = <ConnectErrorException>[
   const ConnectErrorExceptionTooManyPayments(max: 3),
   const ConnectErrorExceptionSwapsUnsupported(),
   const ConnectErrorExceptionSwap(detail: 'd'),
+  const ConnectErrorExceptionAccessUnsupported(),
+  const ConnectErrorExceptionAccess(detail: 'd'),
 ];
 
 void main() {

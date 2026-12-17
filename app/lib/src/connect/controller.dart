@@ -263,6 +263,9 @@ String newSessionId() {
 String hexOf(Uint8List b) =>
     b.map((x) => x.toRadixString(16).padLeft(2, '0')).join();
 
+/// The `address` module's bit in the access module registry (ACCESS §2.1).
+const accessAddressBit = 1 << 0;
+
 /// Seconds a pairing handed to a wallet on this device has, from its offer,
 /// to be approved there (§2.2); the offer expires with it.
 const handoffApproveSeconds = 120;
@@ -311,6 +314,9 @@ String describeConnectError(Object e) => switch (e) {
       ConnectErrorExceptionSwapsUnsupported() =>
         'This wallet does not pay people in other currencies.',
       ConnectErrorExceptionSwap(:final detail) => 'Swap refused: $detail.',
+      ConnectErrorExceptionAccessUnsupported() =>
+        'This wallet does not give apps an address.',
+      ConnectErrorExceptionAccess(:final detail) => 'Access refused: $detail.',
       ConnectErrorExceptionCrypto() =>
         'A message that did not open under this pairing\'s keys was ignored.',
       ConnectErrorExceptionBadKey() =>
@@ -400,6 +406,20 @@ class ConnectController extends ChangeNotifier {
   /// Told of every transaction status answer (CONNECT §6.5), as
   /// [onRequestStatus].
   Future<void> Function(TxStatusAnswer answer, String sessionId)? onTxStatus;
+
+  /// The address the paired wallet gave this session (ACCESS §4): the
+  /// same for the life of the session, given to no other. Null until the
+  /// wallet answers [askAddress]; not saved, so a later run asks again,
+  /// which the wallet answers without a screen while the module is granted.
+  String? walletAddress;
+
+  /// True from [askAddress] until the wallet answers it: by an address, or
+  /// by a grant without the `address` module ([addressRefused]).
+  bool addressAsked = false;
+
+  /// Set when the wallet's latest grant does not hold `address`, after
+  /// [askAddress] asked for it: the person declined it in the wallet.
+  bool addressRefused = false;
 
   /// This pairing's name ([StoredSession.sessionId]); null while unpaired.
   String? sessionId;
@@ -961,6 +981,9 @@ class ConnectController extends ChangeNotifier {
     _unconfirmed = null;
     _msg2Sent = false;
     wallet = null;
+    walletAddress = null;
+    addressAsked = false;
+    addressRefused = false;
     confirmationCode = null;
     offerText = null;
     offerExpiry = null;
@@ -1133,6 +1156,37 @@ class ConnectController extends ChangeNotifier {
   /// [queryRequestStatus]; the answer reaches [onTxStatus].
   Future<String?> queryTxStatus(List<Uint8List> txids) =>
       _query((s) => s.queryTxStatus(TxIds(txids: txids)));
+
+  /// Whether the paired wallet takes the access modules (ACCESS §1), and
+  /// so may be asked for an address of this session's own ([askAddress]).
+  bool get givesAddress =>
+      phase == Phase.paired && _session != null && (wallet?.access ?? false);
+
+  /// Asks the paired wallet for this session's own address (ACCESS §4):
+  /// an AddressQuery when the session holds `address`, otherwise an
+  /// AccessRequest for it, which the person approves in the wallet; the
+  /// address is asked for once that grant arrives. Returns words for a
+  /// refusal, or null once sealed and queued; the answer sets
+  /// [walletAddress], or [addressRefused].
+  Future<String?> askAddress() async {
+    final s = _session;
+    if (s == null || phase != Phase.paired) return 'No wallet is paired.';
+    if (!givesAddress) return describeConnectError(const ConnectErrorExceptionAccessUnsupported());
+    final Outgoing out;
+    try {
+      out = (s.info().granted & accessAddressBit) != 0
+          ? s.queryAddress().outgoing
+          : s.requestAccess(accessAddressBit).outgoing;
+    } on ConnectErrorException catch (e) {
+      return describeConnectError(e);
+    }
+    _outbox.add(StoredFrame(out.id, out.frame));
+    addressAsked = true;
+    addressRefused = false;
+    if (_session == s) await _flushOutbox();
+    notifyListeners();
+    return null;
+  }
 
   Future<String?> _query(QuerySent Function(Session s) seal) async {
     final s = _session;
@@ -1538,7 +1592,38 @@ class ConnectController extends ChangeNotifier {
             if (undo(e)) return false;
           }
         }
+      case EventAccessGrant(:final grant):
+        // A grant that holds `address` while one is wanted: ask for it now,
+        // sealed in this same step. One without it answers the ask.
+        if (addressAsked && walletAddress == null) {
+          if ((grant.granted & accessAddressBit) != 0) {
+            try {
+              final q = s.queryAddress();
+              _outbox.add(StoredFrame(q.outgoing.id, q.outgoing.frame));
+            } on ConnectErrorException catch (e) {
+              error = describeConnectError(e);
+              addressAsked = false;
+            }
+          } else if (!grant.withdrawal) {
+            addressAsked = false;
+            addressRefused = true;
+          }
+        }
+        if ((grant.granted & accessAddressBit) == 0) walletAddress = null;
+      case EventAddress(:final answer):
+        walletAddress = answer.address;
+        addressAsked = false;
+        addressRefused = false;
       case EventRekeyed():
+      case EventAccessRequest():
+      case EventAddressQuery():
+      case EventSignInRequest():
+      case EventSignInPending():
+      case EventSignIn():
+      case EventHistoryQuery():
+      case EventHistory():
+      case EventCanPayQuery():
+      case EventCanPay():
       case EventRequestStatusQuery():
       case EventTxStatusQuery():
       case EventPaymentRequest():

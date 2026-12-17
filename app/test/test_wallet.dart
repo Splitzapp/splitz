@@ -17,7 +17,12 @@ class TestWallet {
     this.swaps = false,
     this.name = 'Test Wallet',
     this.handoffReturn = false,
+    this.access = false,
   });
+
+  /// Declares `access` (ACCESS §1): takes AccessRequest and the messages
+  /// of the modules it grants.
+  final bool access;
 
   /// Declares `handoffReturn` (CONNECT §2.2, §6.1).
   final bool handoffReturn;
@@ -68,6 +73,7 @@ class TestWallet {
         maxPayments: maxPayments,
         swaps: swaps,
         handoffReturn: handoffReturn,
+        access: access,
       ),
     );
     final scanned = p.offer();
@@ -133,6 +139,25 @@ class TestWallet {
       await Future<void>.delayed(const Duration(milliseconds: 50));
     }
     return false;
+  }
+
+  /// Answers [req] granting [granted] (ACCESS §2), with `address` as the
+  /// one module this wallet supports.
+  Future<void> grant(EventAccessRequest req, int granted) async {
+    final out = session!.grantAccess(AccessDecision(
+      requestId: req.requestId,
+      supported: 1,
+      granted: granted,
+      since: 0,
+    ));
+    await _mailbox.put(out.id, out.frame);
+  }
+
+  /// Answers [q] with [address] (ACCESS §4); the binding refuses one
+  /// that is not shielded-only.
+  Future<void> answerAddress(EventAddressQuery q, String address) async {
+    final out = session!.answerAddress(AddressAnswer(queryId: q.queryId, address: address));
+    await _mailbox.put(out.id, out.frame);
   }
 
   /// Offers a rekey from the wallet side.
