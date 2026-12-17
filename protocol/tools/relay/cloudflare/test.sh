@@ -49,9 +49,8 @@ if [ -n "${SPLITZ_RELAY_ORIGIN:-}" ]; then
   exit 0
 fi
 
-git -C "$root" show 6f7c55e:protocol/tools/relay/cloudflare/src/index.js >"$work/pre-index.js"
 echo "== the store over node:sqlite"
-node "$here/store.mjs" "$work/pre-index.js" "$here/src/index.js"
+node "$here/store.mjs" "$here/testdata/index-segments.js" "$here/src/index.js"
 
 python3 "$root/tools/relay/server.py" --port 0 --page-bytes "$page" >"$work/py.log" 2>&1 &
 pids+=($!)
@@ -98,7 +97,7 @@ pkill -f "wrangler.* dev --port $port" 2>/dev/null || true
 # push, and after a restart.
 old="$work/old"
 mkdir -p "$old/src"
-git -C "$root" show 261ac8f:protocol/tools/relay/cloudflare/src/index.js >"$old/src/index.js"
+cp "$here/testdata/index-rows.js" "$old/src/index.js"
 cp "$here/wrangler.toml" "$old/"
 chan_a="$(printf 'a%.0s' $(seq 64))"
 chan_b="$(printf 'b%.0s' $(seq 64))"
@@ -153,7 +152,7 @@ done
 store="$work/segmented"
 seg_old="$work/segold"
 mkdir -p "$seg_old/src"
-git -C "$root" show 6f7c55e:protocol/tools/relay/cloudflare/src/index.js >"$seg_old/src/index.js"
+cp "$here/testdata/index-segments.js" "$seg_old/src/index.js"
 cp "$here/wrangler.toml" "$seg_old/"
 chan_c="$(printf 'c%.0s' $(seq 64))"
 chan_d="$(printf 'd%.0s' $(seq 64))"

@@ -125,9 +125,8 @@ lane "protocol-host-differential" bash -c "set -e; cd '$p/splitz_host'; dart pub
   for s in 1 2 3; do tools/differential/host.sh \$s 1200; done"
 # The Worker's store, work bits and whole-channel answer over node:sqlite
 # (test.sh runs it too, then wrangler, which this lane does not).
-lane "relay-worker-store" bash -c "set -e; w=\$(mktemp -d); \
-  git -C '$p' show 6f7c55e:protocol/tools/relay/cloudflare/src/index.js >\"\$w/pre-index.js\"; \
-  node '$p/tools/relay/cloudflare/store.mjs' \"\$w/pre-index.js\" '$p/tools/relay/cloudflare/src/index.js'"
+lane "relay-worker-store" node "$p/tools/relay/cloudflare/store.mjs" \
+  "$p/tools/relay/cloudflare/testdata/index-segments.js" "$p/tools/relay/cloudflare/src/index.js"
 lane "protocol-bindings-kotlin" bash -c "cd '$p' && tools/ffi/kotlin.sh"
 lane "protocol-bindings-dart" bash -c "cd '$p' && tools/ffi/dart.sh"
 lane "protocol-bindings-node" bash -c "cd '$p' && tools/ffi/node.sh"
