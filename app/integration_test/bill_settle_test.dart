@@ -346,7 +346,8 @@ void main() {
       expect(book.view(id)!.pending, isNull);
       expect(book.view(id)!.payments, isEmpty);
       await tapShown(t, find.byKey(const Key('settleUp')));
-      expect((await wallet.nextRequest()).payments.length, 2);
+      final next = await wallet.nextRequestAnswering(RequestState.declined);
+      expect(next.payments.length, 2);
       await disconnect(t);
     },
   );

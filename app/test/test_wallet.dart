@@ -152,6 +152,22 @@ class TestWallet {
     return ev;
   }
 
+  /// The next payment request, answering [state] to each request status
+  /// query that comes before it: the app also asks about a held send on its
+  /// own timer (BillBook.startAsking), so such a query can arrive between
+  /// the last answered one and the next request.
+  Future<EventPaymentRequest> nextRequestAnswering(RequestState state) async {
+    while (true) {
+      final ev = await nextEvent();
+      if (ev is EventRequestStatusQuery) {
+        await answerRequestStatus(ev, state);
+        continue;
+      }
+      if (ev is! EventPaymentRequest) throw StateError('expected a request, got $ev');
+      return ev;
+    }
+  }
+
   /// Seals the result and stores it at the mailbox; with [deliver] false
   /// the frame is sealed and never stored, as one the directory lost.
   Future<void> answer(
