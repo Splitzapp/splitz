@@ -7,7 +7,8 @@
 //
 // The same two routes, answers and bounds as tools/relay/server.py: a channel
 // is 64 lower-case hex digits, a blob MIN_BLOB_CHARS to MAX_BLOB_CHARS, a body at most
-// MAX_BODY_BYTES, everything held at most MAX_HELD_CHARS. A push of a blob the
+// MAX_BODY_BYTES, everything held at most MAX_HELD_CHARS, each blob counted as
+// its characters and ROW_CHARS more. A push of a blob the
 // channel already holds adds nothing; fetch answers every blob in the order it
 // first arrived. It stores ciphertext under channel digests and can read none
 // of it; nothing here logs a blob.
@@ -25,7 +26,7 @@
 // A public origin takes pushes from anyone. Two rules price what one sender
 // stores and bound how long it stays, and neither names the sender; neither
 // stops one sender filling the store. Filling an empty one at the bits asked
-// takes 17 pushes of the largest body and about 8.3 × 10^11 SHA-256 hashes
+// takes 16 pushes of the largest body and about 1.1 × 10^12 SHA-256 hashes
 // in all, after which every push is 507 until expiry frees room:
 //   - a push carries work (SPEC.md §15.5): a decimal nonce whose SHA-256 over
 //     "splitz-relay-work-v1|<channel>|<h>|<nonce>", <h> the hex SHA-256 of
@@ -79,6 +80,12 @@ const PAGE_FROM = /^[0-9]{1,20}$/;
 // 8 MB row bound. The SEGMENT_CHARS var lowers it, so a test crosses
 // segment edges with small pushes.
 const SEGMENT_CHARS = 1024 * 1024;
+// What a held blob is counted as beyond its characters: its `seen` row, that
+// row's index entry and its place in a segment, which take 233 to 284 bytes
+// on SQLite whatever the blob's length. MAX_HELD_CHARS then bounds the store's
+// size, not its characters alone, for short blobs as for long ones. The
+// ROW_CHARS var replaces it, so a test can fill a store by characters.
+const ROW_CHARS = 320;
 const CHANNEL = /^[0-9a-f]{64}$/;
 const DAY_MS = 24 * 60 * 60 * 1000;
 const WORK_BASE = 16;
@@ -207,6 +214,7 @@ export class Relay extends DurableObject {
     this.sql = ctx.storage.sql;
     this.maxHeld = Number(env.MAX_HELD_CHARS ?? 512 * 1024 * 1024);
     this.maxSource = Number(env.MAX_SOURCE_CHARS ?? 64 * 1024 * 1024);
+    this.rowChars = Number(env.ROW_CHARS ?? ROW_CHARS);
     this.expireMs = Number(env.EXPIRE_DAYS ?? 180) * DAY_MS;
     this.legacy = env.LEGACY_UNSTAMPED === "1";
     const pageBytes = Number(env.PAGE_BYTES ?? PAGE_BYTES);
@@ -510,7 +518,7 @@ export class Relay extends DurableObject {
       this.sql.exec("INSERT OR IGNORE INTO indexed (channel) VALUES (?)", channel);
       indexed = true;
     };
-    const grow = fresh.reduce((n, b) => n + b.length, 0);
+    const grow = fresh.reduce((n, b) => n + b.length + this.rowChars, 0);
     if (grow === 0) {
       if (index === "backfill") this.ctx.storage.transactionSync(markIndex);
       return answer(200, { ok: true });

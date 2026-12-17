@@ -23,7 +23,8 @@ opened on the LAN, which would need a cleartext exception in the wallet on
 each platform.
 
 **Bounded, because it may be reachable by strangers.** One request body is at
-most `MAX_BODY_BYTES`; everything held is at most `MAX_HELD_CHARS`. A body
+most `MAX_BODY_BYTES`; everything held is at most `MAX_HELD_CHARS`, each blob
+counted as its characters and `ROW_CHARS` more. A body
 over the first is refused before it is read and the connection closed; a push
 that would cross the second is refused whole. A connection that sends nothing
 for `--idle-timeout` seconds is closed, so a client that opens connections and
@@ -105,6 +106,10 @@ LINE_BYTES = 1024
 # Everything held, across every channel. A push that would cross it is refused
 # whole rather than half-stored.
 MAX_HELD_CHARS = 512 * 1024 * 1024
+# What a held blob counts beyond its characters, as the Worker counts it
+# (cloudflare/src/index.js ROW_CHARS): the rows a stored blob adds whatever
+# its length, so MAX_HELD_CHARS bounds a store of short blobs too.
+ROW_CHARS = 320
 
 # §15.5's work: the base, the characters one unit pays for, and the nonce.
 WORK_BASE = 16
@@ -192,7 +197,7 @@ def load_state(path: str) -> None:
             not isinstance(b, str) or len(b) > MAX_BLOB_CHARS for b in blobs
         ):
             raise SystemExit(f"{path}: channel {channel[:12]}… holds a bad blob")
-        held += sum(len(b) for b in blobs)
+        held += sum(len(b) + ROW_CHARS for b in blobs)
     if held > MAX_HELD_CHARS:
         raise SystemExit(f"{path}: {held} characters, over --max-held")
     CHANNELS.update(loaded)
@@ -414,7 +419,7 @@ class Relay(BaseHTTPRequestHandler):
                 if blob not in seen:
                     seen.add(blob)
                     fresh.append(blob)
-            grow = sum(len(b) for b in fresh)
+            grow = sum(len(b) + ROW_CHARS for b in fresh)
             if HELD_CHARS + grow > MAX_HELD_CHARS:
                 self._send(507, {"error": "the relay is full"})
                 return
@@ -429,12 +434,13 @@ class Relay(BaseHTTPRequestHandler):
 
 
 def main() -> None:
-    global MAX_BODY_BYTES, MAX_HELD_CHARS, STATE_FILE, LEGACY_UNSTAMPED, PAGE_BYTES
+    global MAX_BODY_BYTES, MAX_HELD_CHARS, ROW_CHARS, STATE_FILE, LEGACY_UNSTAMPED, PAGE_BYTES
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--port", type=int, default=39300)
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--max-body", type=int, default=MAX_BODY_BYTES)
     parser.add_argument("--max-held", type=int, default=MAX_HELD_CHARS)
+    parser.add_argument("--row-chars", type=int, default=ROW_CHARS)
     parser.add_argument("--state-file")
     parser.add_argument("--idle-timeout", type=float, default=30.0)
     parser.add_argument("--legacy-unstamped", action="store_true")
@@ -446,7 +452,9 @@ def main() -> None:
     LEGACY_UNSTAMPED = args.legacy_unstamped
     # Read by the handler's setup: a connection silent this long is closed.
     Relay.timeout = args.idle_timeout
-    MAX_BODY_BYTES, MAX_HELD_CHARS = args.max_body, args.max_held
+    if args.row_chars < 0:
+        parser.error("--row-chars is at least 0")
+    MAX_BODY_BYTES, MAX_HELD_CHARS, ROW_CHARS = args.max_body, args.max_held, args.row_chars
     STATE_FILE = args.state_file
     if STATE_FILE is not None and os.path.exists(STATE_FILE):
         load_state(STATE_FILE)

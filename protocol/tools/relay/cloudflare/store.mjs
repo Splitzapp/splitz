@@ -52,7 +52,9 @@ const ctxOver = (db) => ({
 });
 
 // Segments of 150 characters hold two of the shortest blobs a relay takes.
-const env = { LEGACY_UNSTAMPED: "1", SEGMENT_CHARS: "150", EXPIRE_DAYS: "1" };
+// ROW_CHARS 0: held is counted in characters alone here; the rows a blob
+// adds are checked on stores of their own, at the end.
+const env = { LEGACY_UNSTAMPED: "1", SEGMENT_CHARS: "150", EXPIRE_DAYS: "1", ROW_CHARS: "0" };
 // `name` as a blob a relay takes: padded to the shortest, 55 characters.
 const b = (name) => name.padEnd(55, "_");
 const body = (x) => new Response(JSON.stringify(x)).body;
@@ -244,6 +246,31 @@ check("whole: and what was written does not parse", (() => {
     return "unparseable";
   }
 })(), "unparseable");
+
+// a held blob is counted with the rows it adds, 320 beyond its characters,
+// as a store's size grows: in a store of 1000, two of the shortest (375 each)
+// fit and a third does not, while one of 600 (920) fits alone.
+const rowsStore = (name) => {
+  const d = new DatabaseSync(join(dir, `${name}.db`));
+  const r = new NewRelay(ctxOver(d), { LEGACY_UNSTAMPED: "1", MAX_HELD_CHARS: "1000", EXPIRE_DAYS: "1" });
+  return { r, held: () => d.prepare("SELECT chars FROM held WHERE id = 0").all()[0].chars };
+};
+{
+  const { r, held: h } = rowsStore("rows-short");
+  check("rows: a short blob counts its characters and 320", [await push(r, C, [b("r1")]), h()], [200, 375]);
+  check("rows: a second fits", [await push(r, D, [b("r2")]), h()], [200, 750]);
+  check("rows: a third crosses 1000", [await push(r, E, [b("r3")]), h()], [507, 750]);
+  check("rows: a repeat adds nothing, so it still fits", [await push(r, C, [b("r1")]), h()], [200, 750]);
+}
+{
+  const { r, held: h } = rowsStore("rows-pair");
+  check("rows: two in one push count twice", [await push(r, C, [b("r4"), b("r5")]), h()], [200, 750]);
+}
+{
+  const { r, held: h } = rowsStore("rows-long");
+  check("rows: one long blob fits alone", [await push(r, C, ["L".repeat(600)]), h()], [200, 920]);
+  check("rows: and then a short one crosses", [await push(r, C, [b("r6")]), h()], [507, 920]);
+}
 
 console.log(failures === 0 ? "HARNESS: 0 failures" : `HARNESS: ${failures} failure(s)`);
 process.exit(failures === 0 ? 0 : 1);

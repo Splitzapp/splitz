@@ -232,6 +232,47 @@ void main() {
     });
   });
 
+  group('a held blob counts the rows it adds', () {
+    late Process rows;
+    late Uri origin;
+
+    setUpAll(() async {
+      // Unstamped, so the bound is reached without work: each blob counts
+      // its characters and 320, so two of the shortest (375 each) fit in
+      // 1000 and a third does not.
+      final up = await _relay(['--legacy-unstamped', '--max-held', '1000']);
+      rows = up.process;
+      origin = Uri.parse('http://127.0.0.1:${up.port}/c/${'d' * 64}');
+    });
+
+    tearDownAll(() => rows.kill());
+
+    Future<int> push(List<String> blobs) async {
+      final client = HttpClient();
+      final request = await client.postUrl(origin);
+      request.write(jsonEncode({'blobs': blobs}));
+      final response = await request.close();
+      await response.drain<void>();
+      client.close(force: true);
+      return response.statusCode;
+    }
+
+    test('two of the shortest fit, in one push or two', () async {
+      expect(await push([frame('row-one')]), 200);
+      expect(await push([frame('row-one'), frame('row-two')]), 200);
+    });
+
+    test('a third crosses the bound a count by characters would not', () async {
+      // 3 x 55 = 165 characters, far under 1000; 3 x 375 = 1125 is over.
+      expect(await push([frame('row-three')]), 507);
+      expect(
+        await push([frame('row-two')]),
+        200,
+        reason: 'a repeat adds nothing',
+      );
+    });
+  });
+
   group('bounded, for a relay strangers can reach', () {
     late Process small;
     late Uri origin;
@@ -240,7 +281,16 @@ void main() {
       // Two of the shortest blobs hold 110 of 400, so the base the relay
       // asks stays at 18 and a push stamps quickly; a 300-character blob
       // then crosses the bound.
-      final up = await _relay(['--max-body', '1000', '--max-held', '400']);
+      // `--row-chars 0`: held counted in characters alone, as these figures
+      // are; the rows a blob adds are the next group's.
+      final up = await _relay([
+        '--max-body',
+        '1000',
+        '--max-held',
+        '400',
+        '--row-chars',
+        '0',
+      ]);
       small = up.process;
       origin = Uri.parse('http://127.0.0.1:${up.port}/c/${'c' * 64}');
     });
