@@ -137,9 +137,10 @@ lane "protocol-parity" bash -c "set -e; cd '$p'; python3 tools/parity/surface.py
 lane "protocol-web-target" bash -c "set -e; cd '$p/dart'; dart pub get; cd '$p'; tools/web-target/run.sh"
 # The Dart bindings in app/lib/src/ffi are generated, not tracked: native.sh
 # writes them before the analyzer reads them.
-lane "app-analyze" bash -c "cd '$root/app' && tool/native.sh dart && flutter analyze"
+lane "app-analyze" bash -c "cd '$root/app' && . tool/flutter-sdk.sh && tool/native.sh dart && flutter analyze"
 lane "app-test" bash -c "cd '$root/app' && tool/test.sh"
 lane "app-links" node --test "$root/app/links/test.mjs"
+lane "app-flutter-sdk" "$root/app/tool/test_flutter_sdk.sh"
 
 echo "${#pass[@]} passed, ${#fail[@]} failed"
 if [ $(( ${#pass[@]} + ${#fail[@]} )) -eq 0 ]; then echo "no lane matches CI_LANES='$CI_LANES'"; exit 1; fi

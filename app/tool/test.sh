@@ -8,6 +8,7 @@
 # passes their paths as SPLITZ_LIBRARY and SPLITZ_MAILBOX_BIN.
 set -euo pipefail
 app="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+. "$app/tool/flutter-sdk.sh"
 zc="$(cd "${ZECONNECT:-$app/../../zeconnect}" && pwd)"
 profile="${PROFILE:-debug}"
 lib="$app/native/target/$profile/libsplitz_native.dylib"
