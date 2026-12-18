@@ -8,8 +8,20 @@ the body, or 404 while nothing is stored. Memory only.
 
     tool/zc_coord.py [host:port]     # default 0.0.0.0:8799
 """
+import socketserver
 import sys
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+
+class Server(ThreadingHTTPServer):
+    """Binds without HTTPServer.server_bind's socket.getfqdn(host), a reverse
+    DNS lookup that can block for tens of seconds before the port is known;
+    server_name is the bound address."""
+
+    def server_bind(self):
+        socketserver.TCPServer.server_bind(self)
+        self.server_name, self.server_port = self.server_address[:2]
+
 
 STORE: dict[str, bytes] = {}
 MAX_BODY = 64 * 1024
@@ -50,7 +62,7 @@ class Handler(BaseHTTPRequestHandler):
 
 def main() -> None:
     host, _, port = (sys.argv[1] if len(sys.argv) > 1 else "0.0.0.0:8799").rpartition(":")
-    server = ThreadingHTTPServer((host or "0.0.0.0", int(port)), Handler)
+    server = Server((host or "0.0.0.0", int(port)), Handler)
     print(f"zc_coord on {host}:{port}", flush=True)
     server.serve_forever()
 

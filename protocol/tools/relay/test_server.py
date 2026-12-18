@@ -342,8 +342,34 @@ def a_page_holds_blobs_up_to_its_bound():
     assert server.page(full, 0)["next"] == 127
 
 
+def binding_needs_no_name_lookup():
+    """The relay prints its port once bound, with no reverse DNS lookup of
+    the host first: one stalls on some resolvers past a caller's wait."""
+    import socket
+    looked_up = []
+
+    def refuse(*args):
+        looked_up.append(args)
+        raise OSError("no lookup")
+
+    real = socket.getfqdn
+    socket.getfqdn = refuse
+    try:
+        for host in ("127.0.0.1", "localhost"):
+            s = server.Server((host, 0), server.Relay)
+            try:
+                assert s.server_name == s.server_address[0] == "127.0.0.1"
+                assert s.server_port == s.server_address[1] > 0
+            finally:
+                s.server_close()
+    finally:
+        socket.getfqdn = real
+    assert looked_up == []
+
+
 if __name__ == "__main__":
     for test in (
+        binding_needs_no_name_lookup,
         a_page_holds_blobs_up_to_its_bound,
         a_push_carries_enough_work,
         a_body_is_framed_by_digits,

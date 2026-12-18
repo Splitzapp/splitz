@@ -64,12 +64,24 @@ import os
 import re
 import signal
 import socket
+import socketserver
 import sys
 import threading
 import time
 from collections import OrderedDict
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlsplit
+
+
+class Server(ThreadingHTTPServer):
+    """Binds without HTTPServer.server_bind's socket.getfqdn(host), a reverse
+    DNS lookup that can block for tens of seconds before the port is known;
+    server_name is the bound address."""
+
+    def server_bind(self):
+        socketserver.TCPServer.server_bind(self)
+        self.server_name, self.server_port = self.server_address[:2]
+
 
 # Mirrored from `HttpSplitsRelay.maxBlobChars`. A bound only one side keeps is
 # not a bound: a client that refuses to send one this long should not be able
@@ -459,7 +471,7 @@ def main() -> None:
     if STATE_FILE is not None and os.path.exists(STATE_FILE):
         load_state(STATE_FILE)
         print(f"loaded {len(CHANNELS)} channels from {STATE_FILE}", flush=True)
-    server = ThreadingHTTPServer((args.host, args.port), Relay)
+    server = Server((args.host, args.port), Relay)
     # The port actually bound: `--port 0` asks the OS for a free one, and a
     # caller learns which from this line rather than guessing and probing.
     print(f"relay on http://{args.host}:{server.server_address[1]}", flush=True)

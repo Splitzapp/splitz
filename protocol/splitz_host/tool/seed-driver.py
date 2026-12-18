@@ -45,9 +45,21 @@ import json
 import os
 import secrets
 import signal
+import socketserver
 import sys
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+
+
+class Server(ThreadingHTTPServer):
+    """Binds without HTTPServer.server_bind's socket.getfqdn(host), a reverse
+    DNS lookup that can block for tens of seconds before the port is known;
+    server_name is the bound address."""
+
+    def server_bind(self):
+        socketserver.TCPServer.server_bind(self)
+        self.server_name, self.server_port = self.server_address[:2]
+
 
 # A label per index, for a person reading a run. The index is the identifier;
 # a caller that wants its own names holds them itself, so no wallet of anyone's
@@ -189,7 +201,7 @@ def main() -> int:
 
     Driver.phrases = load(args.seed_file)
     Driver.token = secrets.token_urlsafe(24)
-    server = ThreadingHTTPServer(("127.0.0.1", args.port), Driver)
+    server = Server(("127.0.0.1", args.port), Driver)
     url = f"http://127.0.0.1:{server.server_address[1]}/{Driver.token}"
     # TERM (`kill`) and HUP (a closed terminal) end the process the way Ctrl-C
     # does, so the `finally` below removes the define file. Installed before
