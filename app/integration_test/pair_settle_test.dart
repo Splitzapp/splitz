@@ -216,9 +216,10 @@ Future<void> _pumpUntil(WidgetTester t, Finder f,
       if (f.evaluate().isNotEmpty) return;
     }
   }
-  final banner = find.byKey(const Key('error'));
-  final shown = banner.evaluate().isEmpty ? 'none' : textOf(t, const Key('error'));
-  fail('timed out waiting for $f; error banner: $shown');
+  // What the screen says instead: the home error banner, or a bill's refusal card (settle.dart refusalCard).
+  String said(Key k) => find.byKey(k).evaluate().isEmpty ? 'none' : textOf(t, k);
+  fail('timed out waiting for $f; error banner: ${said(const Key('error'))}; '
+      'bill refusal: ${said(const Key('billRefusal'))}');
 }
 
 /// Pumps until [done] holds: for state the screen reaches in steps, read
