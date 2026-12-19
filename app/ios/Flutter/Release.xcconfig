@@ -1,6 +1,13 @@
 #include? "Pods/Target Support Files/Pods-Runner/Pods-Runner.release.xcconfig"
 #include "Generated.xcconfig"
 
-// splitz_native (zeconnect and Tor), built by tool/native.sh. -force_load keeps
-// every exported symbol; Dart reaches them with DynamicLibrary.process().
+// splitz_native (zeconnect and Tor), built by tool/native.sh. Dart reaches it only
+// by name, with DynamicLibrary.process(), so the uniffi entry points are exported
+// (native_exports.txt): exported symbols survive dead stripping and are found by
+// dlsym; nothing else in the library is reachable from Dart. Release and Profile only:
+// Debug links without dead stripping, and its stub executable starts the app through
+// the debug dylib's exported entry point, which an export list would hide.
 OTHER_LDFLAGS = $(inherited) -force_load $(PROJECT_DIR)/rust/$(PLATFORM_NAME)/libsplitz_native.a
+EXPORTED_SYMBOLS_FILE = $(PROJECT_DIR)/Flutter/native_exports.txt
+// The archive strips local symbols only: "all" would drop the exported entry points too.
+STRIP_STYLE = non-global

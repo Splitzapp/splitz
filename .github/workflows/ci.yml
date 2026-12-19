@@ -77,7 +77,7 @@ jobs:
           repository: zeconnect/zeconnect
           path: zeconnect
       - timeout-minutes: 10
-        run: rustup toolchain install "$RUST_VERSION" --profile minimal && rustup default "$RUST_VERSION"
+        run: rustup toolchain install "$RUST_VERSION" --profile minimal --target aarch64-apple-ios,aarch64-apple-ios-sim && rustup default "$RUST_VERSION"
       - timeout-minutes: 15
         run: |
           for i in 1 2 3; do

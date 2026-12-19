@@ -141,6 +141,11 @@ lane "app-analyze" bash -c "cd '$root/app' && . tool/flutter-sdk.sh && tool/nati
 lane "app-test" bash -c "cd '$root/app' && tool/test.sh"
 lane "app-links" node --test "$root/app/links/test.mjs"
 lane "app-flutter-sdk" "$root/app/tool/test_flutter_sdk.sh"
+# The iOS release archive Apple receives: Dart finds splitz_native by name in the
+# Runner executable, so every name the bindings look up must survive dead stripping
+# and the archive strip (ios_exports_check.sh). Unsigned; no simulator runs Release.
+lane "app-ios-release" bash -c "set -e; cd '$root/app'; tool/test_ios_exports_check.sh; . tool/flutter-sdk.sh; tool/native.sh dart; tool/native.sh ios; \
+  flutter build ipa --release --no-codesign; tool/ios_exports_check.sh"
 
 echo "${#pass[@]} passed, ${#fail[@]} failed"
 if [ $(( ${#pass[@]} + ${#fail[@]} )) -eq 0 ]; then echo "no lane matches CI_LANES='$CI_LANES'"; exit 1; fi
