@@ -26,7 +26,7 @@ sees your IP address. What each one does see:
 
 | Service | Why the app contacts it | What it can see |
 |---|---|---|
-| The mailbox and its relay (run by Splitz) | Carrying messages between Splitz and your wallet | Encrypted messages of a fixed size and when they are sent and fetched; the relay passes them on without being able to read them, and the mailbox stores them without knowing who sent them. The mailbox keeps no logs and no client addresses, and deletes a message after 14 days. |
+| The mailbox and its relay (run by Splitz) | Carrying messages between Splitz and your wallet | Encrypted messages of a fixed size and when they are sent and fetched; the relay passes them on without being able to read them, and the mailbox stores them without knowing who sent them. The mailbox keeps no logs and no client addresses, and deletes a message after 14 days. Splitz runs both today, so it could link what the relay sees with what the mailbox sees; the app sends this traffic over Tor, so neither sees your IP address. Independent operators are planned for both. |
 | The bill relay (a Cloudflare Worker run by Splitz) | Keeping a bill you share in sync between the people on it | For each shared bill, a hash of its id, the size of each encrypted update and when it is read or written. Every update is encrypted under the bill's key, which the relay never has. A bill nobody updates for 180 days is deleted. Cloudflare, which hosts the relay, sees the same. |
 | Coinbase and Binance public price APIs | Showing amounts in your currency | Which exchange rate is asked for, and when. |
 | The Tor network | Carrying all of the above | Tor relays see encrypted traffic; none of them sees both your address and the service you reach. |

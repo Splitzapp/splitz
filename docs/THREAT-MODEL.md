@@ -192,6 +192,9 @@ Boundaries: (B1) offer channel A→W; (B2) device ↔ relay over Tor+TLS;
   hold. The kit refuses only the same host name (`install.sh`, "the relay
   and the mailbox need different hosts"), not the same operator. App IPs
   remain hidden by Tor; wallet IPs depend on the wallet.
+  Planned: independent operators for the relay and for mailboxes. Each
+  offer names its own `relay` and `ohttp_relay` (CONNECT §2), so this
+  needs deployment and app configuration, not a protocol change.
 - **G2 Pairing authentication.** CONNECT §4.5 says authentication reduces to
   X-Wing and the secrecy of the offer channel, with no classical-only
   signature. The offer channel itself is non-cryptographic (camera, OS

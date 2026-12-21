@@ -96,8 +96,9 @@ Every push runs `ci.sh` on GitHub: the bill protocol in Dart and Rust with
 shared vectors, a differential lane between the two implementations, the
 Kotlin, Dart and Node bindings, a check that every MUST in `SPEC.md` has a
 vector or a test, and the app's analysis and host tests against the native
-library and a local mailbox. A daily job checks the swap client and the
-price sources against the live services; the swap request is sent as a dry
+library and a local mailbox. A daily job checks the bill protocol's swap
+client (`splitz_host`; the app itself pays USDC through the paired wallet's
+swap) and the price sources against the live services; the swap request is sent as a dry
 run, so it moves nothing.
 
 Device tests (`app/integration_test/`) run on an Android emulator against a
