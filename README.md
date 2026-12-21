@@ -107,7 +107,6 @@ release build of the native library:
   request and recording the wallet's answer
 - a USD bill where you owe two people settled in one request
 - sharing a bill, joining it from another device and seeing entries arrive
-- paying outside the app with no wallet connected
 - a USDC debt paid by the connected wallet's swap; cash recorded by hand
 - the release library over Tor in a non-debug build
 - nothing left behind after a reset

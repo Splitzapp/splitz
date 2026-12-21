@@ -20,7 +20,7 @@ directory and Oblivious HTTP gateway (`zeconnect/mailbox/src/lib.rs`), relay
 (`zeconnect/tls-front/src/main.rs`) and deploy kit (`zeconnect/mailbox/deploy`).
 
 Out of scope: the paired wallet's internals (it builds, proves, signs and
-broadcasts, CONNECT preamble, lines 5-9); the Splitz Bill Protocol
+broadcasts, CONNECT Abstract); the Splitz Bill Protocol
 (`protocol/SPEC.md`) beyond where the app applies it; the NEAR
 Intents provider. Bill sharing and sync (APP §10) are covered in §6 G10.
 
@@ -85,7 +85,7 @@ Boundaries: (B1) offer channel A→W; (B2) device ↔ relay over Tor+TLS;
 | A6 | Release builds use Tor for every request and have no direct path | `chooseHttpRoute`, `app/lib/main.dart`; `app/lib/src/tor_route.dart`; APP §2 |
 | A7 | Release builds refuse a dev-relay or debug native library | `requireReleaseLibrary`, `app/lib/main.dart` |
 | A8 | The OS keychain/keystore protects stored secrets at rest | `KeychainSecrets`, `keychain_secrets.dart` (iOS `first_unlock_this_device`); Android: flutter_secure_storage 11.2.0 (`app/pubspec.lock`) with `resetOnError: false`, so a failed read is reported rather than wiping every item; the Keystore mechanism is not verified here |
-| A9 | Audited primitives (libcrux KEM/HKDF/SHA-2/ChaCha20-Poly1305, hpke-rs) are correct | `zeconnect/core/Cargo.toml:9-15` (pinned) |
+| A9 | Primitives are correct: libcrux KEM/HKDF/SHA-2/ChaCha20-Poly1305 and hpke-rs | pinned in `zeconnect/core/Cargo.toml` |
 | A10 | The wallet's own network route is the wallet's responsibility | APP §2 (override of SPEC §15.5) |
 
 ## 4. STRIDE
@@ -99,7 +99,7 @@ Boundaries: (B1) offer channel A→W; (B2) device ↔ relay over Tor+TLS;
 | S: another app sends W a `zeconnect.action.PAIR` intent | W treats the extra as untrusted (CONNECT §2.1) | the sender learns W's WalletHello before confirmation (CONNECT §2.1, §8) |
 | T: tamper with handshake frames | AEAD with transcript `h` as AD; commit check of `pkA` (CONNECT §4.1-§4.3); proven: `inj-event(WAccepted) ==> inj-event(AAccepted)` and msg-1 authentication (`model/connect.pv`, `model/run.sh`) | proof assumes A1 and abstract IND-CCA KEM (`connect.pv`) |
 | I: offer leaks after pairing | `skA` deleted after message 1, `skE` after message 2 (CONNECT §4.2, §4.3); forward secrecy queried in phase 1 with `psk, skA` leaked (`connect.pv`, `run.sh`) | before pairing completes, offer holder can pair (CONNECT §2) |
-| I: offer in a browser on iOS | offer in URL fragment, never sent to a server (CONNECT §2.1); `universalLinksOnly` (`ios/Runner/AppDelegate.swift:43`) | iOS button disabled until the wallet claims the link (`wallet_handoff.dart`, `iosLinkConfirmed: false`) |
+| I: offer in a browser on iOS | offer in URL fragment, never sent to a server (CONNECT §2.1); `universalLinksOnly` (`ios/Runner/AppDelegate.swift`) | iOS button disabled until the wallet claims the link (`wallet_handoff.dart`, `iosLinkConfirmed: false`) |
 | D: wallet on regtest in release | refused before confirmation (`allowRegtest`, `regtestRefusedWords`, `controller.dart`; CONNECT §6.1) | — |
 | E: pairing grants spending | none needed: app holds no keys; wallet approves each request (CONNECT preamble; APP §1) | pairing grants TxStatus disclosure of any txid (CONNECT §8) |
 
@@ -107,7 +107,7 @@ Boundaries: (B1) offer channel A→W; (B2) device ↔ relay over Tor+TLS;
 
 | Threat | Mitigation (source) | Residual risk |
 |---|---|---|
-| S/T: forged or altered request/result | per-message AEAD keys, id as AD (CONNECT §5.2); proven injective agreement for request, result, query, answer (`connect.pv`, `run.sh`) | ProVerif covers one request, one result, one query, one rekey (`connect.pv`); swaps (0x16/0x17), TxStatus (0x14/0x15 stand in by shape, `connect.pv`) and Revoke not modelled |
+| S/T: forged or altered request/result | per-message AEAD keys, id as AD (CONNECT §5.2); proven injective agreement for request, result, query, answer (`connect.pv`, `run.sh`) | ProVerif covers one request, one result, one query, one rekey (`connect.pv`); swaps (0x16/0x17), TxStatus (0x14/0x15 stand in by shape, `connect.pv`) not modelled; Revoke modelled only from the accepter (`connect.pv`) |
 | T: replay of a frame | ids never reused, message keys deleted after use, receive window (CONNECT §3 "Which layer", §5.2) | none found beyond spec; state-machine tests not inspected for this document |
 | R: wallet denies or misstates a send | status 3 in-doubt rule (CONNECT §6.3); request code (CONNECT §6.2.1) | status answers are the wallet's word (CONNECT §8); no on-chain proof |
 | I: state compromise exposes past traffic | rekey every 20 messages / 1 day, old root overwritten (CONNECT §5.3); controls `leak_state`, `leak_old_root` (`run.sh`) | captured state exposes the current epoch, which the saved root can re-open (at most 20 messages or a day from its start before a rekey is offered; longer while the peer is away and the offer waits), and the request code key (`run.sh`) |
@@ -217,8 +217,8 @@ Boundaries: (B1) offer channel A→W; (B2) device ↔ relay over Tor+TLS;
   6-digit truncation and the commitment's part in keeping either side
   from choosing its nonce after seeing the other's (the model shows only
   that equal whole codes mean one root, with the offer seen or not, and a
-  control that a code without `pkA` and `pkE` loses this); Revoke (§5.4);
-  SwapPayment (SWAP §2); TxStatus
+  control that a code without `pkA` and `pkE` loses this); Revoke (§5.4)
+  beyond one sent by the accepter; SwapPayment (SWAP §2); TxStatus
   beyond the shared query shape; out-of-order delivery and `MAX_SKIP`;
   multiple sessions per wallet; the same-device handoff; X-Wing's hybrid
   structure (one abstract IND-CCA KEM, `connect.pv`); privacy properties
@@ -310,7 +310,7 @@ Boundaries: (B1) offer channel A→W; (B2) device ↔ relay over Tor+TLS;
    will the app verify the separation (it cannot from the offer)?
 7. Is a store key kept on the same disk as the store file (G5) the right
    trade between losing frames at a restart and what a disk image reveals?
-8. Should the unmodelled messages (Revoke, SwapPayment, TxStatus) be added
+8. Should the unmodelled messages (SwapPayment, TxStatus) be added
    to the ProVerif model, and is the confirmation code's grinding bound
    (about 10^-6 per pairing, CONNECT §4.5) better argued in a computational model?
 9. Is the Cloudflare token scoped to the one zone only, and can it be
@@ -323,9 +323,9 @@ Boundaries: (B1) offer channel A→W; (B2) device ↔ relay over Tor+TLS;
 
 - CONNECT §3 requires a relay "operated by a party other than the
   directory's"; the testnet deployment does not meet it [deployment].
-- CONNECT §8 says "a deployment limits PUT rates at its relay or gateway";
-  the front caps upload bytes per client address (`--upload-rate`, above),
-  but neither it nor the relay (`zeconnect-ohttp-relay.rs`) limits the
-  number of PUTs.
+- CONNECT §8: PUTs carry no credential and no proof of work; the front
+  caps upload bytes per client address (`--upload-rate`, above), but
+  neither it nor the relay (`zeconnect-ohttp-relay.rs`) limits the number
+  of PUTs.
 - The binary constant-time check and cargo-mutants run in `zeconnect/ci.sh` only as `constant-time-valgrind`
   (Docker) and with `--mutants`; neither covers app/native.
