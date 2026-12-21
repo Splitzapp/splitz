@@ -12,7 +12,7 @@ import sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).parent))
 from _spec import (  # noqa: E402
-    ADDRESSES, Refused, choose_payouts, render_obligation)
+    ADDRESSES, Refused, choose_payouts, is_payable_address, render_obligation)
 
 AT = "2026-10-28T19:30:00.000Z"
 RATE = {"currency": "MXN", "minorUnitsPerZec": 950000, "at": AT}
@@ -189,11 +189,38 @@ MIXED = [
 ]
 
 
+# Section 14.6 with a reader that takes only what section 8.6 answers
+# `payable` (ZIP 219): a member paid at Sapling alone is withheld, and the
+# others are carried; a Unified Address with Orchard beside Sapling is carried.
+SAPLING_UA_MEMBER = who("sam", "Sam", ADDRESSES[2])
+SAPLING_MEMBER = who("sid", "Sid",
+                     "zs1qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqpq6d8g")
+ORCHARD_SAPLING_MEMBER = who("ora", "Ora",
+                            "u1ay3aawlldjrmxqnjf5medr5ma6p3acnet464ht8lmwplq5cd3ugytcmlf96rrmtgwldc75x94qn4n8pgen36y8tywlq6yjk7lkf3fa8wzjrav8z2xpxqnrnmjxh8tmz6jhfh425t7f3vy6p4pd3zmqayq49efl2c4xydc0gszg660q9p")
+PAYER = who("cai", "Cai", ADDRESSES[0])
+READS_PAYABLE = [
+    ("a_sapling_only_member_is_withheld_and_the_rest_carried",
+     [pay("ana", 7004), pay("sam", 2500), pay("ben", 9246)],
+     [ANA, BEN, PAYER, SAPLING_UA_MEMBER], True, True),
+    ("a_sapling_address_member_is_withheld_too",
+     [pay("sid", 2500), pay("ana", 7004)],
+     [ANA, PAYER, SAPLING_MEMBER], True, True),
+    ("a_sapling_only_member_refuses_the_request_when_not_skipping",
+     [pay("ana", 7004), pay("sam", 2500)],
+     [ANA, PAYER, SAPLING_UA_MEMBER], False, True),
+    ("orchard_beside_sapling_is_carried",
+     [pay("ora", 7004)], [ORCHARD_SAPLING_MEMBER, PAYER], True, True),
+]
+
+
 def main():
     out = []
+    reads = {n for n, *_ in READS_PAYABLE}
+    names = [n for n, *_ in CASES + MIXED + VIA_CASES + READS_PAYABLE]
+    assert len(names) == len(set(names)), "case names repeat"
     for name, settlements, participants, skip, fiat, *rest in CASES + MIXED + [
             (n, s, ps, True, True, RATE, via)
-            for n, s, ps, via in VIA_CASES]:
+            for n, s, ps, via in VIA_CASES] + READS_PAYABLE:
         rate = rest[0] if rest else RATE
         via = rest[1] if len(rest) > 1 else None
         case = {"name": name, "billId": BILL_ID, "settlements": settlements,
@@ -201,12 +228,16 @@ def main():
                 "currency": "MXN", "skipUnpayable": skip, "includeFiat": fiat}
         if via is not None:
             case["via"] = via
+        if name in reads:
+            case["readsPayable"] = True
         try:
             chosen = participants if via is None else \
                 choose_payouts(participants, via)
             result = render_obligation(settlements, chosen, rate, "MXN",
                                        skip_unpayable=skip, include_fiat=fiat,
-                                       bill_id=BILL_ID)
+                                       bill_id=BILL_ID,
+                                       reads_address=is_payable_address
+                                       if name in reads else None)
             if via is not None:
                 # What the choice did to each participant it names.
                 result["payouts"] = {

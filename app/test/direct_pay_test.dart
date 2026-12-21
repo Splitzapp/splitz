@@ -108,7 +108,7 @@ void main() {
 
   const specs = [
     PaymentSpec(address: orchardUa2, amountZat: 150000, label: 'Bob'),
-    PaymentSpec(address: sapling4, amountZat: 250000, label: null),
+    PaymentSpec(address: orchardUa4, amountZat: 250000, label: null),
   ];
   final txid = Uint8List.fromList(List.generate(32, (i) => 0xb0 + (i % 16)));
 
@@ -122,7 +122,7 @@ void main() {
   void expectPayees(TrackedRequest r) {
     expect([for (final p in r.payments) (p.address, p.amountZat, p.label)], [
       (orchardUa2, 150000, 'Bob'),
-      (sapling4, 250000, null),
+      (orchardUa4, 250000, null),
     ]);
     expect(r.totalZat, 400000);
     expect(r.sentAt, DateTime.fromMillisecondsSinceEpoch(1800000000 * 1000));
@@ -647,10 +647,10 @@ void main() {
       ('a negative time', edit((m) => m['at'] = -1)),
       ('no payees', edit((m) => m['payments'] = [])),
       ('a zero amount', edit((m) => m['payments'] = [
-            {'address': sapling4, 'zat': 0},
+            {'address': orchardUa4, 'zat': 0},
           ])),
       ('a fractional amount', edit((m) => m['payments'] = [
-            {'address': sapling4, 'zat': 1.5},
+            {'address': orchardUa4, 'zat': 1.5},
           ])),
       ('an unknown state', edit((m) => m['state'] = 'paid')),
       ('a short txid', edit((m) => m['txid'] = 'cd' * 31)),

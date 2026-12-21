@@ -276,7 +276,7 @@ class _JoinBillScreenState extends State<JoinBillScreen> {
               autocorrect: false,
               enableSuggestions: false,
               controller: _address,
-              decoration: const InputDecoration(hintText: 'Your shielded address, to be paid at'),
+              decoration: const InputDecoration(hintText: 'Your Unified Address with Orchard, to be paid at'),
             ),
           ],
         ),

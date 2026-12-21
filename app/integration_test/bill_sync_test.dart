@@ -33,9 +33,9 @@ const relayOrigin = String.fromEnvironment('SPLITZ_BILL_RELAY');
 
 // A non-debug build checks addresses on mainnet (main.dart payNetwork), which refuses a
 // testnet payee.
-const danAddress = kDebugMode ? sapling4 : mainSapling4;
+const danAddress = kDebugMode ? orchardUa4 : mainOrchardUa4;
 const bobAddress = kDebugMode ? orchardUa2 : mainOrchardUa2;
-const catAddress = kDebugMode ? sapling4 : mainSapling4;
+const catAddress = kDebugMode ? orchardUa4 : mainOrchardUa4;
 
 Future<BillBook> peer() async {
   final b = BillBook(

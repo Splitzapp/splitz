@@ -84,7 +84,7 @@ void main() {
     await t.tap(find.byKey(const Key('joinScanned')));
     await settle(t);
     expect(textOf(t, const Key('joinRefusal')), 'Nobody can be paid without an address.');
-    await t.enterText(find.byKey(const Key('joinAddress')), sapling4);
+    await t.enterText(find.byKey(const Key('joinAddress')), orchardUa4);
     await t.tap(find.byKey(const Key('joinScanned')));
     await settle(t);
     // Joined by the invite: the bill came through the relay, so there is no
@@ -104,7 +104,7 @@ void main() {
     await settle(t);
     await t.enterText(find.byKey(const Key('joinCode')), 'zcash:t1abc');
     await t.enterText(find.byKey(const Key('joinName')), 'Bob');
-    await t.enterText(find.byKey(const Key('joinAddress')), sapling4);
+    await t.enterText(find.byKey(const Key('joinAddress')), orchardUa4);
     await t.tap(find.byKey(const Key('joinScanned')));
     await settle(t);
     expect(find.byKey(const Key('joinRefusal')), findsOneWidget);
@@ -126,7 +126,7 @@ void main() {
     final bob = await device(t, relay);
     final id = (await t.runAsync(() async {
       final id = await ann.createBill(
-          name: 'Dinner', myName: 'Ann', currency: 'USD', people: const [('Bob', sapling4)]);
+          name: 'Dinner', myName: 'Ann', currency: 'USD', people: const [('Bob', orchardUa4)]);
       await ann.addExpense(billId: id, paidBy: ann.me, amount: '10', among: {ann.me, 'bob'});
       final invite = (await ann.shareBill(id)).invite;
       await ann.syncAll();
@@ -177,7 +177,7 @@ void main() {
       final bob = await device(t, relay);
       final id = (await t.runAsync(() async {
         final id = await ann.createBill(
-            name: 'Dinner', myName: 'Ann', currency: 'USD', people: const [('Bob', sapling4)]);
+            name: 'Dinner', myName: 'Ann', currency: 'USD', people: const [('Bob', orchardUa4)]);
         await ann.addExpense(billId: id, paidBy: ann.me, amount: '10', among: {ann.me, 'bob'});
         final invite = (await ann.shareBill(id)).invite;
         await ann.syncAll();
@@ -272,7 +272,7 @@ void main() {
     final id = (await t.runAsync(
         () => ann.createBill(name: 'Dinner', myName: 'Ann', currency: 'USD', people: const [])))!;
     final answer = (await t.runAsync(() async {
-      await bob.joinScanned((await ann.shareBill(id)).whole!, myName: 'Bob', payTo: sapling4);
+      await bob.joinScanned((await ann.shareBill(id)).whole!, myName: 'Bob', payTo: orchardUa4);
       return bob.answerFor(id);
     }))!;
     await t.pumpWidget(MaterialApp(home: ShareBillScreen(book: ann, billId: id)));
@@ -296,7 +296,7 @@ void main() {
     final id = (await t.runAsync(
         () => ann.createBill(name: 'Dinner', myName: 'Ann', currency: 'USD', people: const [])))!;
     final answer = (await t.runAsync(() async {
-      await bob.joinScanned((await ann.shareBill(id)).whole!, myName: 'Bob', payTo: sapling4);
+      await bob.joinScanned((await ann.shareBill(id)).whole!, myName: 'Bob', payTo: orchardUa4);
       return bob.answerFor(id);
     }))!;
     await t.pumpWidget(MaterialApp(home: BillScreen(book: bob, controller: unpaired(), billId: id)));

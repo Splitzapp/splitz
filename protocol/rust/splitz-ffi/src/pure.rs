@@ -842,6 +842,7 @@ pub fn parse_address(address: String) -> Result<ffi::ParsedAddress> {
         receivers: parsed.receivers,
         can_receive_memo: parsed.can_receive_memo,
         transparent: splitz_core::is_transparent_address(&address),
+        payable: parsed.payable,
     })
 }
 

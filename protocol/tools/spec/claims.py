@@ -299,7 +299,8 @@ def main() -> int:
            for f in sorted(named_files)
            if not (ROOT / "vectors" / f).exists()])
 
-    named_cases = set(re.findall(r"`(the_[a-z0-9_]+|[a-z]+_payable_[a-z0-9_]+)`", text))
+    # `is_payable_address` is the §8.6 function, not a case.
+    named_cases = set(re.findall(r"`(the_[a-z0-9_]+|(?!is_)[a-z]+_payable_[a-z0-9_]+)`", text))
     check("cases-named", len(named_cases),
           [f"SPEC.md names the case `{c}`, which no vector file carries"
            for c in sorted(named_cases) if c not in case_names(cases)])

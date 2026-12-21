@@ -133,7 +133,7 @@ void main() {
     test('a broadcast answer records from the link copy and clears it',
         () async {
       final (c, book, w) = await paired();
-      final id = await annOwes(book, [('Bob', orchardUa2), ('Cat', sapling4)]);
+      final id = await annOwes(book, [('Bob', orchardUa2), ('Cat', orchardUa4)]);
       final req = await sentThenDamaged(book, c, w, id);
       await w.answer(req.requestId, ResultStatus.broadcast, txid: txid);
       await pump(c);
@@ -263,7 +263,7 @@ void main() {
       final (c, book, w) = await paired(maxPayments: 2, bills: flaky);
       final id = await annOwes(book, [
         ('Bob', orchardUa2),
-        ('Cat', sapling4),
+        ('Cat', orchardUa4),
         ('Dan', orchardUa3),
       ]);
       final v = book.view(id)!;

@@ -406,6 +406,10 @@ pub struct ParsedAddress {
     /// (§9.1). A wallet says so to a person declaring it as a payout and to a
     /// payer sending to it.
     pub transparent: bool,
+    /// Whether a shielded payment can be sent to it from any pool: a Unified
+    /// Address with an Orchard receiver (§8.6). Since NU8 (ZIP 219) a
+    /// Sapling-only address is not.
+    pub payable: bool,
 }
 
 /// One payment a wallet is about to make, as its own ZIP 321 reader produced

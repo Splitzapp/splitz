@@ -20,7 +20,7 @@ import 'package:splitz_app/ui/bills.dart';
 import 'package:splitz_app/ui/theme.dart';
 import 'package:splitz_host/splitz_host.dart';
 
-import '../test/fixtures.dart' show mainOrchardUa2, mainSapling4;
+import '../test/fixtures.dart' show mainOrchardUa2, mainOrchardUa4;
 import '../test/test_wallet.dart';
 import 'pair_settle_test.dart' show tapShown, unixNow, waitForMailbox;
 import 'swap_cash_test.dart' show shot, wait;
@@ -57,7 +57,7 @@ void main() {
       name: 'Goa trip',
       myName: 'Ann',
       currency: 'USD',
-      people: [('Bob', mainSapling4)],
+      people: [('Bob', mainOrchardUa4)],
     );
 
     await t.pumpWidget(MaterialApp(

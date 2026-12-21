@@ -80,4 +80,37 @@ void main() {
     );
     expect(isTransparentAddress(flipped), isFalse);
   });
+
+  test(
+      'every vector: payable exactly when §8.6 answers a Unified Address '
+      'with an Orchard receiver (ZIP 219)', () {
+    final doc = jsonDecode(File('../vectors/address.json').readAsStringSync());
+    final counts = <bool, int>{};
+    for (final c in (doc['cases'] as List).cast<Map<String, dynamic>>()) {
+      final answer = c['expect'] as Map<String, dynamic>?;
+      final payable = answer != null &&
+          answer['kind'] == 'unified' &&
+          (answer['receivers'] as List).contains(3);
+      expect(answer?['payable'] ?? false, payable, reason: c['name'] as String);
+      expect(isPayableAddress(c['address'] as String), payable,
+          reason: c['name'] as String);
+      counts[payable] = (counts[payable] ?? 0) + 1;
+    }
+    expect(counts[true], greaterThan(0));
+    expect(counts[false], greaterThan(0));
+  });
+
+  test('Sapling, alone or in a Unified Address, is not payable', () {
+    const sapling =
+        'zs1qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqpq6d8g';
+    const saplingUa =
+        'u187vrwl4ampyxd5m6aj38n4ndkmj8v6gs97hkt23aps3sn5k89a0gk2smluexgdprcrtm56ezc5c7tjwlrnnl79tjtrxmqd42c5mpyz7g';
+    expect(parseAddress(sapling).kind, AddressKind.sapling);
+    expect(isPayableAddress(sapling), isFalse);
+    expect(isTransparentAddress(sapling), isFalse);
+    expect(parseAddress(saplingUa).receivers, [typecodeSapling]);
+    expect(isPayableAddress(saplingUa), isFalse);
+    expect(isPayableAddress(_transparentOnlyUnified), isFalse);
+    expect(isPayableAddress(''), isFalse);
+  });
 }

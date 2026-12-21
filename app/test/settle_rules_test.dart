@@ -42,7 +42,7 @@ class _LaterPerson extends AddedPerson {
 /// Cat (Sapling) 10.00 each, Dan [danAddress].
 Future<(BillBook, String)> annOwes({
   Network? network = Network.test,
-  String danAddress = sapling5,
+  String danAddress = orchardUa5,
   bool dan = false,
   InMemoryBillStorage? storage,
 }) async {
@@ -59,8 +59,8 @@ Future<(BillBook, String)> annOwes({
     currency: 'USD',
     people: [
       ('Bob', network == Network.main ? mainOrchardUa2 : orchardUa2),
-      ('Cat', network == Network.main ? mainSapling4 : sapling4),
-      if (dan) ('Dan', network == Network.main ? mainSapling4 : sapling5),
+      ('Cat', network == Network.main ? mainOrchardUa4 : orchardUa4),
+      if (dan) ('Dan', network == Network.main ? mainOrchardUa4 : orchardUa5),
     ],
   );
   if (dan) {
@@ -128,11 +128,11 @@ void main() {
     await ann.load();
     await bob.load();
     final id = await ann.createBill(name: 'D', myName: 'Ann', currency: 'USD', people: const []);
-    await ann.setPayout(billId: id, id: ann.me, payout: const protocol.Payout(type: 'zec', address: sapling5));
+    await ann.setPayout(billId: id, id: ann.me, payout: const protocol.Payout(type: 'zec', address: orchardUa5));
     await ann.setRate(billId: id, typed: '1391.88');
     final invite = (await ann.shareBill(id)).invite;
     await ann.syncAll();
-    await bob.joinScanned(invite, myName: 'Bob', payTo: sapling4);
+    await bob.joinScanned(invite, myName: 'Bob', payTo: orchardUa4);
     await bob.syncAll();
     await ann.syncAll();
     await ann.addExpense(billId: id, paidBy: ann.me, amount: '20', among: {ann.me, bob.me});
@@ -224,21 +224,32 @@ void main() {
     });
   }
 
-  test('before a wallet is paired, a transparent, TEX or other-network '
-      'address is not shown as payable; a shielded one on the network is', () async {
+  test('before a wallet is paired, a transparent, TEX, Sapling, Sapling-only '
+      'Unified or other-network address is not shown as payable; an Orchard '
+      'one on the network is, alone or beside Sapling', () async {
     for (final (address, network) in [
       (transparent7, Network.test),
       (tex9, Network.test),
-      (mainSapling4, Network.test),
-      (sapling5, Network.main),
+      (sapling4, Network.test),
+      (mainSapling4, Network.main),
+      (saplingOnlyUa4, Network.test),
+      (p2pkhSaplingUa4, Network.test),
+      (mainOrchardUa4, Network.test),
+      (orchardUa5, Network.main),
     ]) {
       final (book, id) = await annOwes(network: network, dan: true, danAddress: address);
       final v = book.view(id)!;
       expect(v.toPay.any((l) => l.id == 'dan'), isFalse, reason: address);
       expect(v.unpayable.map((u) => u.$1), contains('Dan'), reason: address);
     }
-    final (book, id) = await annOwes(network: Network.main, dan: true, danAddress: mainSapling4);
+    final (book, id) = await annOwes(network: Network.main, dan: true, danAddress: mainOrchardUa4);
     expect(book.view(id)!.toPay.any((l) => l.id == 'dan'), isTrue);
+    final (both, tid) = await annOwes(dan: true, danAddress: saplingOrchardUa8);
+    expect(both.view(tid)!.toPay.any((l) => l.id == 'dan'), isTrue);
+    // A bill holding a Sapling-only payee still pays everyone else.
+    final (s, sid) = await annOwes(dan: true, danAddress: saplingOnlyUa4);
+    expect(s.view(sid)!.toPay.map((l) => l.id), unorderedEquals(['bob', 'cat']));
+    expect(s.view(sid)!.unpayable, [('Dan', unpayableWords['bad_address'])]);
   });
 
   group('with no wallet paired', () {
@@ -280,8 +291,7 @@ void main() {
   });
 
   group('an address this device cannot pay is refused where it is typed', () {
-    const words = 'That is not a shielded Zcash address on this network. '
-        'Paste a Unified, Orchard or Sapling address.';
+    const words = notPayableHereWords;
     Future<String?> refusal(Future<Object?> Function() f) async {
       try {
         await f();
@@ -291,23 +301,42 @@ void main() {
       }
     }
 
-    test('creating a bill: transparent, TEX and another network refused; shielded taken', () async {
+    test('creating a bill: transparent, TEX, Sapling and another network refused; Orchard taken', () async {
       final book = BillBook(storage: InMemoryBillStorage(), secrets: await seeded(), network: Network.test);
       await book.load();
-      for (final bad in [transparent7, tex9, mainSapling4, 'not an address']) {
+      for (final bad in [
+        transparent7,
+        tex9,
+        mainOrchardUa4,
+        'not an address',
+        sapling4,
+        mainSapling4,
+        saplingOnlyUa4,
+        p2pkhSaplingUa4,
+      ]) {
         expect(
             await refusal(() => book.createBill(name: 'D', myName: 'Ann', currency: 'USD', people: [('Bob', bad)])),
             words,
             reason: bad);
       }
+      // A Sapling payee second among two refuses the whole bill.
+      expect(
+          await refusal(() => book.createBill(
+              name: 'D', myName: 'Ann', currency: 'USD', people: [('Bob', orchardUa2), ('Cat', saplingOnlyUa4)])),
+          words);
       expect(book.bills, isEmpty);
       expect(await refusal(() => book.createBill(name: 'D', myName: 'Ann', currency: 'USD', people: [('Bob', orchardUa2)])),
+          isNull);
+      expect(
+          await refusal(() => book.createBill(name: 'E', myName: 'Ann', currency: 'USD', people: [('Bob', saplingOrchardUa8)])),
           isNull);
     });
 
     test('setting an address and joining: the same rule', () async {
       final (book, id) = await annOwes();
       expect(await refusal(() => book.setAddress(billId: id, id: 'bob', address: transparent7)), words);
+      expect(await refusal(() => book.setAddress(billId: id, id: 'bob', address: saplingOnlyUa4)), words);
+      expect(await refusal(() => book.setAddress(billId: id, id: 'bob', address: sapling4)), words);
       expect(book.view(id)!.bill.participant('bob')!.payTo, orchardUa2, reason: 'unchanged');
       expect(await refusal(() => book.setAddress(billId: id, id: 'bob', address: orchardUa3)), isNull);
 
@@ -320,8 +349,9 @@ void main() {
       final invite = (await ann.shareBill(bill)).invite;
       await ann.syncAll();
       expect(await refusal(() => bob.joinScanned(invite, myName: 'Bob', payTo: tex9)), words);
+      expect(await refusal(() => bob.joinScanned(invite, myName: 'Bob', payTo: sapling4)), words);
       expect(bob.view(bill), isNull, reason: 'nothing joined');
-      expect(await refusal(() => bob.joinScanned(invite, myName: 'Bob', payTo: sapling4)), isNull);
+      expect(await refusal(() => bob.joinScanned(invite, myName: 'Bob', payTo: orchardUa4)), isNull);
     });
 
     test('a book with no network checks only that an address is there', () async {

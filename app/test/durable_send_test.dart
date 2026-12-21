@@ -74,7 +74,7 @@ void main() {
   }
 
   const pay = [PaymentSpec(address: orchardUa2, amountZat: 111, label: null)];
-  const pay2 = [PaymentSpec(address: sapling4, amountZat: 999, label: null)];
+  const pay2 = [PaymentSpec(address: orchardUa4, amountZat: 999, label: null)];
 
   test('a save that never lands sends nothing; the restored state reuses no id', () async {
     final client = FaultMailbox(server.route);

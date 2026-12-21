@@ -499,14 +499,14 @@ impl zcash_address::TryFromAddress for Oracle {
         net: zcash_protocol::consensus::NetworkType,
         _: [u8; 64],
     ) -> Result<Self, zcash_address::ConversionError<()>> {
-        Ok(Oracle(oracle_answer(net, "sprout", vec![], true)))
+        Ok(Oracle(oracle_answer(net, "sprout", vec![], true, false)))
     }
 
     fn try_from_sapling(
         net: zcash_protocol::consensus::NetworkType,
         _: [u8; 43],
     ) -> Result<Self, zcash_address::ConversionError<()>> {
-        Ok(Oracle(oracle_answer(net, "sapling", vec![], true)))
+        Ok(Oracle(oracle_answer(net, "sapling", vec![], true, false)))
     }
 
     fn try_from_unified(
@@ -514,6 +514,11 @@ impl zcash_address::TryFromAddress for Oracle {
         ua: zcash_address::unified::Address,
     ) -> Result<Self, zcash_address::ConversionError<()>> {
         use zcash_address::unified::{Container, Receiver};
+        // ZIP 219: only an Orchard receiver can be paid from any pool.
+        let orchard = ua
+            .items_as_parsed()
+            .iter()
+            .any(|r| matches!(r, Receiver::Orchard(_)));
         let codes = ua
             .items_as_parsed()
             .iter()
@@ -530,6 +535,7 @@ impl zcash_address::TryFromAddress for Oracle {
             "unified",
             codes,
             ua.can_receive_memo(),
+            orchard,
         )))
     }
 
@@ -537,21 +543,21 @@ impl zcash_address::TryFromAddress for Oracle {
         net: zcash_protocol::consensus::NetworkType,
         _: [u8; 20],
     ) -> Result<Self, zcash_address::ConversionError<()>> {
-        Ok(Oracle(oracle_answer(net, "p2pkh", vec![], false)))
+        Ok(Oracle(oracle_answer(net, "p2pkh", vec![], false, false)))
     }
 
     fn try_from_transparent_p2sh(
         net: zcash_protocol::consensus::NetworkType,
         _: [u8; 20],
     ) -> Result<Self, zcash_address::ConversionError<()>> {
-        Ok(Oracle(oracle_answer(net, "p2sh", vec![], false)))
+        Ok(Oracle(oracle_answer(net, "p2sh", vec![], false, false)))
     }
 
     fn try_from_tex(
         net: zcash_protocol::consensus::NetworkType,
         _: [u8; 20],
     ) -> Result<Self, zcash_address::ConversionError<()>> {
-        Ok(Oracle(oracle_answer(net, "tex", vec![], false)))
+        Ok(Oracle(oracle_answer(net, "tex", vec![], false, false)))
     }
 }
 
@@ -560,6 +566,7 @@ fn oracle_answer(
     kind: &str,
     receivers: Vec<u32>,
     memo: bool,
+    payable: bool,
 ) -> Value {
     use zcash_protocol::consensus::NetworkType;
     let network = match net {
@@ -572,6 +579,7 @@ fn oracle_answer(
         "kind": kind,
         "receivers": receivers,
         "canReceiveMemo": memo,
+        "payable": payable,
     })
 }
 

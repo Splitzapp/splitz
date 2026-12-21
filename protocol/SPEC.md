@@ -723,7 +723,7 @@ NOT be presented as what the URI sends.**
 
 ### 8.6 Zcash addresses
 
-Given a string, an implementation answers four things or refuses with
+Given a string, an implementation answers five things or refuses with
 `address_invalid`:
 
 - `network`: `main`, `test` or `regtest`;
@@ -733,7 +733,16 @@ Given a string, an implementation answers four things or refuses with
   kept by its number. Empty for every other kind;
 - `canReceiveMemo`: false for `p2pkh`, `p2sh` and `tex`; true for `sapling`;
   for `unified`, true when `receivers` holds `2` or `3`. Every Unified Address
-  this section accepts holds one of them, so it is true for each.
+  this section accepts holds one of them, so it is true for each;
+- `payable`: true only for `unified` when `receivers` holds `3` (Orchard);
+  false for every other kind, `sapling` included, and for a Unified Address
+  whose only shielded receiver is Sapling. ZIP 219 forbids, from NU8, a
+  transaction with a Sapling output and an input from outside the Sapling
+  pool, so a payment from Orchard or Ironwood cannot reach a Sapling
+  receiver; an Orchard receiver is paid into Ironwood after NU6.3 (ZIP 326).
+  `isPayableAddress` / `is_payable_address` answers `payable` for a string,
+  and false for one this section refuses. `kind` is unchanged by this: a
+  Sapling address is still read as `sapling`.
 
 The string is taken exactly. Nothing is trimmed, and a string with any byte
 outside what the encoding it claims admits is refused.
@@ -788,7 +797,10 @@ not decoded as a curve point; a wallet's own decoder does that when it builds
 the transaction.
 
 `vectors/address.json` carries every kind under every prefix in the table, the
-Unified Address test vectors of zcash-test-vectors, and every refusal above.
+Unified Address test vectors of zcash-test-vectors, and every refusal above,
+each accepted case with its `payable` answer: Sapling and Sapling-only
+Unified Addresses on every network false, Orchard with or without Sapling
+true.
 
 ### 8.7 Reading a request back
 
@@ -3086,6 +3098,17 @@ fewer addresses than §8.3 admits SHOULD say which through `BillHost`'s
 address it refuses as unpayable with reason `bad_address` and carries the rest,
 so one participant's unreadable address does not stop a payment to everybody
 else. A host that says nothing is taken to read every address §8.3 admits.
+
+**A host whose wallet sends only shielded payments MUST answer false for an
+address §8.6 does not answer `payable`**: a Sapling address or a Unified
+Address with no Orchard receiver, on every network (ZIP 219, from NU8). The
+recipient is then reported `bad_address` and the rest are carried, and the
+host tells the person to ask for a Unified Address with an Orchard receiver.
+The cases of `vectors/obligations.json` marked `readsPayable` render with
+that reader: `a_sapling_only_member_is_withheld_and_the_rest_carried`,
+`a_sapling_address_member_is_withheld_too`,
+`a_sapling_only_member_refuses_the_request_when_not_skipping` and
+`orchard_beside_sapling_is_carried`.
 
 ### 14.7 A payment the payee's wallet has already seen
 

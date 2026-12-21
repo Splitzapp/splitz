@@ -168,10 +168,10 @@ void main() {
   test('an address is checked at entry on the paired wallet\'s network', () async {
     final (c, book, id, _) = await paired(walletNetwork: Network.test);
     expect(book.network, Network.main);
-    await book.setAddress(billId: id, id: 'cat', address: sapling4);
-    expect(book.view(id)!.bill.participant('cat')!.payTo, sapling4);
-    await expectLater(book.setAddress(billId: id, id: 'cat', address: mainSapling4),
-        throwsA(isA<BillRefusal>().having((e) => e.words, 'words', startsWith('That is not a shielded Zcash address'))));
+    await book.setAddress(billId: id, id: 'cat', address: orchardUa4);
+    expect(book.view(id)!.bill.participant('cat')!.payTo, orchardUa4);
+    await expectLater(book.setAddress(billId: id, id: 'cat', address: mainOrchardUa4),
+        throwsA(isA<BillRefusal>().having((e) => e.words, 'words', startsWith('That is not a Unified Address with an Orchard receiver'))));
     c.dispose();
   });
 

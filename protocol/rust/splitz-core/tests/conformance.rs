@@ -315,12 +315,14 @@ fn obligations() {
             Some(via) => splitz_core::choose_payouts(&bill, via)?,
             None => bill,
         };
-        let r = splitz_core::render_obligation(
+        let reads_payable = c["readsPayable"].as_bool().unwrap_or(false);
+        let r = splitz_core::render_obligation_reading(
             &settlements,
             &chosen,
             &rate_of(&c["rate"]),
             c["skipUnpayable"].as_bool().unwrap_or(false),
             c["includeFiat"].as_bool().unwrap_or(false),
+            &|a| !reads_payable || splitz_core::is_payable_address(a),
         )?;
         let mut out = json!({
             "uri": r.uri,
@@ -794,6 +796,7 @@ fn address() {
             "kind": parsed.kind.as_str(),
             "receivers": parsed.receivers,
             "canReceiveMemo": parsed.can_receive_memo,
+            "payable": parsed.payable,
         }))
     });
 }

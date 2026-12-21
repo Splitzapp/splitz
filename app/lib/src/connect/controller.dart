@@ -8,6 +8,7 @@ import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:splitz_core/splitz_core.dart' show isPayableAddress;
 
 import '../ffi/zeconnect_ffi.dart';
 import 'mailbox.dart';
@@ -287,16 +288,23 @@ const regtestRefusedWords =
     'This wallet is on a test network (regtest). Pair a wallet on Zcash '
     'mainnet or testnet.';
 
+/// Shown when a payee's address is not a Unified Address with an Orchard
+/// receiver (§8.6 `payable`): since NU8, ZIP 219 forbids paying Sapling from
+/// any other pool.
+const notPayableWords =
+    'Only a Unified Address with an Orchard receiver can be paid. '
+    'Sapling addresses cannot be paid since NU8.';
+
 String describeConnectError(Object e) => switch (e) {
-      ConnectErrorExceptionNotShielded() =>
-        'Only shielded addresses (Orchard or Sapling) can be paid.',
+      ConnectErrorExceptionNotShielded() => notPayableWords,
       ConnectErrorExceptionWrongNetwork() =>
         'That address is for a different Zcash network than the wallet.',
       ConnectErrorExceptionMultiRecipientUnsupported() =>
         'This wallet cannot pay several people in one transaction.',
       ConnectErrorExceptionOrchardNeedsNu63() =>
-        'This wallet has not said it pays Orchard addresses into Ironwood. '
-            'Ask for a Sapling address instead.',
+        'This wallet has not said it pays Orchard addresses into Ironwood, '
+            'and Sapling addresses cannot be paid since NU8. Update the '
+            'wallet or pair one that does.',
       ConnectErrorExceptionAmount(:final detail) => 'Amount refused: $detail.',
       ConnectErrorExceptionExpired() => 'The pairing code expired.',
       ConnectErrorExceptionMalformed(:final detail) => 'Refused: $detail.',
@@ -1013,6 +1021,11 @@ class ConnectController extends ChangeNotifier {
   }) async {
     final s = _session;
     if (s == null) return 'No wallet is paired.';
+    // §8.6 `payable` (ZIP 219): a Sapling-only payee refuses the whole
+    // request before anything is sealed, whatever the core allows.
+    for (final p in payments) {
+      if (!isPayableAddress(p.address)) return notPayableWords;
+    }
     final before = s.toBytes().bytes;
     final RequestSent sent;
     try {

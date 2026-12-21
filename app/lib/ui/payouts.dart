@@ -169,7 +169,7 @@ class _PayoutPickerState extends State<PayoutPicker> {
               enableSuggestions: false,
               controller: d.zec,
               decoration: const InputDecoration(
-                hintText: 'Where they are paid (shielded address)',
+                hintText: 'Where they are paid (Unified Address with Orchard)',
               ),
             ),
             if (widget.wallet case final c? when c.givesAddress)

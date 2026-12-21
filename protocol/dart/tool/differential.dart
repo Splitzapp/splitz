@@ -89,6 +89,7 @@ Map<String, Object?> answer(Map<String, dynamic> op) {
           'kind': a.kind.name,
           'receivers': a.receivers,
           'canReceiveMemo': a.canReceiveMemo,
+          'payable': a.payable,
         };
       });
 

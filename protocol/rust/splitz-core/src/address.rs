@@ -79,6 +79,13 @@ pub struct ParsedAddress {
     /// true for Sapling, and for a Unified Address true when it carries a
     /// Sapling or Orchard receiver.
     pub can_receive_memo: bool,
+    /// Whether a shielded payment can be sent to it from any pool: true only
+    /// for a Unified Address carrying an Orchard receiver. Since NU8, ZIP 219
+    /// forbids a transaction that adds a Sapling output to value from outside
+    /// the Sapling pool, so a Sapling address, or a Unified Address whose only
+    /// shielded receiver is Sapling, is not payable; transparent and TEX are
+    /// not shielded.
+    pub payable: bool,
 }
 
 const CHARSET: &[u8; 32] = b"qpzry9x8gf2tvdw0s3jn54khce6mua7l";
@@ -142,11 +149,13 @@ pub fn parse_address(text: &str) -> Result<ParsedAddress> {
         let can_receive_memo = receivers
             .iter()
             .any(|&t| t == TYPECODE_SAPLING || t == TYPECODE_ORCHARD);
+        let payable = receivers.contains(&TYPECODE_ORCHARD);
         return Ok(ParsedAddress {
             network,
             kind: AddressKind::Unified,
             receivers,
             can_receive_memo,
+            payable,
         });
     }
     if let Some((network, raw)) = bech32_decode(text, &SAPLING_HRPS, BECH32_CONST) {
@@ -158,6 +167,7 @@ pub fn parse_address(text: &str) -> Result<ParsedAddress> {
             kind: AddressKind::Sapling,
             receivers: Vec::new(),
             can_receive_memo: true,
+            payable: false,
         });
     }
     if let Some((network, raw)) = bech32_decode(text, &TEX_HRPS, BECH32M_CONST) {
@@ -169,6 +179,7 @@ pub fn parse_address(text: &str) -> Result<ParsedAddress> {
             kind: AddressKind::Tex,
             receivers: Vec::new(),
             can_receive_memo: false,
+            payable: false,
         });
     }
     let payload = base58check(text)
@@ -183,7 +194,14 @@ pub fn parse_address(text: &str) -> Result<ParsedAddress> {
         kind: *kind,
         receivers: Vec::new(),
         can_receive_memo: false,
+        payable: false,
     })
+}
+
+/// Whether §8.6 answers `text` `payable`: a Unified Address with an Orchard
+/// receiver. A string §8.6 refuses is not payable.
+pub fn is_payable_address(text: &str) -> bool {
+    parse_address(text).is_ok_and(|a| a.payable)
 }
 
 /// Whether a payment to `text` is treated as public on chain (§9.1, §14.2):

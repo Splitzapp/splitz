@@ -88,7 +88,7 @@ void main() {
       name: 'Dinner',
       myName: 'Ann',
       currency: 'USD',
-      people: [('Bob', orchardUa2), ('Cat', sapling4)],
+      people: [('Bob', orchardUa2), ('Cat', orchardUa4)],
     );
     await book.setRate(billId: id, typed: '1391.88');
     await book.addExpense(billId: id, paidBy: 'bob', amount: '10', among: {book.me, 'bob', 'cat'});
@@ -687,7 +687,7 @@ void main() {
         name: 'Lunch',
         myName: 'Ann',
         currency: 'USD',
-        people: [('Bob', sapling4)],
+        people: [('Bob', orchardUa4)],
       );
       await book.setRate(billId: id, typed: '1391.88');
       await book.addExpense(billId: id, paidBy: book.me, amount: '10', among: {book.me, 'bob'});
@@ -770,7 +770,7 @@ void main() {
       await ann.setRate(billId: id, typed: '1391.88');
       final invite = (await ann.shareBill(id)).invite;
       await ann.syncAll();
-      await bob.joinScanned(invite, myName: 'Bob', payTo: sapling4);
+      await bob.joinScanned(invite, myName: 'Bob', payTo: orchardUa4);
       await bob.syncAll();
       await ann.syncAll();
       await ann.addExpense(billId: id, paidBy: ann.me, amount: '10', among: {ann.me, bob.me});

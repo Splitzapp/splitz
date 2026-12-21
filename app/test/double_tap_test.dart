@@ -261,7 +261,7 @@ void main() {
       await t.enterText(find.byKey(const Key('amount0')), '0.5');
       await t.tap(find.byKey(const Key('addPayee')));
       await t.pump();
-      await t.enterText(find.byKey(const Key('address1')), sapling4);
+      await t.enterText(find.byKey(const Key('address1')), orchardUa4);
       await t.enterText(find.byKey(const Key('amount1')), '0.25');
       await t.tap(find.byKey(const Key('request')));
       await settle(t);

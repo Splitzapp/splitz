@@ -135,7 +135,7 @@ void main() {
       me: 'Ann',
       people: [
         ('Bob', const PaidZec(orchardUa2)),
-        ('Cat', const PaidZec(sapling4)),
+        ('Cat', const PaidZec(orchardUa4)),
       ],
     );
     expect(find.text('Dinner'), findsOneWidget);
@@ -215,7 +215,7 @@ void main() {
       {textOf(t, const Key('toPay0')), textOf(t, const Key('toPay1'))},
       {
         '0.0047849 ZEC to ${shortForm(orchardUa2)}',
-        '0.00119982 ZEC to ${shortForm(sapling4)}',
+        '0.00119982 ZEC to ${shortForm(orchardUa4)}',
       },
     );
     expect(textOf(t, const Key('pricedAt')), 'Priced at 1 ZEC = 1391.88 USD');
@@ -639,7 +639,7 @@ void main() {
       await book.load();
       id = await book.createBill(
           name: 'D', myName: 'Ann', currency: 'USD',
-          people: [('Bob', orchardUa2), ('Bob', sapling4), ('Cat', sapling5)]);
+          people: [('Bob', orchardUa2), ('Bob', orchardUa4), ('Cat', orchardUa5)]);
       await book.setRate(billId: id, typed: '1391.88');
       await book.addExpense(billId: id, paidBy: 'bob', amount: '10', among: {book.me, 'bob'});
       await book.addExpense(billId: id, paidBy: 'bob-2', amount: '30', among: {book.me, 'bob-2'});
@@ -738,7 +738,7 @@ void main() {
       await t.runAsync(() async {
         await book.load();
         id = await book.createBill(
-            name: 'D', myName: 'Ann', currency: 'USD', people: [('Bob', orchardUa2), ('Cat', sapling4)]);
+            name: 'D', myName: 'Ann', currency: 'USD', people: [('Bob', orchardUa2), ('Cat', orchardUa4)]);
         await book.setRate(billId: id, typed: '1391.88');
         // Bob, added by hand, writes a refund of 30.00 as paid by Ann
         // (SPEC §4 admits a negative total, §10.4 anybody may write it).

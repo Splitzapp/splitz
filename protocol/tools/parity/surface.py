@@ -134,6 +134,7 @@ RENAMES = {
     "relayWorkUnitChars": "RELAY_WORK_UNIT_CHARS",
     "relaySyncSeconds": "RELAY_SYNC_SECONDS",
     "isTransparentAddress": "is_transparent_address",
+    "isPayableAddress": "is_payable_address",
     "receivedTransactions": "received_transactions",
     "requestStands": "request_stands",
     "codesAnEntryOutgrows": "CODES_AN_ENTRY_OUTGROWS",

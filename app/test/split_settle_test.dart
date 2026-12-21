@@ -26,10 +26,10 @@ const port = int.fromEnvironment('SPLITZ_SPLIT_PORT', defaultValue: 18804);
 /// Where each of the five payees is paid.
 const addressOf = {
   'bob': orchardUa2,
-  'cat': sapling4,
+  'cat': orchardUa4,
   'dan': orchardUa3,
-  'eve': sapling5,
-  'fay': sapling6,
+  'eve': orchardUa5,
+  'fay': orchardUa6,
 };
 
 void main() {
@@ -88,10 +88,10 @@ void main() {
       currency: 'USD',
       people: [
         ('Bob', orchardUa2),
-        ('Cat', sapling4),
+        ('Cat', orchardUa4),
         ('Dan', orchardUa3),
-        ('Eve', sapling5),
-        ('Fay', sapling6),
+        ('Eve', orchardUa5),
+        ('Fay', orchardUa6),
       ],
     );
     await book.setRate(billId: id, typed: '1391.88');

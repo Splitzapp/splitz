@@ -120,7 +120,7 @@ void main() {
     expect(find.text('How Bob is paid'), findsOneWidget);
     await t.tap(find.byKey(const Key('payKind-zec')));
     await t.pump();
-    await t.enterText(find.byKey(const Key('editAddress')), mainSapling4);
+    await t.enterText(find.byKey(const Key('editAddress')), mainOrchardUa4);
     await t.tap(find.byKey(const Key('saveAddress')));
     await settle(t);
     final types = [
@@ -131,7 +131,7 @@ void main() {
     expect((t.widget(find.byKey(const Key('editAddress-bob'))) as ActionChip).tooltip, startsWith('ZEC to '));
     expect(
       book.view(id)!.bill.participant('bob')!.payTo,
-      mainSapling4,
+      mainOrchardUa4,
     );
   });
 

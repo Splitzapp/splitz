@@ -40,7 +40,7 @@ Future<(BillBook, String)> annOwesBob({
     name: 'Trip',
     myName: 'Ann',
     currency: 'USD',
-    people: [('Bob', ''), ('Cat', mainSapling4)],
+    people: [('Bob', ''), ('Cat', mainOrchardUa4)],
     payoutAt: {0: bob},
   );
   await book.setRate(billId: id, typed: '1391.88');
@@ -124,7 +124,7 @@ void main() {
 
     test('moves a person between lanes and keeps the others ranked', () async {
       final (book, id) = await annOwesBob(
-        bob: const protocol.Payout(type: 'zec', address: mainSapling4),
+        bob: const protocol.Payout(type: 'zec', address: mainOrchardUa4),
       );
       List<String> types() => [
         for (final p in book.view(id)!.bill.participant('bob')!.payouts) p.type,
@@ -141,7 +141,7 @@ void main() {
       );
       expect(types(), ['cash', 'swap', 'zec']);
       expect(book.view(id)!.cashToPay.single.id, 'bob');
-      await book.setAddress(billId: id, id: 'bob', address: mainSapling4);
+      await book.setAddress(billId: id, id: 'bob', address: mainOrchardUa4);
       expect(types(), ['zec', 'cash', 'swap']);
       expect(book.view(id)!.toPay.single.id, 'bob');
     });
@@ -159,7 +159,7 @@ void main() {
       final share = await bob.shareBill(id);
       await bob.syncAll();
       final ann = await device(relay);
-      await ann.joinScanned(share.invite, myName: 'Ann', payTo: sapling4);
+      await ann.joinScanned(share.invite, myName: 'Ann', payTo: orchardUa4);
       await ann.syncAll();
       await bob.syncAll();
       await bob.addExpense(billId: id, paidBy: bob.me, amount: '20', among: {bob.me, ann.me});

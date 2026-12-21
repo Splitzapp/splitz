@@ -93,10 +93,10 @@ void main() {
           currency: 'USD',
           people: [
             ('Bob', orchardUa2),
-            ('Cat', sapling4),
+            ('Cat', orchardUa4),
             ('Dan', orchardUa3),
-            ('Eve', sapling5),
-            ('Fay', sapling6),
+            ('Eve', orchardUa5),
+            ('Fay', orchardUa6),
           ],
         );
         await book.setRate(billId: id, typed: '1391.88');

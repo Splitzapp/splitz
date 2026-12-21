@@ -134,7 +134,7 @@ void main() {
     expect(c.wallet!.multiRecipient, isTrue);
     final why = await c.requestPayment([
       const PaymentSpec(address: orchardUa2, amountZat: 150000, label: null),
-      const PaymentSpec(address: sapling4, amountZat: 250000, label: null),
+      const PaymentSpec(address: orchardUa4, amountZat: 250000, label: null),
     ]);
     expect(why, isNull);
     expect(c.requests.single.state, RequestPhase.waiting);
@@ -142,7 +142,7 @@ void main() {
     final req = await w.nextRequest();
     expect(req.payments.map((p) => (p.address, p.amountZat)).toList(), [
       (orchardUa2, 150000),
-      (sapling4, 250000),
+      (orchardUa4, 250000),
     ]);
     final txid = Uint8List.fromList(List.filled(32, 0xab));
     await w.answer(req.requestId, ResultStatus.broadcast, txid: txid);
@@ -384,9 +384,9 @@ void main() {
   test('unshielded, wrong-network and out-of-range amounts refused', () async {
     final (c, _, _) = await paired();
     for (final (spec, words) in [
-      (const PaymentSpec(address: transparent7, amountZat: 1, label: null), 'shielded'),
-      (const PaymentSpec(address: tex9, amountZat: 1, label: null), 'shielded'),
-      (const PaymentSpec(address: mainSapling4, amountZat: 1, label: null), 'different Zcash network'),
+      (const PaymentSpec(address: transparent7, amountZat: 1, label: null), 'Orchard receiver'),
+      (const PaymentSpec(address: tex9, amountZat: 1, label: null), 'Orchard receiver'),
+      (const PaymentSpec(address: mainOrchardUa4, amountZat: 1, label: null), 'different Zcash network'),
       (const PaymentSpec(address: orchardUa2, amountZat: 0, label: null), 'Amount refused'),
       (const PaymentSpec(address: orchardUa2, amountZat: 2100000000000001, label: null), 'Amount refused'),
       (const PaymentSpec(address: orchardUa2, amountZat: -1, label: null), 'Amount refused'),
@@ -514,24 +514,47 @@ void main() {
     );
   });
 
-  test('Orchard payees refused for a wallet without nu63; Sapling still paid', () async {
+  test('Orchard payees refused for a wallet without nu63, Sapling payees '
+      'for every wallet', () async {
     final (c, w, _) = await paired(nu63: false);
     expect(c.wallet!.nu63, isFalse);
-    for (final addr in [orchardUa2, orchardUa3]) {
+    for (final addr in [orchardUa2, orchardUa3, saplingOrchardUa8]) {
       expect(await c.requestPayment([PaymentSpec(address: addr, amountZat: 5, label: null)]),
           contains('Ironwood'), reason: addr);
     }
-    // the Orchard payee second in a two-payee request refuses the whole request
+    expect(await c.requestPayment([const PaymentSpec(address: sapling4, amountZat: 5, label: null)]),
+        notPayableWords);
+    expect(c.requests, isEmpty);
+    expect(await w.tryEvent(), isNull, reason: 'nothing reached the wallet');
+  });
+
+  test('a Sapling address or a Unified Address without Orchard refuses the '
+      'whole request; Orchard beside Sapling is paid', () async {
+    final (c, w, _) = await paired(nu63: true);
+    for (final addr in [sapling4, saplingOnlyUa4, p2pkhSaplingUa4]) {
+      expect(await c.requestPayment([PaymentSpec(address: addr, amountZat: 5, label: null)]),
+          notPayableWords, reason: addr);
+      // second of two payees: the payable first one is not sent either
+      expect(
+        await c.requestPayment([
+          const PaymentSpec(address: orchardUa4, amountZat: 5, label: null),
+          PaymentSpec(address: addr, amountZat: 5, label: null),
+        ]),
+        notPayableWords,
+        reason: addr,
+      );
+    }
+    expect(c.requests, isEmpty);
+    expect(await w.tryEvent(), isNull, reason: 'nothing reached the wallet');
     expect(
       await c.requestPayment([
-        const PaymentSpec(address: sapling4, amountZat: 5, label: null),
-        const PaymentSpec(address: orchardUa2, amountZat: 5, label: null),
+        const PaymentSpec(address: saplingOrchardUa8, amountZat: 5, label: null),
+        const PaymentSpec(address: orchardUa4, amountZat: 5, label: null),
       ]),
-      contains('Ironwood'),
+      isNull,
     );
-    expect(c.requests, isEmpty);
-    expect(await c.requestPayment([const PaymentSpec(address: sapling4, amountZat: 5, label: null)]), isNull);
-    expect((await w.nextRequest()).payments.single.address, sapling4);
+    expect((await w.nextRequest()).payments.map((p) => p.address).toList(),
+        [saplingOrchardUa8, orchardUa4]);
   });
 
   test('a wallet that declared max_payments 2: the core refuses three '
@@ -542,7 +565,7 @@ void main() {
     final why = await c.requestPayment([
       const PaymentSpec(address: orchardUa2, amountZat: 1, label: null),
       const PaymentSpec(address: orchardUa3, amountZat: 1, label: null),
-      const PaymentSpec(address: sapling4, amountZat: 1, label: null),
+      const PaymentSpec(address: orchardUa4, amountZat: 1, label: null),
     ]);
     expect(why, 'This wallet takes at most 2 payments in one request.');
     expect(c.requests, isEmpty);

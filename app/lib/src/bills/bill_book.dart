@@ -47,10 +47,17 @@ String fiatText(int minor, String currency) =>
 String rateText(protocol.ExchangeRate rate) =>
     '1 ZEC = ${rateFigure(rate)} ${rate.currency}';
 
+/// Shown when an address typed for a payee is refused: not on this network,
+/// or not a Unified Address with an Orchard receiver (§8.6 `payable`).
+const notPayableHereWords =
+    'That is not a Unified Address with an Orchard receiver on this network. '
+    'Sapling addresses cannot be paid since NU8.';
+
 /// The screen's words for each §8.5 reason a recipient cannot be paid.
 const unpayableWords = {
   'no_address': 'no address to pay',
-  'bad_address': 'an address that cannot be paid',
+  'bad_address':
+      'an address that cannot be paid; ask them for a Unified Address with an Orchard receiver',
   'payout_not_zec': 'asks to be paid other than in ZEC',
   'unpriceable': 'too large to price in one request',
 };
@@ -1201,9 +1208,11 @@ class BillBook extends ChangeNotifier {
     return (log, answered);
   }
 
-  /// CONNECT §6.2 rules 1 and 2 for [network]: what the bill screen shows
-  /// as payable before a wallet is paired.
+  /// CONNECT §6.2 rules 1 and 2 for [network], and an Orchard receiver
+  /// (§8.6 `payable`, ZIP 219): what the bill screen shows as payable before
+  /// a wallet is paired.
   bool _payableOnNetwork(String address) {
+    if (!protocol.isPayableAddress(address)) return false;
     try {
       checkPayee(address, network!, true);
       return true;
@@ -1213,9 +1222,12 @@ class BillBook extends ChangeNotifier {
   }
 
   /// zeconnect's `check_payee` for the paired wallet: the address is
-  /// shielded, on its network, and Orchard only when it declared `nu63`.
+  /// shielded, on its network, and Orchard only when it declared `nu63`;
+  /// and it carries an Orchard receiver (§8.6 `payable`, ZIP 219), so a
+  /// Sapling-only payee is reported unpayable and the rest are carried.
   bool _payable(String address) {
     final w = _rules!;
+    if (!protocol.isPayableAddress(address)) return false;
     try {
       checkPayee(address, w.network, w.nu63);
       return true;
@@ -1656,7 +1668,7 @@ class BillBook extends ChangeNotifier {
       final other = payoutAt[i];
       final payout = other == null ? null : _enteredPayout(other);
       if (payout == null && a.isEmpty) {
-        throw BillRefusal('$n needs a shielded address.');
+        throw BillRefusal('$n needs a Unified Address with an Orchard receiver.');
       }
       if (payout == null) _checkShielded(a);
       final id = _idFor(n, taken);
@@ -2013,8 +2025,9 @@ class BillBook extends ChangeNotifier {
   /// address that holds no white space, or `cash`. Anything else is refused
   /// (`payout_incomplete`, `bill_unknown_payout_method`).
   /// [checkedPayout], and for a `zec` payout, an address a payment can be
-  /// sent to: shielded, decided by its receivers, on the paired wallet's
-  /// network or else this book's (CONNECT §6.2 rules 1 and 2, `checkPayee`).
+  /// sent to: a Unified Address with an Orchard receiver (§8.6 `payable`,
+  /// ZIP 219), decided by its receivers, on the paired wallet's network or
+  /// else this book's (CONNECT §6.2 rules 1 and 2, `checkPayee`).
   /// An Orchard receiver is taken whatever the paired wallet declared: rule
   /// 7 limits what a wallet pays, not where somebody may be paid. With
   /// neither network nothing more is checked.
@@ -2030,9 +2043,10 @@ class BillBook extends ChangeNotifier {
     try {
       checkPayee(address, net, true);
     } on ConnectErrorException {
-      throw const BillRefusal(
-        'That is not a shielded Zcash address on this network. Paste a Unified, Orchard or Sapling address.',
-      );
+      throw const BillRefusal(notPayableHereWords);
+    }
+    if (!protocol.isPayableAddress(address)) {
+      throw const BillRefusal(notPayableHereWords);
     }
   }
 

@@ -713,6 +713,14 @@ def _unified_receivers(hrp, raw):
     return codes
 
 
+def is_payable_address(text):
+    """Section 8.6: a Unified Address with an Orchard receiver."""
+    try:
+        return parse_address(text)["payable"]
+    except Refused:
+        return False
+
+
 def parse_address(text):
     """Section 8.6. What a Zcash address is, or `address_invalid`."""
     if not isinstance(text, str):
@@ -726,7 +734,10 @@ def parse_address(text):
             raise Refused("address_invalid")
         return {"network": UNIFIED_HRPS[hrp], "kind": "unified",
                 "receivers": codes,
-                "canReceiveMemo": TYPECODE_SAPLING in codes or TYPECODE_ORCHARD in codes}
+                "canReceiveMemo": TYPECODE_SAPLING in codes or TYPECODE_ORCHARD in codes,
+                # Since NU8, ZIP 219 forbids a Sapling output beside value
+                # from outside the Sapling pool: only Orchard is payable.
+                "payable": TYPECODE_ORCHARD in codes}
 
     got = _bech32_decode(text, SAPLING_HRPS, BECH32_CONST)
     if got is not None:
@@ -734,7 +745,7 @@ def parse_address(text):
         if len(raw) != 43:
             raise Refused("address_invalid")
         return {"network": SAPLING_HRPS[hrp], "kind": "sapling",
-                "receivers": [], "canReceiveMemo": True}
+                "receivers": [], "canReceiveMemo": True, "payable": False}
 
     got = _bech32_decode(text, TEX_HRPS, BECH32M_CONST)
     if got is not None:
@@ -742,7 +753,7 @@ def parse_address(text):
         if len(raw) != 20:
             raise Refused("address_invalid")
         return {"network": TEX_HRPS[hrp], "kind": "tex",
-                "receivers": [], "canReceiveMemo": False}
+                "receivers": [], "canReceiveMemo": False, "payable": False}
 
     payload = _base58check(text)
     if payload is None or len(payload) != 22:
@@ -752,7 +763,7 @@ def parse_address(text):
         raise Refused("address_invalid")
     network, kind = found
     return {"network": network, "kind": kind, "receivers": [],
-            "canReceiveMemo": False}
+            "canReceiveMemo": False, "payable": False}
 
 
 # --- Section 11.1: the invite URI ------------------------------------------
@@ -3170,7 +3181,8 @@ def _takes_memo(address):
 
 
 def render_obligation(settlements, participants, rate, currency,
-                      skip_unpayable=False, include_fiat=False, bill_id="b"):
+                      skip_unpayable=False, include_fiat=False, bill_id="b",
+                      reads_address=None):
     """Section 8.5. One payer's whole obligation as a payment request.
 
     Reports three groups: the outputs the URI carries, the recipients it
@@ -3191,6 +3203,11 @@ def render_obligation(settlements, participants, rate, currency,
             # missing address.
             raise Refused("unknown_participant")
         address = payable_address(who)
+        # Section 14.6: an address the payer's reader does not read is one
+        # the request cannot carry.
+        if address is not None and reads_address is not None \
+                and not reads_address(address):
+            address = None
         if address is None:
             payouts = who.get("payouts") or []
             if published_address(who):

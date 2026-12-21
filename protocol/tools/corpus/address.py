@@ -223,6 +223,10 @@ def build_cases():
                          (net, "unified", [1, 2, 3])))
         accepted.append((f"unified_p2pkh_sapling_{net}", unified(hrp, [P2PKH, SAPLING]),
                          (net, "unified", [0, 2])))
+        accepted.append((f"unified_sapling_{net}", unified(hrp, [SAPLING]),
+                         (net, "unified", [2])))
+        accepted.append((f"unified_sapling_orchard_{net}", unified(hrp, [SAPLING, ORCHARD]),
+                         (net, "unified", [2, 3])))
 
     # Unknown typecodes are kept by number, and do not count as shielded.
     accepted.append(("unified_keeps_an_unassigned_typecode",
@@ -345,6 +349,27 @@ def _short_unified():
     return bech32_encode("u", fixed("short", 47), BECH32M_CONST)
 
 
+# Section 8.6 `payable`, named by what ZIP 219 decides for each: a Sapling
+# receiver alone, or beside a transparent one, is not payable on any network;
+# an Orchard receiver is, with or without Sapling beside it.
+PAYABLE = {
+    **{f"sapling_{n}": False for n in ("main", "test", "regtest")},
+    **{f"published_sapling_{n}": False for n in ("main", "test", "regtest")},
+    **{f"unified_sapling_{n}": False for n in ("main", "test", "regtest")},
+    **{f"unified_p2pkh_sapling_{n}": False for n in ("main", "test", "regtest")},
+    **{f"unified_sapling_orchard_{n}": True for n in ("main", "test", "regtest")},
+    **{f"unified_p2sh_sapling_orchard_{n}": True for n in ("main", "test", "regtest")},
+    **{f"unified_orchard_{n}": True for n in ("main", "test", "regtest")},
+    "zip316_vector_sapling": False,
+    "zip316_vector_p2pkh_sapling": False,
+    "zip316_vector_sapling_orchard": True,
+    "zip316_vector_p2pkh_sapling_orchard": True,
+    "unified_keeps_an_experimental_typecode": False,
+    "published_tex_main": False,
+    "published_p2pkh_main": False,
+}
+
+
 def main():
     accepted, refused = build_cases()
     out = []
@@ -356,6 +381,8 @@ def main():
         assert (got["network"], got["kind"]) == (net, kind), (name, got)
         if codes is not None:
             assert got["receivers"] == codes, (name, got)
+        if name in PAYABLE:
+            assert got["payable"] is PAYABLE[name], (name, got)
         out.append({"name": name, "address": address, "expect": got})
     for name, address in refused:
         assert name not in names, name
@@ -367,6 +394,8 @@ def main():
             continue
         raise SystemExit(f"{name}: expected a refusal, got {got}")
 
+    missing = set(PAYABLE) - names
+    assert not missing, missing
     doc = {"description": "Zcash addresses. SPEC.md section 8.6.",
            "count": len(out), "cases": out}
     p = pathlib.Path(__file__).resolve().parents[2] / "vectors" / "address.json"

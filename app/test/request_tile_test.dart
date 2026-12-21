@@ -33,7 +33,7 @@ void main() {
     expect(
       TrackedRequest(bytes(1), const [
         PaymentSpec(address: orchardUa2, amountZat: 100000, label: null),
-        PaymentSpec(address: sapling4, amountZat: 250000, label: 'Bo'),
+        PaymentSpec(address: orchardUa4, amountZat: 250000, label: 'Bo'),
       ]).totalZat,
       350000,
     );
@@ -99,7 +99,7 @@ void main() {
   testWidgets('two payees: the total, the first payee and +1', (t) async {
     final r = TrackedRequest(bytes(8), const [
       PaymentSpec(address: orchardUa2, amountZat: 150000, label: null),
-      PaymentSpec(address: sapling4, amountZat: 250000, label: 'Bo'),
+      PaymentSpec(address: orchardUa4, amountZat: 250000, label: 'Bo'),
     ])..state = RequestPhase.waiting;
     await show(t, r);
     final row = visibleText(t);
@@ -120,7 +120,7 @@ void main() {
     t,
   ) async {
     final r = TrackedRequest(bytes(10), const [
-      PaymentSpec(address: sapling4, amountZat: 1, label: 'Bo'),
+      PaymentSpec(address: orchardUa4, amountZat: 1, label: 'Bo'),
     ])..state = RequestPhase.sendFailed;
     await show(t, r);
     expect(textOf(t, const Key('state-sendFailed')), 'Not sent');

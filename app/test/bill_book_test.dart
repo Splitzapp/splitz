@@ -34,7 +34,7 @@ Future<(BillBook, String)> annOwesTwo(
     name: 'Dinner',
     myName: 'Ann',
     currency: 'USD',
-    people: [('Bob', orchardUa2), ('Cat', sapling4)],
+    people: [('Bob', orchardUa2), ('Cat', orchardUa4)],
   );
   if (prices == null) await book.setRate(billId: id, typed: rate);
   final me = book.me;
@@ -101,7 +101,7 @@ Future<(BillBook, String, BillStorage)> bobIsOwed() async {
     name: 'Lunch',
     myName: 'Bob',
     currency: 'USD',
-    people: [('Ann', orchardUa2), ('Cat', sapling4)],
+    people: [('Ann', orchardUa2), ('Cat', orchardUa4)],
   );
   await book.setRate(billId: id, typed: '1391.88');
   await book.addExpense(
@@ -189,7 +189,7 @@ void main() {
         {for (final d in v.toPay) d.to: (d.minor, d.zat, d.address)},
         {
           'Bob': (666, 478490, orchardUa2),
-          'Cat': (167, 119982, sapling4),
+          'Cat': (167, 119982, orchardUa4),
         },
       );
       expect(v.awaiting, isEmpty);
@@ -1168,7 +1168,7 @@ void main() {
         name: 'x',
         myName: 'Ann',
         currency: 'USD',
-        people: [('Bob', orchardUa2), ('Bob', sapling4)],
+        people: [('Bob', orchardUa2), ('Bob', orchardUa4)],
       );
       final ids = book.view(id)!.bill.participants.map((p) => p.id).toSet();
       expect(ids, containsAll(['bob', 'bob-2']));
@@ -1337,12 +1337,12 @@ void main() {
       final bob = await book.addPerson(
         billId: id,
         name: 'bob',
-        payout: const protocol.Payout(type: 'zec', address: ' $sapling4 '),
+        payout: const protocol.Payout(type: 'zec', address: ' $orchardUa4 '),
       );
       final bob2 = await book.addPerson(billId: id, name: 'BOB');
       expect([bob, bob2], ['bob', 'bob-2']);
       final v = book.view(id)!;
-      expect(v.bill.participant(bob)!.payTo, sapling4);
+      expect(v.bill.participant(bob)!.payTo, orchardUa4);
       expect(v.bill.participant(bob2)!.name, 'BOB');
       expect(v.replaced, isEmpty);
     },
@@ -1358,7 +1358,7 @@ void main() {
     expect(v.bill.participant('bob')!.publishedAddress, orchardUa3);
     expect(v.owed!.request.payments.map((p) => p.address).toSet(), {
       orchardUa3,
-      sapling4,
+      orchardUa4,
     });
     expect(v.replaced, ['Bob']);
     await expectLater(

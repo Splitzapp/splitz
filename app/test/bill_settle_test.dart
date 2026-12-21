@@ -87,7 +87,7 @@ void main() {
       name: 'Dinner',
       myName: 'Ann',
       currency: 'USD',
-      people: [('Bob', orchardUa2), ('Cat', sapling4)],
+      people: [('Bob', orchardUa2), ('Cat', orchardUa4)],
     );
     if (book.view(id)!.rate == null) {
       await book.setRate(billId: id, typed: '1391.88');
@@ -177,7 +177,7 @@ void main() {
         },
         {
           'bob': (carried['bob'], owed[orchardUa2], 139188, hexOf(txid)),
-          'cat': (carried['cat'], owed[sapling4], 139188, hexOf(txid)),
+          'cat': (carried['cat'], owed[orchardUa4], 139188, hexOf(txid)),
         },
       );
       // §10.5: a payment record is a claim until the payee confirms it, so the
@@ -359,87 +359,73 @@ void main() {
   );
 
   test(
-    'an Orchard payee for a wallet without nu63 is left out as bad_address; '
-    'the Sapling payee is paid, and Bob once his address can be paid',
+    'a wallet without nu63 pays nobody: Orchard payees are left out as '
+    'bad_address, and Bob once a wallet that declared it is paired',
     () async {
       final (c, book, w) = await paired(nu63: false);
       final id = await annOwesTwo(book);
-      var v = book.view(id)!;
-      expect(v.unpayable, [('Bob', unpayableWords['bad_address'])]);
-      expect(v.toPay.map((l) => l.to), ['Cat']);
-      expect(await book.settleUp(id, c, reviewedUri: v.owed!.uri), isNull);
-      var req = await w.nextRequest();
-      expect(req.payments.map((p) => p.address).toList(), [sapling4]);
-      expect(req.payments.single.label, 'Cat');
-      await w.answer(req.requestId, ResultStatus.broadcast, txid: txid);
-      await until(c, () => book.view(id)!.pending == null);
-      v = book.view(id)!;
-      expect(v.payments.map((p) => p.to), ['cat']);
-      expect(v.unpayable, [('Bob', unpayableWords['bad_address'])],
-          reason: 'Bob is still owed');
-      // the bill was closed by the settle-up; the address can still be changed
-      await book.setAddress(billId: id, id: 'bob', address: sapling4);
-      v = book.view(id)!;
-      expect(v.unpayable, isEmpty);
-      expect(await book.settleUp(id, c, reviewedUri: v.owed!.uri), isNull);
-      req = await w.nextRequest();
-      expect(req.payments.map((p) => (p.address, p.label)).toList(),
-          [(sapling4, 'Bob')]);
+      final v = book.view(id)!;
+      expect(v.unpayable, [
+        ('Bob', unpayableWords['bad_address']),
+        ('Cat', unpayableWords['bad_address']),
+      ]);
+      expect(v.toPay, isEmpty);
+      expect(await w.tryEvent(), isNull, reason: 'nothing reached the wallet');
+      c.dispose();
     },
   );
 
-  test('check_payee: transparent, TEX and (without nu63) Orchard payees are '
-      'left out as bad_address; an honest Sapling payee is paid', () async {
-    final (c, book, w) = await paired(nu63: false);
+  /// A bill where Ann owes Tia (transparent), Tex (TEX), Sid (a Sapling
+  /// address), Sua (a Unified Address with Sapling only), Spa (P2PKH and
+  /// Sapling), Ora (Orchard beside Sapling) and Sam (Orchard) 1.00 each, the
+  /// first five written as a peer may write them.
+  Future<String> annOwesSeven(BillBook book) async {
     final id = await book.createBill(
       name: 'Rules',
       myName: 'Ann',
       currency: 'USD',
       people: [
-        ('Tia', sapling5),
-        ('Tex', sapling6),
-        ('Ora', orchardUa2),
-        ('Sam', sapling4),
+        for (final n in ['Tia', 'Tex', 'Sid', 'Sua', 'Spa']) (n, orchardUa5),
+        ('Ora', saplingOrchardUa8),
+        ('Sam', orchardUa4),
       ],
     );
-    // A transparent and a TEX payTo arrive as a peer may write them; this
-    // device refuses both where they are typed.
+    // This device refuses each of these where it is typed.
     await BillStore(storage).merge(id, [
       splitz.joinBill(host: AddedPerson('tia'), name: 'Tia', payTo: transparent7),
       splitz.joinBill(host: AddedPerson('tex'), name: 'Tex', payTo: tex9),
+      splitz.joinBill(host: AddedPerson('sid'), name: 'Sid', payTo: sapling4),
+      splitz.joinBill(host: AddedPerson('sua'), name: 'Sua', payTo: saplingOnlyUa4),
+      splitz.joinBill(host: AddedPerson('spa'), name: 'Spa', payTo: p2pkhSaplingUa4),
     ]);
     await book.refresh();
-    expect([book.view(id)!.bill.participant('tia')!.payTo, book.view(id)!.bill.participant('tex')!.payTo],
-        [transparent7, tex9]);
+    expect(book.view(id)!.bill.participant('sid')!.payTo, sapling4);
     await book.setRate(billId: id, typed: '1391.88');
-    await book.addExpense(
-      billId: id,
-      paidBy: 'tia',
-      amount: '1',
-      among: {book.me},
-    );
-    for (final who in ['tex', 'ora', 'sam']) {
-      await book.addExpense(
-        billId: id,
-        paidBy: who,
-        amount: '1',
-        among: {book.me},
-      );
+    for (final who in ['tia', 'tex', 'sid', 'sua', 'spa', 'ora', 'sam']) {
+      await book.addExpense(billId: id, paidBy: who, amount: '1', among: {book.me});
     }
+    return id;
+  }
+
+  test('transparent, TEX, Sapling and Sapling-only Unified payees are left '
+      'out as bad_address; Orchard, alone or beside Sapling, is paid in one '
+      'request', () async {
+    final (c, book, w) = await paired(nu63: true);
+    final id = await annOwesSeven(book);
     final v = book.view(id)!;
     expect(
       {for (final (n, why) in v.unpayable) n: why},
       {
-        'Tia': unpayableWords['bad_address'],
-        'Tex': unpayableWords['bad_address'],
-        'Ora': unpayableWords['bad_address'],
+        for (final n in ['Tia', 'Tex', 'Sid', 'Sua', 'Spa'])
+          n: unpayableWords['bad_address'],
       },
     );
-    expect(v.toPay.map((l) => l.to), ['Sam']);
+    expect(v.toPay.map((l) => l.to), unorderedEquals(['Ora', 'Sam']));
     expect(await book.settleUp(id, c, reviewedUri: v.owed!.uri), isNull);
     final req = await w.nextRequest();
     expect(req.payments.map((p) => (p.address, p.label)).toList(),
-        [(sapling4, 'Sam')]);
+        unorderedEquals([(saplingOrchardUa8, 'Ora'), (orchardUa4, 'Sam')]));
+    c.dispose();
   });
 
   test('with nu63 an Orchard payee is paid; the rule follows the paired '
@@ -464,7 +450,7 @@ void main() {
     final req = await w.nextRequest();
     expect({for (final p in req.payments) p.address: p.label}, {
       orchardUa2: 'Bob',
-      sapling4: 'Cat',
+      orchardUa4: 'Cat',
     });
   });
 
@@ -477,7 +463,7 @@ void main() {
       name: 'Names',
       myName: 'Ann',
       currency: 'USD',
-      people: [(name, sapling4)],
+      people: [(name, orchardUa4)],
     );
     await book.setRate(billId: id, typed: '1391.88');
     final bob = book.view(id)!.bill.participants.firstWhere((p) => p.id != book.me).id;

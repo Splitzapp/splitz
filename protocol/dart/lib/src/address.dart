@@ -39,6 +39,7 @@ class ParsedAddress {
     required this.kind,
     required this.receivers,
     required this.canReceiveMemo,
+    required this.payable,
   });
 
   final AddressNetwork network;
@@ -53,6 +54,14 @@ class ParsedAddress {
   /// true for Sapling, and for a Unified Address true when it carries a
   /// Sapling or Orchard receiver.
   final bool canReceiveMemo;
+
+  /// Whether a shielded payment can be sent to it from any pool: true only
+  /// for a Unified Address carrying an Orchard receiver. Since NU8, ZIP 219
+  /// forbids a transaction that adds a Sapling output to value from outside
+  /// the Sapling pool, so a Sapling address, or a Unified Address whose only
+  /// shielded receiver is Sapling, is not payable; transparent and TEX are
+  /// not shielded.
+  final bool payable;
 }
 
 const String _charset = 'qpzry9x8gf2tvdw0s3jn54khce6mua7l';
@@ -114,6 +123,16 @@ bool isTransparentAddress(String text) {
   }
 }
 
+/// Whether §8.6 answers [text] `payable`: a Unified Address with an Orchard
+/// receiver. A string §8.6 refuses is not payable.
+bool isPayableAddress(String text) {
+  try {
+    return parseAddress(text).payable;
+  } on SplitError {
+    return false;
+  }
+}
+
 /// Answers §8.6 for [text], or refuses with `address_invalid`.
 ///
 /// The text is taken exactly: no whitespace is trimmed, and Bech32 and
@@ -129,6 +148,7 @@ ParsedAddress parseAddress(String text) {
       receivers: List.unmodifiable(receivers),
       canReceiveMemo: receivers.contains(typecodeSapling) ||
           receivers.contains(typecodeOrchard),
+      payable: receivers.contains(typecodeOrchard),
     );
   }
   final sapling = _bech32Decode(text, _saplingHrps, _bech32Const);
@@ -141,6 +161,7 @@ ParsedAddress parseAddress(String text) {
       kind: AddressKind.sapling,
       receivers: const [],
       canReceiveMemo: true,
+      payable: false,
     );
   }
   final tex = _bech32Decode(text, _texHrps, _bech32mConst);
@@ -151,6 +172,7 @@ ParsedAddress parseAddress(String text) {
       kind: AddressKind.tex,
       receivers: const [],
       canReceiveMemo: false,
+      payable: false,
     );
   }
   final payload = _base58Check(text);
@@ -168,6 +190,7 @@ ParsedAddress parseAddress(String text) {
     kind: kind,
     receivers: const [],
     canReceiveMemo: false,
+    payable: false,
   );
 }
 

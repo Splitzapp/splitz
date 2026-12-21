@@ -304,7 +304,7 @@ void main() {
     await enterShown(t, find.byKey(const Key('address0')), orchardUa2);
     await tapShown(t, find.byKey(const Key('addPayee')));
     await t.pump();
-    await enterShown(t, find.byKey(const Key('address1')), sapling4);
+    await enterShown(t, find.byKey(const Key('address1')), orchardUa4);
     await enterShown(t, find.byKey(const Key('amount1')), '0.0025');
     await tapShown(t, find.byKey(const Key('request')));
     await pumpUntil(t, find.byKey(const Key('state-waiting')), scroll: true);
@@ -317,7 +317,7 @@ void main() {
     final req = await wallet.nextRequest();
     expect(req.payments.map((p) => (p.address, p.amountZat)).toList(), [
       (orchardUa2, 150000),
-      (sapling4, 250000),
+      (orchardUa4, 250000),
     ]);
     final txid = Uint8List.fromList(List.generate(32, (i) => i));
     await wallet.answer(req.requestId, ResultStatus.broadcast, txid: txid);

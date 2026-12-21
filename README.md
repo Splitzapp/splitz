@@ -22,7 +22,9 @@ arrived.
   Paying in ZEC needs a wallet that supports zeconnect.
 - Pay a debt owed in USDC through a NEAR Intents swap, or settle in cash.
 - A payment counts once the person paid confirms it.
-- Pays shielded addresses only; transparent addresses are refused.
+- Pays Unified Addresses with an Orchard receiver only (into Ironwood after
+  NU6.3); transparent addresses, and Sapling addresses since NU8 (ZIP 219),
+  are refused.
 - Bills are stored encrypted on the device and sync through a relay that
   only holds encrypted entries.
 - Release builds send all traffic over Tor.

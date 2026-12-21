@@ -1,6 +1,6 @@
 # Conformance vectors
 
-1046 cases across 24 files. An implementation is conformant when it reproduces
+1056 cases across 24 files. An implementation is conformant when it reproduces
 all of them.
 
 ## Shape
@@ -44,7 +44,7 @@ Objects keyed by participant id are compared by content, not by key order.
 | `rate.json` | `rate`, `minorUnits` or `zatoshi`, `rounding` | the conversion |
 | `zip321.json` | `payments`, `includeFiat` | the URI |
 | `request.json` | `uri`, and `outputs` for a proposal | the payments read back, or what the proposal is missing and adds |
-| `address.json` | `address` | its `network`, `kind`, `receivers` and `canReceiveMemo` |
+| `address.json` | `address` | its `network`, `kind`, `receivers`, `canReceiveMemo` and `payable` |
 | `bill-json.json` | `json` | the decoded bill |
 | `log.json` | `log` and `billId`, or `entry`, or `left` and `right` | the fold, the entry's admission, or the merge |
 | `invite.json` | `uri` to decode, or `invite` to encode, with `base` for a link | the fields, or the URI |
@@ -86,7 +86,7 @@ its source names.
 with both and compares byte for byte — 14 cases; the other 3 emit `fiat` or
 carry ten thousand payments, neither of which librustzcash can express. And it
 parses every URI the corpus states, checking the recipients and amounts come
-back unchanged: 17 from `zip321.json`, 20 from `obligations.json`.
+back unchanged: 17 from `zip321.json`, 25 from `obligations.json`.
 
 The rendering half uses this crate's own renderer rather than the corpus
 string. Comparing the corpus would leave a defect in the renderer invisible
@@ -98,8 +98,8 @@ That crate decodes each address into a `ZcashAddress`, which is why every
 address here is a real one rather than filler.
 
 The same file puts every case in `address.json` through `zcash_address`, the
-decoder those wallets use, and compares network, kind, receivers and whether a
-memo can be delivered. §8.6 is stricter than that crate in five ways — nothing
+decoder those wallets use, and compares network, kind, receivers, whether a
+memo can be delivered, and whether it is payable (an Orchard receiver). §8.6 is stricter than that crate in five ways — nothing
 is trimmed, Bech32 padding bits are zero, a revision 0 Unified Address carries
 Sapling or Orchard and no MUST-understand typecode, and Sprout is refused — so
 the eleven cases those rules refuse are named in the test, which asserts the

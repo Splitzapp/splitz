@@ -18,7 +18,7 @@ import 'home_test.dart' show app;
 void main() {
   const specs = [
     PaymentSpec(address: orchardUa2, amountZat: 150000, label: 'Bob'),
-    PaymentSpec(address: sapling4, amountZat: 250000, label: null),
+    PaymentSpec(address: orchardUa4, amountZat: 250000, label: null),
   ];
   final txid = Uint8List.fromList(List.generate(32, (i) => 0xb0 + (i % 16)));
 

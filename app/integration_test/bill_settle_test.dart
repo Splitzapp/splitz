@@ -80,7 +80,7 @@ Future<String> openOwingBill(
   WidgetTester t,
   BillBook book, {
   String bob = orchardUa2,
-  String cat = sapling4,
+  String cat = orchardUa4,
   bool dan = false,
 }) async {
   final name = 'Trip ${DateTime.now().microsecondsSinceEpoch}';
@@ -167,7 +167,7 @@ Future<EventPaymentRequest> settleFromScreen(
     for (final p in book.view(id)!.owed!.request.payments)
       p.address: p.zatoshi,
   };
-  expect(owed.keys.toSet(), {orchardUa2, sapling4});
+  expect(owed.keys.toSet(), {orchardUa2, orchardUa4});
   await t.scrollUntilVisible(
     find.byKey(const Key('settleUp')),
     200,

@@ -9,7 +9,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use crate::error::Result;
 use crate::obligation::{
-    choose_payouts, render_reading, withholdings, Awaiting, Obligation, Unpayable,
+    choose_payouts, render_obligation_reading, withholdings, Awaiting, Obligation, Unpayable,
 };
 use crate::rate::ExchangeRate;
 use crate::serialization::rate_to_json;
@@ -199,7 +199,7 @@ pub fn obligation_via(
     // Checked before anything is rendered, so a choice that names nobody is
     // refused whether or not this device owes anything.
     let chosen = choose_payouts(&folded.bill, via)?;
-    let request = render_reading(&split.carried, &chosen, rate, true, false, &|a| {
+    let request = render_obligation_reading(&split.carried, &chosen, rate, true, false, &|a| {
         host.reads_address(a)
     })?;
 

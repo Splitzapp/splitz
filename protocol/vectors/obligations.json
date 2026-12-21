@@ -1,6 +1,6 @@
 {
   "description": "One payer's obligation as a payment request. SPEC.md section 8.5.",
-  "count": 40,
+  "count": 44,
   "cases": [
     {
       "name": "one_recipient",
@@ -2203,6 +2203,230 @@
         "abe": 0
       },
       "error": "unknown_participant"
+    },
+    {
+      "name": "a_sapling_only_member_is_withheld_and_the_rest_carried",
+      "billId": "tTxV6g2Sx7CcGd0rq8zO4Q",
+      "settlements": [
+        {
+          "from": "cai",
+          "to": "ana",
+          "amount": 7004
+        },
+        {
+          "from": "cai",
+          "to": "sam",
+          "amount": 2500
+        },
+        {
+          "from": "cai",
+          "to": "ben",
+          "amount": 9246
+        }
+      ],
+      "participants": [
+        {
+          "id": "ana",
+          "name": "Ana",
+          "payTo": "u13j3q8q8f9hx2nx0w9l52dqksy4png7fgm0lqjh8ahn9enyvz5z9xnwzdcdjmpf756s2y88rnyr9px4f4k9w03sl6fr4vwsqcvg8ggfjx"
+        },
+        {
+          "id": "ben",
+          "name": "Ben",
+          "payTo": "u1nztelxna9h7w0vtpd2xjhxt4lpu8s9cmdl8n8vcr7actf2ny45nd07cy8cyuhuvw3axcp545y0ktq9cezuzx84jyhex8dk4tdvwhu4dl"
+        },
+        {
+          "id": "cai",
+          "name": "Cai",
+          "payTo": "u13j3q8q8f9hx2nx0w9l52dqksy4png7fgm0lqjh8ahn9enyvz5z9xnwzdcdjmpf756s2y88rnyr9px4f4k9w03sl6fr4vwsqcvg8ggfjx"
+        },
+        {
+          "id": "sam",
+          "name": "Sam",
+          "payTo": "u187vrwl4ampyxd5m6aj38n4ndkmj8v6gs97hkt23aps3sn5k89a0gk2smluexgdprcrtm56ezc5c7tjwlrnnl79tjtrxmqd42c5mpyz7g"
+        }
+      ],
+      "rate": {
+        "currency": "MXN",
+        "minorUnitsPerZec": 950000,
+        "at": "2026-10-28T19:30:00.000Z"
+      },
+      "currency": "MXN",
+      "skipUnpayable": true,
+      "includeFiat": true,
+      "readsPayable": true,
+      "expect": {
+        "uri": "zcash:?address=u13j3q8q8f9hx2nx0w9l52dqksy4png7fgm0lqjh8ahn9enyvz5z9xnwzdcdjmpf756s2y88rnyr9px4f4k9w03sl6fr4vwsqcvg8ggfjx&amount=0.00737264&fiat=MXN:7004&memo=c3BsaXR6OnRUeFY2ZzJTeDdDY0dkMHJxOHpPNFE&label=Ana&address.1=u1nztelxna9h7w0vtpd2xjhxt4lpu8s9cmdl8n8vcr7actf2ny45nd07cy8cyuhuvw3axcp545y0ktq9cezuzx84jyhex8dk4tdvwhu4dl&amount.1=0.00973264&fiat.1=MXN:9246&memo.1=c3BsaXR6OnRUeFY2ZzJTeDdDY0dkMHJxOHpPNFE&label.1=Ben",
+        "payments": [
+          {
+            "address": "u13j3q8q8f9hx2nx0w9l52dqksy4png7fgm0lqjh8ahn9enyvz5z9xnwzdcdjmpf756s2y88rnyr9px4f4k9w03sl6fr4vwsqcvg8ggfjx",
+            "zatoshi": 737264
+          },
+          {
+            "address": "u1nztelxna9h7w0vtpd2xjhxt4lpu8s9cmdl8n8vcr7actf2ny45nd07cy8cyuhuvw3axcp545y0ktq9cezuzx84jyhex8dk4tdvwhu4dl",
+            "zatoshi": 973264
+          }
+        ],
+        "unpayable": [
+          {
+            "id": "sam",
+            "reason": "bad_address",
+            "minorUnits": 2500
+          }
+        ],
+        "carriedMinorUnits": 16250,
+        "withheldMinorUnits": 2500,
+        "isComplete": false
+      }
+    },
+    {
+      "name": "a_sapling_address_member_is_withheld_too",
+      "billId": "tTxV6g2Sx7CcGd0rq8zO4Q",
+      "settlements": [
+        {
+          "from": "cai",
+          "to": "sid",
+          "amount": 2500
+        },
+        {
+          "from": "cai",
+          "to": "ana",
+          "amount": 7004
+        }
+      ],
+      "participants": [
+        {
+          "id": "ana",
+          "name": "Ana",
+          "payTo": "u13j3q8q8f9hx2nx0w9l52dqksy4png7fgm0lqjh8ahn9enyvz5z9xnwzdcdjmpf756s2y88rnyr9px4f4k9w03sl6fr4vwsqcvg8ggfjx"
+        },
+        {
+          "id": "cai",
+          "name": "Cai",
+          "payTo": "u13j3q8q8f9hx2nx0w9l52dqksy4png7fgm0lqjh8ahn9enyvz5z9xnwzdcdjmpf756s2y88rnyr9px4f4k9w03sl6fr4vwsqcvg8ggfjx"
+        },
+        {
+          "id": "sid",
+          "name": "Sid",
+          "payTo": "zs1qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqpq6d8g"
+        }
+      ],
+      "rate": {
+        "currency": "MXN",
+        "minorUnitsPerZec": 950000,
+        "at": "2026-10-28T19:30:00.000Z"
+      },
+      "currency": "MXN",
+      "skipUnpayable": true,
+      "includeFiat": true,
+      "readsPayable": true,
+      "expect": {
+        "uri": "zcash:u13j3q8q8f9hx2nx0w9l52dqksy4png7fgm0lqjh8ahn9enyvz5z9xnwzdcdjmpf756s2y88rnyr9px4f4k9w03sl6fr4vwsqcvg8ggfjx?amount=0.00737264&fiat=MXN:7004&memo=c3BsaXR6OnRUeFY2ZzJTeDdDY0dkMHJxOHpPNFE&label=Ana",
+        "payments": [
+          {
+            "address": "u13j3q8q8f9hx2nx0w9l52dqksy4png7fgm0lqjh8ahn9enyvz5z9xnwzdcdjmpf756s2y88rnyr9px4f4k9w03sl6fr4vwsqcvg8ggfjx",
+            "zatoshi": 737264
+          }
+        ],
+        "unpayable": [
+          {
+            "id": "sid",
+            "reason": "bad_address",
+            "minorUnits": 2500
+          }
+        ],
+        "carriedMinorUnits": 7004,
+        "withheldMinorUnits": 2500,
+        "isComplete": false
+      }
+    },
+    {
+      "name": "a_sapling_only_member_refuses_the_request_when_not_skipping",
+      "billId": "tTxV6g2Sx7CcGd0rq8zO4Q",
+      "settlements": [
+        {
+          "from": "cai",
+          "to": "ana",
+          "amount": 7004
+        },
+        {
+          "from": "cai",
+          "to": "sam",
+          "amount": 2500
+        }
+      ],
+      "participants": [
+        {
+          "id": "ana",
+          "name": "Ana",
+          "payTo": "u13j3q8q8f9hx2nx0w9l52dqksy4png7fgm0lqjh8ahn9enyvz5z9xnwzdcdjmpf756s2y88rnyr9px4f4k9w03sl6fr4vwsqcvg8ggfjx"
+        },
+        {
+          "id": "cai",
+          "name": "Cai",
+          "payTo": "u13j3q8q8f9hx2nx0w9l52dqksy4png7fgm0lqjh8ahn9enyvz5z9xnwzdcdjmpf756s2y88rnyr9px4f4k9w03sl6fr4vwsqcvg8ggfjx"
+        },
+        {
+          "id": "sam",
+          "name": "Sam",
+          "payTo": "u187vrwl4ampyxd5m6aj38n4ndkmj8v6gs97hkt23aps3sn5k89a0gk2smluexgdprcrtm56ezc5c7tjwlrnnl79tjtrxmqd42c5mpyz7g"
+        }
+      ],
+      "rate": {
+        "currency": "MXN",
+        "minorUnitsPerZec": 950000,
+        "at": "2026-10-28T19:30:00.000Z"
+      },
+      "currency": "MXN",
+      "skipUnpayable": false,
+      "includeFiat": true,
+      "readsPayable": true,
+      "error": "zip321_bad_address"
+    },
+    {
+      "name": "orchard_beside_sapling_is_carried",
+      "billId": "tTxV6g2Sx7CcGd0rq8zO4Q",
+      "settlements": [
+        {
+          "from": "cai",
+          "to": "ora",
+          "amount": 7004
+        }
+      ],
+      "participants": [
+        {
+          "id": "ora",
+          "name": "Ora",
+          "payTo": "u1ay3aawlldjrmxqnjf5medr5ma6p3acnet464ht8lmwplq5cd3ugytcmlf96rrmtgwldc75x94qn4n8pgen36y8tywlq6yjk7lkf3fa8wzjrav8z2xpxqnrnmjxh8tmz6jhfh425t7f3vy6p4pd3zmqayq49efl2c4xydc0gszg660q9p"
+        },
+        {
+          "id": "cai",
+          "name": "Cai",
+          "payTo": "u13j3q8q8f9hx2nx0w9l52dqksy4png7fgm0lqjh8ahn9enyvz5z9xnwzdcdjmpf756s2y88rnyr9px4f4k9w03sl6fr4vwsqcvg8ggfjx"
+        }
+      ],
+      "rate": {
+        "currency": "MXN",
+        "minorUnitsPerZec": 950000,
+        "at": "2026-10-28T19:30:00.000Z"
+      },
+      "currency": "MXN",
+      "skipUnpayable": true,
+      "includeFiat": true,
+      "readsPayable": true,
+      "expect": {
+        "uri": "zcash:u1ay3aawlldjrmxqnjf5medr5ma6p3acnet464ht8lmwplq5cd3ugytcmlf96rrmtgwldc75x94qn4n8pgen36y8tywlq6yjk7lkf3fa8wzjrav8z2xpxqnrnmjxh8tmz6jhfh425t7f3vy6p4pd3zmqayq49efl2c4xydc0gszg660q9p?amount=0.00737264&fiat=MXN:7004&memo=c3BsaXR6OnRUeFY2ZzJTeDdDY0dkMHJxOHpPNFE&label=Ora",
+        "payments": [
+          {
+            "address": "u1ay3aawlldjrmxqnjf5medr5ma6p3acnet464ht8lmwplq5cd3ugytcmlf96rrmtgwldc75x94qn4n8pgen36y8tywlq6yjk7lkf3fa8wzjrav8z2xpxqnrnmjxh8tmz6jhfh425t7f3vy6p4pd3zmqayq49efl2c4xydc0gszg660q9p",
+            "zatoshi": 737264
+          }
+        ],
+        "unpayable": [],
+        "carriedMinorUnits": 7004,
+        "withheldMinorUnits": 0,
+        "isComplete": true
+      }
     }
   ]
 }

@@ -137,7 +137,7 @@ void main() {
       expect(shared.invite, startsWith('splitz://join?'));
       await ann.syncAll();
       expect(ann.syncError, isNull);
-      expect(await bob.joinScanned(shared.invite, myName: 'Bob', payTo: sapling4), id);
+      expect(await bob.joinScanned(shared.invite, myName: 'Bob', payTo: orchardUa4), id);
       expect(names(bob, id), containsAll(['Ann', 'Bob']));
       await bob.syncAll();
       await ann.syncAll();
@@ -155,7 +155,7 @@ void main() {
       final id = await annsBill(a);
       final shared = await a.shareBill(id);
       expect(shared.whole, startsWith('splitz1:'));
-      expect(await b.joinScanned(shared.whole!, myName: 'Bob', payTo: sapling4), id);
+      expect(await b.joinScanned(shared.whole!, myName: 'Bob', payTo: orchardUa4), id);
       expect(names(b, id), containsAll(['Ann', 'Bob']));
       await b.syncAll();
       expect(b.syncError, isNull);
@@ -166,7 +166,7 @@ void main() {
       final b = await device(null);
       final id = await annsBill(a);
       final whole = (await a.shareBill(id)).whole!;
-      await b.joinScanned(whole, myName: 'Bob', payTo: sapling4);
+      await b.joinScanned(whole, myName: 'Bob', payTo: orchardUa4);
       final answer = await b.answerFor(id);
       expect(answer, startsWith('splitzd1:'));
       await expectLater(a.takeAnswer(id, whole), throwsA(isA<BillRefusal>()), reason: 'an invite is no answer');
@@ -186,7 +186,7 @@ void main() {
       final b = BillBook(storage: storage, secrets: secrets);
       await b.load();
       final id = await annsBill(a);
-      await b.joinScanned((await a.shareBill(id)).whole!, myName: 'Bob', payTo: sapling4);
+      await b.joinScanned((await a.shareBill(id)).whole!, myName: 'Bob', payTo: orchardUa4);
       final first = await b.answerFor(id);
       expect(b.joinedByScan(id), isTrue);
       final again = BillBook(storage: storage, secrets: secrets);
@@ -201,7 +201,7 @@ void main() {
       final id = await annsBill(ann);
       final invite = (await ann.shareBill(id)).invite;
       await ann.syncAll();
-      await bob.joinScanned(invite, myName: 'Bob', payTo: sapling4);
+      await bob.joinScanned(invite, myName: 'Bob', payTo: orchardUa4);
       expect(await bob.answerFor(id), isNull);
       expect(bob.joinedByScan(id), isFalse);
     });
@@ -227,7 +227,7 @@ void main() {
       final id = await annsBill(a);
       final shared = await a.shareBill(id);
       await a.syncAll();
-      expect(await b.joinScanned(shared.invite, myName: 'Bob', payTo: sapling4), id);
+      expect(await b.joinScanned(shared.invite, myName: 'Bob', payTo: orchardUa4), id);
       await b.syncAll();
       await a.syncAll();
       await a.addExpense(billId: id, paidBy: a.me, amount: '12', among: {a.me, b.me});
@@ -330,7 +330,7 @@ void main() {
         await a.setPayout(billId: id, id: a.me, payout: const protocol.Payout(type: 'cash'));
         final invite = (await a.shareBill(id)).invite;
         await a.syncAll();
-        await b.joinScanned(invite, myName: 'Bob', payTo: sapling4);
+        await b.joinScanned(invite, myName: 'Bob', payTo: orchardUa4);
         await b.syncAll();
         await a.syncAll();
         await a.setRate(billId: id, typed: '1391.88');
@@ -413,9 +413,9 @@ void main() {
         'invite': scanned.invite,
         'log': [...scanned.log, planted],
       });
-      await bob.joinScanned(tampered, myName: 'Bob', payTo: sapling4);
+      await bob.joinScanned(tampered, myName: 'Bob', payTo: orchardUa4);
       final me = bob.view(id)!.bill.participant(bob.me)!;
-      expect(me.payTo, sapling4, reason: 'the signed join sets the planted one aside');
+      expect(me.payTo, orchardUa4, reason: 'the signed join sets the planted one aside');
       expect(bob.view(id)!.folded.identities.bound.containsKey(bob.me), isTrue);
     });
 
@@ -426,10 +426,10 @@ void main() {
       expect(ann.view(id)!.bill.participant(ann.me)!.payTo, orchardUa2);
       expect(ann.view(id)!.folded.identities.bound.containsKey(ann.me), isTrue);
       await ann.syncAll();
-      await bob.joinScanned(invite, myName: 'Bob', payTo: sapling4);
+      await bob.joinScanned(invite, myName: 'Bob', payTo: orchardUa4);
       expect(bob.view(id)!.bill.participant(ann.me)!.payTo, orchardUa2);
       await expectLater(
-        bob.setPayout(billId: id, id: ann.me, payout: const protocol.Payout(type: 'zec', address: sapling4)),
+        bob.setPayout(billId: id, id: ann.me, payout: const protocol.Payout(type: 'zec', address: orchardUa4)),
         throwsA(isA<BillRefusal>().having((e) => e.words, 'words', 'Ann sets their own address.')),
       );
       await bob.setPayout(billId: id, id: bob.me, payout: const protocol.Payout(type: 'zec', address: orchardUa2));
@@ -443,7 +443,7 @@ void main() {
       /// them; Bob then joins from his own device.
       Future<String> twoBobs() async {
         final id = await ann.createBill(
-            name: 'Dinner', myName: 'Ann', currency: 'USD', people: const [('Bob', sapling4)]);
+            name: 'Dinner', myName: 'Ann', currency: 'USD', people: const [('Bob', orchardUa4)]);
         await ann.addExpense(billId: id, paidBy: ann.me, amount: '10', among: {ann.me, 'bob'});
         final invite = (await ann.shareBill(id)).invite;
         await ann.syncAll();
@@ -494,7 +494,7 @@ void main() {
 
     group('joining refuses', () {
       test('text that is not an invite', () async {
-        await expectLater(bob.joinScanned('hello', myName: 'Bob', payTo: sapling4), throwsA(isA<BillRefusal>()));
+        await expectLater(bob.joinScanned('hello', myName: 'Bob', payTo: orchardUa4), throwsA(isA<BillRefusal>()));
         expect(bob.bills, isEmpty);
       });
 
@@ -503,7 +503,7 @@ void main() {
         final invite = (await ann.shareBill(id)).invite;
         final offline = await device(null);
         await expectLater(
-          offline.joinScanned(invite, myName: 'Bob', payTo: sapling4),
+          offline.joinScanned(invite, myName: 'Bob', payTo: orchardUa4),
           throwsA(isA<BillRefusal>().having((e) => e.words, 'words', contains('only through a relay'))),
         );
         expect(offline.bills, isEmpty);
@@ -513,26 +513,26 @@ void main() {
         final id = await annsBill(ann);
         final invite = (await ann.shareBill(id)).invite;
         await expectLater(
-          bob.joinScanned(invite, myName: 'Bob', payTo: sapling4),
+          bob.joinScanned(invite, myName: 'Bob', payTo: orchardUa4),
           throwsA(isA<BillRefusal>().having((e) => e.words, 'words', contains('not on the relay yet'))),
         );
         expect(bob.bills, isEmpty);
         await ann.syncAll();
-        expect(await bob.joinScanned(invite, myName: 'Bob', payTo: sapling4), id);
+        expect(await bob.joinScanned(invite, myName: 'Bob', payTo: orchardUa4), id);
       });
 
       test('a second, different key for a bill already held; the same invite again joins once', () async {
         final id = await annsBill(ann);
         final invite = (await ann.shareBill(id)).invite;
         await ann.syncAll();
-        await bob.joinScanned(invite, myName: 'Bob', payTo: sapling4);
+        await bob.joinScanned(invite, myName: 'Bob', payTo: orchardUa4);
         final k = RegExp(r'k=([^&]+)').firstMatch(invite)!.group(1)!;
         final other = invite.replaceFirst('k=$k', 'k=${k[0] == 'A' ? 'B' : 'A'}${k.substring(1)}');
         await expectLater(
-          bob.joinScanned(other, myName: 'Bob', payTo: sapling4),
+          bob.joinScanned(other, myName: 'Bob', payTo: orchardUa4),
           throwsA(isA<BillRefusal>().having((e) => e.words, 'words', contains('another key'))),
         );
-        await bob.joinScanned(invite, myName: 'Bob', payTo: sapling4);
+        await bob.joinScanned(invite, myName: 'Bob', payTo: orchardUa4);
         expect(names(bob, id).where((n) => n == 'Bob').length, 1);
       });
 
@@ -540,7 +540,7 @@ void main() {
         final id = await annsBill(ann);
         final invite = (await ann.shareBill(id)).invite;
         await ann.syncAll();
-        await expectLater(bob.joinScanned(invite, myName: ' ', payTo: sapling4), throwsA(isA<BillRefusal>()));
+        await expectLater(bob.joinScanned(invite, myName: ' ', payTo: orchardUa4), throwsA(isA<BillRefusal>()));
         await expectLater(bob.joinScanned(invite, myName: 'Bob', payTo: ' '), throwsA(isA<BillRefusal>()));
         expect(bob.bills, isEmpty);
       });
@@ -577,7 +577,7 @@ void main() {
       final invite = (await ann.shareBill(id)).invite;
       await ann.syncAll();
       expect(ann.syncError, isNull);
-      await bob.joinScanned(invite, myName: 'Bob', payTo: sapling4);
+      await bob.joinScanned(invite, myName: 'Bob', payTo: orchardUa4);
       await bob.addExpense(billId: id, paidBy: bob.me, amount: '7.50', among: {ann.me, bob.me});
       await bob.syncAll();
       expect(bob.syncError, isNull);
@@ -597,7 +597,7 @@ void main() {
       final share = await ann.shareBill(id);
       await ann.syncAll();
       final bob = await device(relay);
-      await bob.joinScanned(share.invite, myName: 'Bob', payTo: sapling4);
+      await bob.joinScanned(share.invite, myName: 'Bob', payTo: orchardUa4);
       await bob.addExpense(billId: id, paidBy: bob.me, amount: '7', among: {bob.me});
       await bob.syncAll();
       expect(ann.view(id)!.bill.expenses.where((e) => e.amount == 700), isEmpty);
@@ -645,7 +645,7 @@ void main() {
         final malStorage = InMemoryBillStorage();
         final mallory = BillBook(storage: malStorage, secrets: InMemorySecretStore(), relay: relay ?? ann.relay);
         await mallory.load();
-        await mallory.joinScanned(real.invite, myName: 'Mal', payTo: sapling4);
+        await mallory.joinScanned(real.invite, myName: 'Mal', payTo: orchardUa4);
         final log = (await BillStore(malStorage).read(id)).where((e) => e['kind'] != 'createBill').toList();
         expect(log, isNotEmpty);
         final fake = SplitsKeys(store: InMemorySecretStore()).generateKey();
@@ -656,7 +656,7 @@ void main() {
         await carol.load();
         String? why;
         try {
-          await carol.joinScanned(forged(id, fake, log), myName: 'Carol', payTo: sapling4);
+          await carol.joinScanned(forged(id, fake, log), myName: 'Carol', payTo: orchardUa4);
         } on BillRefusal catch (e) {
           why = e.words;
         }
@@ -665,7 +665,7 @@ void main() {
         expect(await BillStore(carolStorage).read(id), isEmpty);
         expect(await carolStorage.keys('scanned_from/'), isEmpty, reason: 'no answer record kept');
         expect(carol.joinedByScan(id), isFalse);
-        expect(await carol.joinScanned(real.whole ?? real.invite, myName: 'Carol', payTo: sapling4), id);
+        expect(await carol.joinScanned(real.whole ?? real.invite, myName: 'Carol', payTo: orchardUa4), id);
         expect(names(carol, id), contains('Carol'));
       });
     }
@@ -683,13 +683,13 @@ void main() {
       String? why;
       try {
         await carol.joinScanned(protocol.renderInvite(protocol.Invite(billId: id, key: fake)),
-            myName: 'Carol', payTo: sapling4);
+            myName: 'Carol', payTo: orchardUa4);
       } on BillRefusal catch (e) {
         why = e.words;
       }
       expect(why, "That code's key does not open the bill on the relay. Ask for a new code.");
       expect(await SplitsKeys(store: carolSecrets).readBillKey(id), isNull);
-      expect(await carol.joinScanned(real.invite, myName: 'Carol', payTo: sapling4), id);
+      expect(await carol.joinScanned(real.invite, myName: 'Carol', payTo: orchardUa4), id);
     });
 
     test('an invite for a bill not yet on the relay keeps the old words', () async {
@@ -700,7 +700,7 @@ void main() {
       final carol = await device(relay);
       String? why;
       try {
-        await carol.joinScanned(real.invite, myName: 'Carol', payTo: sapling4);
+        await carol.joinScanned(real.invite, myName: 'Carol', payTo: orchardUa4);
       } on BillRefusal catch (e) {
         why = e.words;
       }
@@ -716,7 +716,7 @@ void main() {
       final idB = await a.createBill(name: 'Lunch', myName: 'Ann', currency: 'USD', people: const []);
       final shareB = await a.shareBill(idB);
       await a.shareBill(idA);
-      await b.joinScanned(shareB.whole!, myName: 'Dan', payTo: sapling4);
+      await b.joinScanned(shareB.whole!, myName: 'Dan', payTo: orchardUa4);
       final answerB = (await b.answerFor(idB))!;
       final before = names(a, idA);
       String? why;

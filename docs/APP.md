@@ -276,16 +276,21 @@ address … and that the payment is public on chain": no request from this app
 carries a transparent output. While a wallet is paired, the obligation is
 worked out with zeconnect's `check_payee` for that wallet's network and
 `nu63` as splitz_host's `WalletBillHost(readsAddress:)`
-(`BillBook._payable`): a recipient whose address is transparent, TEX, a
+(`BillBook._payable`), together with SPEC §8.6 `payable`
+(`isPayableAddress`): a recipient whose address is transparent, TEX, a
 Unified Address without a shielded receiver (CONNECT §6.2 rule 1), on
-another network (rule 2), or carries an Orchard receiver for a wallet
-without `nu63` (rule 7) is reported `bad_address` and left out of the
-request, and everybody else is paid (SPEC §14.6, "one participant's
+another network (rule 2), carries an Orchard receiver for a wallet without
+`nu63` (rule 7), or has no Orchard receiver — a Sapling address or a
+Unified Address whose only shielded receiver is Sapling, which ZIP 219
+forbids paying from any other pool since NU8 — is reported `bad_address`
+and left out of the request, and everybody else is paid (SPEC §14.6, "one participant's
 unreadable address does not stop a payment to everybody else"). The debt
 left out stays owed. Settle-up is refused only when the request would carry
 no output. zeconnect's core re-checks every address and refuses the whole
 request on a breach; that refusal is shown, and the note written for the
 send is removed, since nothing was sealed (`SendEnded.refused`).
+`ConnectController.requestPayment` refuses a request holding any payee
+without an Orchard receiver before anything is sealed.
 
 **Memo.** Override of SPEC §8.5, "Each output to an address that can receive a
 memo … carries one": the zeconnect request carries no memo (zeconnect
@@ -362,8 +367,9 @@ shown. Nothing is written to the bill.
 
 The rows are worked out under CONNECT §6.2 rules 1 and 2 for
 `BillBook.network` (zeconnect's `check_payee` with `nu63` set,
-`_payableOnNetwork`): a transparent, TEX or other-network address, or a
-Unified Address with no shielded receiver, is reported `bad_address` and
+`_payableOnNetwork`, and SPEC §8.6 `payable`): a transparent, TEX,
+Sapling or other-network address, or a Unified Address with no Orchard
+receiver, is reported `bad_address` and
 listed with the people the settle-up cannot carry. `network` is mainnet in
 a release build and testnet in a debug build (`payNetwork` in `main.dart`).
 Once a wallet is paired the request is worked out again under its rules
@@ -681,8 +687,9 @@ writes the new payout first and every payout it does not replace after it
 empty or holds white space. A `zec` address typed on this device (creating
 a bill, setting an address, joining) is refused unless `checkPayee` reads it
 as shielded on the paired wallet's network, or the app's network while none
-is paired, with Orchard receivers taken: the check a settle-up applies, made
-where the address is typed. On the person's own chip, when the paired
+is paired, with Orchard receivers taken, and it carries an Orchard receiver
+(SPEC §8.6 `payable`; a Sapling address is refused since NU8, ZIP 219): the
+check a settle-up applies, made where the address is typed. On the person's own chip, when the paired
 wallet declared `access` (zeconnect ACCESS §1), the `zec` field also
 offers an address from the wallet (`ConnectController.askAddress`): an
 AccessRequest for the `address` module, approved in the wallet, then an
@@ -804,7 +811,7 @@ good (§11.1: an invite is a bearer credential).
 
 **Joining.** "Join a bill" on the bills list (`JoinBillScreen`,
 `BillBook.joinScanned`) takes a code, scanned with the camera or pasted, a
-name and a shielded address.
+name and a Unified Address with an Orchard receiver.
 The key is stored first (a second, different key for a held bill is
 refused, §9.4), the bill comes from the scan or a pull, and a signed
 `joinBill` with this device's identity key is written unless the fold already

@@ -80,7 +80,7 @@ Future<BillBook> pricesDown(WidgetTester t) async => (await t.runAsync(() async 
     }))!;
 
 TrackedRequest request(int payees) => TrackedRequest(Uint8List(32), [
-      for (final a in [orchardUa2, orchardUa3, sapling4, sapling5].take(payees))
+      for (final a in [orchardUa2, orchardUa3, orchardUa4, orchardUa5].take(payees))
         PaymentSpec(address: a, amountZat: 123456789, label: null),
     ])
       ..state = RequestPhase.broadcast
@@ -164,7 +164,7 @@ void main() {
     final bob = await device(t, relay);
     final id = (await t.runAsync(() async {
       final id = await ann.createBill(
-          name: 'Dinner', myName: 'Ann', currency: 'USD', people: const [('Bob', sapling4)]);
+          name: 'Dinner', myName: 'Ann', currency: 'USD', people: const [('Bob', orchardUa4)]);
       await ann.addExpense(billId: id, paidBy: ann.me, amount: '10', among: {ann.me, 'bob'});
       final invite = (await ann.shareBill(id)).invite;
       await ann.syncAll();

@@ -79,7 +79,7 @@ void main() {
     expect(scans, 1);
     expect(fieldText(t, 'joinCode'), code);
     await t.enterText(find.byKey(const Key('joinName')), 'Bob');
-    await t.enterText(find.byKey(const Key('joinAddress')), sapling4);
+    await t.enterText(find.byKey(const Key('joinAddress')), orchardUa4);
     await t.tap(find.byKey(const Key('joinScanned')));
     await settle(t);
     expect(joined, hasLength(1));
@@ -112,7 +112,7 @@ void main() {
     await t.tap(find.byKey(const Key('scanJoinCode')));
     await settle(t);
     await t.enterText(find.byKey(const Key('joinName')), 'Bob');
-    await t.enterText(find.byKey(const Key('joinAddress')), sapling4);
+    await t.enterText(find.byKey(const Key('joinAddress')), orchardUa4);
     await t.tap(find.byKey(const Key('joinScanned')));
     await settle(t);
     expect(find.byKey(const Key('joinRefusal')), findsOneWidget);

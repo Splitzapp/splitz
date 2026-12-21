@@ -140,7 +140,7 @@ void main() {
     expect(tries, 1);
     // the person makes another request while the handler is still running
     expect(await c.requestPayment(
-        [const PaymentSpec(address: sapling4, amountZat: 6, label: null)]), isNull);
+        [const PaymentSpec(address: orchardUa4, amountZat: 6, label: null)]), isNull);
     gate.complete();
     await polling;
     expect(c.error, contains('Could not record'));
@@ -150,7 +150,7 @@ void main() {
     expect(await w.tryEvent(), isNull);
     // the session keeps working: a third request goes through
     expect(await c.requestPayment(
-        [const PaymentSpec(address: sapling4, amountZat: 7, label: null)]), isNull);
+        [const PaymentSpec(address: orchardUa4, amountZat: 7, label: null)]), isNull);
     expect((await w.nextRequest()).payments.single.amountZat, 7);
     expect(tries, 1, reason: 'consumed: not handed over again');
   });
@@ -164,7 +164,7 @@ void main() {
     // A second request whose send fails, left to be retried.
     mailbox.fails = 1;
     expect(await c.requestPayment(
-        [const PaymentSpec(address: sapling4, amountZat: 6, label: null)]), isNull);
+        [const PaymentSpec(address: orchardUa4, amountZat: 6, label: null)]), isNull);
     final unsent = c.requests.firstWhere((r) => r.state == RequestPhase.sendFailed);
     final gate = Completer<void>();
     var tries = 0;

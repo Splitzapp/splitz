@@ -66,7 +66,7 @@ pub fn render_obligation(
     skip_unpayable: bool,
     include_fiat: bool,
 ) -> Result<Obligation> {
-    render_reading(
+    render_obligation_reading(
         settlements,
         bill,
         rate,
@@ -77,8 +77,9 @@ pub fn render_obligation(
 }
 
 /// [`render_obligation`], with an address `reads_address` answers false for
-/// reported as one the request cannot carry (§14.6).
-pub(crate) fn render_reading(
+/// reported as one the request cannot carry (§14.6): Dart's
+/// `renderObligation` with its `readsAddress`.
+pub fn render_obligation_reading(
     settlements: &[Settlement],
     bill: &Bill,
     rate: &ExchangeRate,

@@ -259,6 +259,7 @@ void main() {
       rate: rateOf(raw),
       skipUnpayable: c['skipUnpayable'] as bool,
       includeFiat: c['includeFiat'] as bool,
+      readsAddress: c['readsPayable'] == true ? isPayableAddress : null,
     );
     produce({
       if (via != null)
@@ -583,6 +584,7 @@ void main() {
       'kind': a.kind.name,
       'receivers': a.receivers,
       'canReceiveMemo': a.canReceiveMemo,
+      'payable': a.payable,
     });
   });
 

@@ -1,7 +1,7 @@
-//! §9.1's transparent payout, against every case `vectors/address.json` holds.
+//! §9.1's transparent payout and §8.6's `payable`, against every case `vectors/address.json` holds.
 
 use serde_json::Value;
-use splitz_core::{is_transparent_address, parse_address};
+use splitz_core::{is_payable_address, is_transparent_address, parse_address, AddressKind};
 
 /// A Unified Address with a P2PKH receiver and one of a typecode §8.6 does
 /// not know: refused by §8.6, paid transparently by a wallet that reads it.
@@ -74,4 +74,42 @@ fn a_unified_address_section_8_6_refuses_is_not_presented_as_private() {
     let last = flipped.pop().unwrap();
     flipped.push(if last == 'm' { 'n' } else { 'm' });
     assert!(!is_transparent_address(&flipped));
+}
+
+#[test]
+fn every_vector_is_payable_exactly_when_unified_with_an_orchard_receiver() {
+    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../vectors/address.json");
+    let doc: Value = serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+    let (mut yes, mut no) = (0, 0);
+    for c in doc["cases"].as_array().unwrap() {
+        let e = &c["expect"];
+        let payable = e["kind"].as_str() == Some("unified")
+            && e["receivers"]
+                .as_array()
+                .is_some_and(|r| r.iter().any(|t| t.as_u64() == Some(3)));
+        let name = c["name"].as_str().unwrap();
+        assert_eq!(e["payable"].as_bool().unwrap_or(false), payable, "{name}");
+        let address = c["address"].as_str().unwrap();
+        assert_eq!(is_payable_address(address), payable, "{name}");
+        if payable {
+            yes += 1;
+        } else {
+            no += 1;
+        }
+    }
+    assert!(yes > 0 && no > 0, "{yes} {no}");
+}
+
+#[test]
+fn sapling_alone_or_in_a_unified_address_is_not_payable() {
+    const SAPLING: &str =
+        "zs1qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqpq6d8g";
+    const SAPLING_UA: &str = "u187vrwl4ampyxd5m6aj38n4ndkmj8v6gs97hkt23aps3sn5k89a0gk2smluexgdprcrtm56ezc5c7tjwlrnnl79tjtrxmqd42c5mpyz7g";
+    assert_eq!(parse_address(SAPLING).unwrap().kind, AddressKind::Sapling);
+    assert!(!is_payable_address(SAPLING));
+    assert!(!is_transparent_address(SAPLING));
+    assert_eq!(parse_address(SAPLING_UA).unwrap().receivers, vec![2]);
+    assert!(!is_payable_address(SAPLING_UA));
+    assert!(!is_payable_address(TRANSPARENT_ONLY_UNIFIED));
+    assert!(!is_payable_address(""));
 }

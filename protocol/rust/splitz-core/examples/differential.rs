@@ -121,6 +121,7 @@ fn answer(op: &Value) -> Value {
                 "kind": a.kind.as_str(),
                 "receivers": a.receivers,
                 "canReceiveMemo": a.can_receive_memo,
+                "payable": a.payable,
             }))
         }),
 

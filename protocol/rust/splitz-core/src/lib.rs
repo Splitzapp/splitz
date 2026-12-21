@@ -27,8 +27,8 @@ pub mod split;
 pub mod zip321;
 
 pub use address::{
-    is_transparent_address, parse_address, AddressKind, AddressNetwork, ParsedAddress,
-    TYPECODE_ORCHARD, TYPECODE_P2PKH, TYPECODE_P2SH, TYPECODE_SAPLING,
+    is_payable_address, is_transparent_address, parse_address, AddressKind, AddressNetwork,
+    ParsedAddress, TYPECODE_ORCHARD, TYPECODE_P2PKH, TYPECODE_P2SH, TYPECODE_SAPLING,
 };
 pub use allocation::{allocate, allocate_evenly};
 pub use authority::{
@@ -62,8 +62,8 @@ pub use money::{
     is_currency, MAX_AMOUNT, MAX_ENTRY_AMOUNT, MIN_AMOUNT,
 };
 pub use obligation::{
-    bill_memo, choose_payouts, render_obligation, withholdings, Awaiting, Obligation, Unpayable,
-    Withholdings,
+    bill_memo, choose_payouts, render_obligation, render_obligation_reading, withholdings,
+    Awaiting, Obligation, Unpayable, Withholdings,
 };
 pub use ordering::{compare_utf8, sorted_utf8, unique_sorted_utf8};
 pub use rate::{

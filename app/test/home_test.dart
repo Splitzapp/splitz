@@ -46,7 +46,7 @@ Future<BillBook> fourBills() async {
     amount: '10',
     among: {book.me, 'bob'},
   );
-  final b = await bill('Lunch', 'USD', 'Cat', sapling4);
+  final b = await bill('Lunch', 'USD', 'Cat', orchardUa4);
   await book.addExpense(
     billId: b,
     paidBy: book.me,
@@ -60,7 +60,7 @@ Future<BillBook> fourBills() async {
     amount: '6',
     among: {book.me, 'dan'},
   );
-  await bill('Empty', 'USD', 'Eve', sapling5);
+  await bill('Empty', 'USD', 'Eve', orchardUa5);
   return book;
 }
 
