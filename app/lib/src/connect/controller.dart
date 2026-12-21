@@ -1622,8 +1622,6 @@ class ConnectController extends ChangeNotifier {
       case EventSignIn():
       case EventHistoryQuery():
       case EventHistory():
-      case EventCanPayQuery():
-      case EventCanPay():
       case EventRequestStatusQuery():
       case EventTxStatusQuery():
       case EventPaymentRequest():
