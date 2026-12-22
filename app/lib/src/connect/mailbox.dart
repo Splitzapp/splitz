@@ -36,7 +36,7 @@ class MailboxException implements Exception {
 }
 
 /// Mailbox operations for one route. The gateway's key configuration is
-/// fetched once from `{relay}/.well-known/ohttp-gateway` and used only when
+/// fetched once, with GET on the route's `ohttpRelay`, and used only when
 /// its hash is the route's `keysHash`; each operation is then POSTed,
 /// sealed, to the route's `ohttpRelay` as `message/ohttp-req`.
 class Mailbox {
@@ -54,9 +54,6 @@ class Mailbox {
 
   /// Calls made in all when the connection fails before an answer.
   static const int attempts = connectAttempts;
-
-  String get _base =>
-      route.relay.endsWith('/') ? route.relay.substring(0, route.relay.length - 1) : route.relay;
 
   /// [callRetrying]: repeating is safe for every operation (CONNECT §3). A
   /// PUT that landed answers 409, GET and DELETE change nothing, and ids are
@@ -78,7 +75,7 @@ class Mailbox {
         '$what keys',
         () => sendCapped(
             _client,
-            http.Request('GET', Uri.parse('$_base$gatewayPath'))
+            http.Request('GET', Uri.parse(route.ohttpRelay))
               ..headers['Accept'] = 'application/ohttp-keys',
             maxKeysLen));
     // Only the configuration the offer pins is used, whatever the status.
@@ -88,7 +85,7 @@ class Mailbox {
       throw MailboxException(0, '$what keys',
           cause: r.statusCode == 200
               ? 'keys do not match the offer'
-              : 'directory answered ${r.statusCode}');
+              : 'relay answered ${r.statusCode}');
     }
     return _keys = keys;
   }

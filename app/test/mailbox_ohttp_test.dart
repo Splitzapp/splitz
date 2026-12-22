@@ -59,9 +59,10 @@ void main() {
       (502, Uint8List(4208)),
     ]) {
       final client = MockClient((req) async {
+        // the key and the operations alike go to the relay, none to the directory
+        expect(req.url.toString(), server.route.ohttpRelay);
         if (req.method == 'GET') return http.Response.bytes(keys.bodyBytes, 200);
         expect(req.headers['Content-Type'], 'message/ohttp-req');
-        expect(req.url.toString(), server.route.ohttpRelay);
         return http.Response.bytes(body, status);
       });
       final m = Mailbox(server.route, client: client);
@@ -70,7 +71,7 @@ void main() {
       m.close();
     }
     final noKeys = Mailbox(server.route, client: MockClient((_) async => http.Response('', 404)));
-    await expectLater(noKeys.get(Uint8List(16)), lost('GET keys', 'directory answered 404'));
+    await expectLater(noKeys.get(Uint8List(16)), lost('GET keys', 'relay answered 404'));
     final refused = Mailbox(server.route, client: MockClient((_) async => throw http.ClientException('refused')));
     await expectLater(refused.get(Uint8List(16)), lost('GET keys', 'no connection'));
     expect(describeConnectError(MailboxException(0, 'PUT', cause: 'answer did not open (relay 502)')),
