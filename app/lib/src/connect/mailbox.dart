@@ -51,6 +51,7 @@ class Mailbox {
   final http.Client _client;
   final bool _ownsClient;
   Uint8List? _keys;
+  Future<Uint8List>? _fetchingKeys;
 
   /// Calls made in all when the connection fails before an answer.
   static const int attempts = connectAttempts;
@@ -68,9 +69,12 @@ class Mailbox {
     }
   }
 
-  Future<Uint8List> _gatewayKeys(String what) async {
-    final cached = _keys;
-    if (cached != null) return cached;
+  /// The gateway's keys, fetched once: operations that start together share
+  /// one GET, and one that failed is tried again by the next operation.
+  Future<Uint8List> _gatewayKeys(String what) async =>
+      _keys ?? await (_fetchingKeys ??= _fetchKeys(what).whenComplete(() => _fetchingKeys = null));
+
+  Future<Uint8List> _fetchKeys(String what) async {
     final r = await _send(
         '$what keys',
         () => sendCapped(
