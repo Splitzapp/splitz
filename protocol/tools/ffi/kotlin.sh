@@ -90,8 +90,14 @@ if [ ! -f "$stdlib" ]; then
 fi
 
 # 5.12 is the floor: the generated bindings use `com.sun.jna.internal.Cleaner`.
-jna="${JNA_JAR:-$(fetch "https://repo1.maven.org/maven2/net/java/dev/jna/jna/$jna_version/jna-$jna_version.jar" \
-  "$jna_sha256" "jna-$jna_version.jar")}"
+# Maven Central, then Google's mirror of it; the checksum holds for either.
+jna="${JNA_JAR:-}"
+if [ -z "$jna" ]; then
+  jna_path="net/java/dev/jna/jna/$jna_version/jna-$jna_version.jar"
+  jna="$(fetch "https://repo1.maven.org/maven2/$jna_path" "$jna_sha256" "jna-$jna_version.jar")" ||
+    jna="$(fetch "https://maven-central.storage-download.googleapis.com/maven2/$jna_path" \
+      "$jna_sha256" "jna-$jna_version.jar")"
+fi
 
 (cd "$root/rust" && "${CARGO:-cargo}" build --quiet -p splitz-ffi)
 # shellcheck source=../package/source.sh
