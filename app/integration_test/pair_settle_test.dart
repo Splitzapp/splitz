@@ -297,7 +297,7 @@ void main() {
     await enterShown(t, find.byKey(const Key('amount0')), '0.0015');
     await tapShown(t, find.byKey(const Key('request')));
     await pumpUntil(t, find.byKey(const Key('refusal')));
-    expect(textOf(t, const Key('refusal')), contains('shielded'));
+    expect(textOf(t, const Key('refusal')), contains('Unified Address with an Orchard receiver'));
     expect(controller.requests, isEmpty);
 
     // Two shielded payees, one request.
