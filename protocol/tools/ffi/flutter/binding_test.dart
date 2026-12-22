@@ -29,6 +29,16 @@ String seedFrom(int first) => base64Url
     .encode(List.generate(32, (i) => (first + i) & 0xff))
     .replaceAll('=', '');
 
+/// The vectors' Unified Addresses with an Orchard receiver (§8.6 `payable`).
+const anaAddress =
+    'u1dkexuffyluxzxpxmf57xnr7m29hnregt05cgv7kcfds48qdl7pwz8q6qppqtparrmdykzh88a2x34qmmf0z4znz858pzlsy60utnnevj';
+const benAddress =
+    'u13j3q8q8f9hx2nx0w9l52dqksy4png7fgm0lqjh8ahn9enyvz5z9xnwzdcdjmpf756s2y88rnyr9px4f4k9w03sl6fr4vwsqcvg8ggfjx';
+
+/// One whose only shielded receiver is Sapling, which is not `payable`.
+const saplingOnly =
+    'u187vrwl4ampyxd5m6aj38n4ndkmj8v6gs97hkt23aps3sn5k89a0gk2smluexgdprcrtm56ezc5c7tjwlrnnl79tjtrxmqd42c5mpyz7g';
+
 void main() {
   setUpAll(() {
     expect(
@@ -91,7 +101,7 @@ void main() {
         facts(ana, '2026-10-28T19:32:00.000Z', 2),
         billId,
         'Ana',
-        'u1ana',
+        anaAddress,
         anaKey,
         const [],
         anaSeed,
@@ -100,7 +110,7 @@ void main() {
         facts(ben, '2026-10-28T19:33:00.000Z', 3),
         billId,
         'Ben',
-        'u1ben',
+        benAddress,
         benKey,
         const [],
         benSeed,
@@ -133,7 +143,28 @@ void main() {
     expect(owed, isNotNull);
     expect(owed!.settlements.single.amount, 4500);
     expect(owed.settlements.single.to, ana);
-    expect(owed.request.uri, startsWith('zcash:u1ana'));
+    expect(owed.request.uri, startsWith('zcash:$anaAddress'));
+    final moved = [
+      ...merged,
+      joinBillEntry(
+        facts(ana, '2026-10-28T19:37:00.000Z', 7),
+        billId,
+        'Ana',
+        saplingOnly,
+        anaKey,
+        const [],
+        anaSeed,
+      ),
+    ];
+    final leftOut = obligationOf(
+      facts(ben, '2026-10-28T19:38:00.000Z', 8),
+      billId,
+      moved,
+    )!.request;
+    expect(leftOut.uri, isNull);
+    expect(leftOut.unpayable.single.reason, 'bad_address');
+    expect(parseAddress(anaAddress).payable, isTrue);
+    expect(parseAddress(saplingOnly).payable, isFalse);
     expect(owed.request.withheldMinorUnits, 0);
   });
 

@@ -3092,12 +3092,18 @@ matched and the proposed payments that match nothing; a host MUST NOT sign
 unless both are empty.
 
 A reader refuses a request whole when it cannot read one of its addresses, and
-§8.3's alphabet admits strings no reader decodes. A host whose wallet reads
-fewer addresses than §8.3 admits SHOULD say which through `BillHost`'s
-`readsAddress` / `reads_address`. The obligation then reports a recipient whose
-address it refuses as unpayable with reason `bad_address` and carries the rest,
-so one participant's unreadable address does not stop a payment to everybody
-else. A host that says nothing is taken to read every address §8.3 admits.
+§8.3's alphabet admits strings no reader decodes. `BillHost`'s `readsAddress`
+/ `reads_address` answers which addresses the host's wallet can pay. The
+obligation reports a recipient whose address it refuses as unpayable with
+reason `bad_address` and carries the rest, so one participant's unreadable
+address does not stop a payment to everybody else. **A host that says nothing
+answers §8.6 `payable`.** A host whose wallet also pays other addresses — a
+transparent one, or a Sapling one from the Sapling pool — says so by its own
+reader, or, across the binding, by `HostFacts`' `pays_every_address`; one
+whose wallet pays fewer SHOULD say which it pays. `renderObligation` /
+`render_obligation` called without a reader carries every address §8.3 admits:
+it is the rendering alone, and a host that calls it directly gives it a reader
+(`readsAddress`, `render_obligation_reading`).
 
 **A host whose wallet sends only shielded payments MUST answer false for an
 address §8.6 does not answer `payable`**: a Sapling address or a Unified

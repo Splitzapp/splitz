@@ -49,7 +49,7 @@ fun main() {
     val anaLog = listOf(
         create,
         joinBillEntry(facts(ana, "2026-10-28T19:32:00.000Z", 2), billId,
-            "Ana", "u1ana", anaKey, listOf(), anaSeed),
+            "Ana", "u1dkexuffyluxzxpxmf57xnr7m29hnregt05cgv7kcfds48qdl7pwz8q6qppqtparrmdykzh88a2x34qmmf0z4znz858pzlsy60utnnevj", anaKey, listOf(), anaSeed),
         addExpenseEntry(facts(ana, "2026-10-28T19:33:00.000Z", 3), billId,
             "x1", ana, 9000, """{"type":"equal","among":["$ana","$ben"]}""",
             "dinner", anaSeed),
@@ -63,7 +63,7 @@ fun main() {
     // may say, and a participant joins for themselves.
     val benLog = listOf(
         joinBillEntry(facts(ben, "2026-10-28T19:35:00.000Z", 5), billId,
-            "Ben", "u1ben", benKey, listOf(), benSeed),
+            "Ben", "u13j3q8q8f9hx2nx0w9l52dqksy4png7fgm0lqjh8ahn9enyvz5z9xnwzdcdjmpf756s2y88rnyr9px4f4k9w03sl6fr4vwsqcvg8ggfjx", benKey, listOf(), benSeed),
     )
 
     // Merging is how two devices come to agree (§10.2). It is a set union by
@@ -93,7 +93,7 @@ fun main() {
     check(settlement.to == ana && settlement.amount == 4500L) {
         "half of 9000 is 4500 to ana, saw ${settlement.amount} to ${settlement.to}"
     }
-    check(owed.request.uri!!.startsWith("zcash:u1ana")) { "${owed.request.uri}" }
+    check(owed.request.uri!!.startsWith("zcash:u1dkexuf")) { "${owed.request.uri}" }
     check(owed.request.withheldMinorUnits == 0L) { "${owed.request.withheldMinorUnits}" }
     println("DOC RESULT: kotlin")
 }

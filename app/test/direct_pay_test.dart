@@ -60,13 +60,15 @@ void main() {
     return (c, book);
   }
 
-  Future<(ConnectController, BillBook, TestWallet)> paired() async {
+  Future<(ConnectController, BillBook, TestWallet)> paired({
+    bool queries = false,
+  }) async {
     sessions = MemorySessionStore();
     storage = InMemoryBillStorage();
     secrets = InMemorySecretStore();
     final (c, book) = await open();
     await c.startPairing();
-    final w = TestWallet(multi: true, now: () => now);
+    final w = TestWallet(multi: true, queries: queries, now: () => now);
     await w.pair(c.offerText!, () => c.poll());
     await c.confirmCodes();
     expect(c.phase, Phase.paired);
@@ -174,6 +176,36 @@ void main() {
     expectPayees(kept);
     c3.dispose();
     now = 1800000000;
+  });
+
+  test('a direct payment whose transaction was named is held after a restart '
+      'when the wallet then says it never received it', () async {
+    final (c, book, w) = await paired(queries: true);
+    final id = await send(c, book);
+    // The wallet's core answers unknown only for a request it never read.
+    expect(await w.dropNext(), isTrue);
+    expect(await c.queryRequestStatus(id), isNull);
+    await w.answerRequestStatus(
+        await w.nextRequestStatusQuery(), RequestState.builtUnsent, txid: txid);
+    await until(c, () => c.tracked(id)?.state == RequestPhase.builtUnsent);
+    expect(c.tracked(id)!.txid, txid);
+    await until(c, () => book.directPays.single.txid == hexOf(txid));
+    c.dispose();
+
+    final (c2, book2) = await open();
+    expect(c2.tracked(id)!.state, RequestPhase.builtUnsent);
+    expect(c2.tracked(id)!.txid, txid);
+    expect(await c2.queryRequestStatus(id), isNull);
+    await w.answerRequestStatus(await w.nextRequestStatusQuery(), RequestState.unknown);
+    for (var i = 0; i < 20; i++) {
+      await c2.poll();
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+    }
+    expect(c2.tracked(id)!.state, RequestPhase.builtUnsent);
+    expect(book2.directPays.single.state, RequestPhase.builtUnsent);
+    expect(book2.directPays.single.txid, hexOf(txid));
+    expectPayees(c2.tracked(id)!);
+    c2.dispose();
   });
 
   test('direct payments stay listed after the wallet is disconnected',

@@ -157,7 +157,9 @@ Future<String?> scanJoinCode(BuildContext context) async {
 }
 
 /// Joins a bill somebody shared: their code, by scan or paste, this
-/// person's name on it and the shielded address they are paid at.
+/// person's name on it and, when they have one, the Unified Address they are
+/// paid at. Without one they join all the same and set how they are paid on
+/// the bill.
 class JoinBillScreen extends StatefulWidget {
   const JoinBillScreen({super.key, required this.book, this.opened, this.scan = scanJoinCode});
   final BillBook book;
@@ -276,7 +278,13 @@ class _JoinBillScreenState extends State<JoinBillScreen> {
               autocorrect: false,
               enableSuggestions: false,
               controller: _address,
-              decoration: const InputDecoration(hintText: 'Your Unified Address with Orchard, to be paid at'),
+              decoration: const InputDecoration(hintText: 'Your Unified Address with Orchard (optional)'),
+            ),
+            const SizedBox(height: 8),
+            const Note(
+              'No address? Join without one. Later, tap your name on the bill '
+              'to add one, or to be paid in cash or USDC.',
+              textKey: Key('joinAddressLater'),
             ),
           ],
         ),

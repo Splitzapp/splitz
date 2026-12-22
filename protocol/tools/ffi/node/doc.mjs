@@ -53,7 +53,7 @@ const billId = JSON.parse(create).id;
 const anaLog = [
   create,
   splitz.join_bill_entry(facts(ana, "2026-10-28T19:32:00.000Z", 2), billId,
-    "Ana", "u1ana", anaKey, [], anaSeed),
+    "Ana", "u1dkexuffyluxzxpxmf57xnr7m29hnregt05cgv7kcfds48qdl7pwz8q6qppqtparrmdykzh88a2x34qmmf0z4znz858pzlsy60utnnevj", anaKey, [], anaSeed),
   splitz.add_expense_entry(facts(ana, "2026-10-28T19:33:00.000Z", 3), billId,
     "x1", ana, 9000, JSON.stringify({ type: "equal", among: [ana, ben] }), "dinner",
     anaSeed),
@@ -67,7 +67,7 @@ const anaLog = [
 // say, and a participant joins for themselves.
 const benLog = [
   splitz.join_bill_entry(facts(ben, "2026-10-28T19:35:00.000Z", 5), billId,
-    "Ben", "u1ben", benKey, [], benSeed),
+    "Ben", "u13j3q8q8f9hx2nx0w9l52dqksy4png7fgm0lqjh8ahn9enyvz5z9xnwzdcdjmpf756s2y88rnyr9px4f4k9w03sl6fr4vwsqcvg8ggfjx", benKey, [], benSeed),
 ];
 
 // Merging is how two devices come to agree (§10.2). It is a set union by id,
@@ -97,7 +97,7 @@ console.log(`withheld: ${owed.request.withheld_minor_units}`);
 if (settlement.to !== ana || Number(settlement.amount) !== 4500) {
   throw new Error(`half of 9000 is 4500 to ana, saw ${settlement.amount} to ${settlement.to}`);
 }
-if (!owed.request.uri.startsWith("zcash:u1ana")) throw new Error(owed.request.uri);
+if (!owed.request.uri.startsWith("zcash:u1dkexuf")) throw new Error(owed.request.uri);
 if (Number(owed.request.withheld_minor_units) !== 0) {
   throw new Error(`${owed.request.withheld_minor_units}`);
 }

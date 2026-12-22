@@ -253,6 +253,9 @@ fn tamper_blob(blob: &str, how: i64) -> String {
 /// A wallet for the settle operation: a fixed instant, a fixed transaction id,
 /// and no signing. The instant is supplied per entry so both implementations
 /// write the same `at` without either deriving one.
+///
+/// It says nothing of the addresses it pays, so an obligation is worked out
+/// under the seam's own answer (§14.6).
 struct DiffHost {
     me: String,
     at: String,

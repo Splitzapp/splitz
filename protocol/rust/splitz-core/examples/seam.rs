@@ -12,7 +12,7 @@ struct MyWallet;
 impl MyWallet {
     /// The address this wallet is paid at, which its join states.
     fn my_address(&self) -> Option<&str> {
-        Some("u1ana000000000000000000")
+        Some("u1dkexuffyluxzxpxmf57xnr7m29hnregt05cgv7kcfds48qdl7pwz8q6qppqtparrmdykzh88a2x34qmmf0z4znz858pzlsy60utnnevj")
     }
 }
 
@@ -33,6 +33,8 @@ impl BillHost for MyWallet {
     fn broadcast(&self, uri: &str) -> Sent {
         Sent::sent(format!("tx-{}", uri.len()))
     }
+    // `reads_address` defaults to `is_payable_address`: only a Unified
+    // Address with an Orchard receiver is paid (§14.6).
 }
 
 fn main() -> splitz_core::Result<()> {

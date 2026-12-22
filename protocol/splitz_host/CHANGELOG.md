@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- `WalletBillHost(readsAddress:)` defaults to `isPayableAddress` (§14.6). A
+  wallet that also pays transparent or Sapling addresses passes its own
+  reader.
+
 ## 0.1.0
 
 First release, against `splitz_core` 1.0.0.

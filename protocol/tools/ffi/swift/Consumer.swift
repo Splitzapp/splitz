@@ -14,6 +14,16 @@ func check(_ name: String, _ ok: Bool, _ saw: String) {
     else { failures += 1; print("  FAIL  \(name) — \(saw)") }
 }
 
+/// The vectors' Unified Addresses with an Orchard receiver (§8.6 `payable`).
+private let anaPayTo =
+    "u1dkexuffyluxzxpxmf57xnr7m29hnregt05cgv7kcfds48qdl7pwz8q6qppqtparrmdykzh88a2x34qmmf0z4znz858pzlsy60utnnevj"
+private let benAddress =
+    "u13j3q8q8f9hx2nx0w9l52dqksy4png7fgm0lqjh8ahn9enyvz5z9xnwzdcdjmpf756s2y88rnyr9px4f4k9w03sl6fr4vwsqcvg8ggfjx"
+
+/// One whose only shielded receiver is Sapling, which is not `payable`.
+private let saplingOnly =
+    "u187vrwl4ampyxd5m6aj38n4ndkmj8v6gs97hkt23aps3sn5k89a0gk2smluexgdprcrtm56ezc5c7tjwlrnnl79tjtrxmqd42c5mpyz7g"
+
 /// One device: its log, its clock, its randomness, and the key it signs with.
 final class Device {
     private let seedByte: Int
@@ -121,10 +131,10 @@ func run(origin: String, downOrigin: String) async throws {
     let billId = (try JSONSerialization.jsonObject(with: Data(create.utf8))
         as! [String: Any])["id"] as! String
     try ana.add(try joinBillEntry(facts: ana.facts(), billId: billId, name: "Ana",
-                                  payTo: "u1ana", identityKey: anaKey,
+                                  payTo: anaPayTo, identityKey: anaKey,
                                   payouts: [], seed: ana.seed))
     try ben.add(try joinBillEntry(facts: ben.facts(), billId: billId, name: "Ben",
-                                  payTo: "u1ben", identityKey: benKey,
+                                  payTo: benAddress, identityKey: benKey,
                                   payouts: [], seed: ben.seed))
     try ben.take(ana)
     // What ana holds, as she would report it: one key per copy (§14.5).
@@ -310,13 +320,30 @@ func run(origin: String, downOrigin: String) async throws {
           settlement.to == ana.me && settlement.amount == 4500,
           "\(settlement.to) \(settlement.amount)")
     check("the request is a ZIP 321 URI naming ana's address",
-          owed!.request.uri!.hasPrefix("zcash:u1ana"), owed!.request.uri!)
+          owed!.request.uri!.hasPrefix("zcash:\(anaPayTo)"), owed!.request.uri!)
+    check("only an address with an Orchard receiver is payable (§8.6)",
+          try parseAddress(address: anaPayTo).payable
+              && !parseAddress(address: saplingOnly).payable, "payable")
+    let anaMoved = ben.entries + [try joinBillEntry(facts: ana.facts(), billId: billId, name: "Ana",
+                                                 payTo: saplingOnly, identityKey: anaKey,
+                                                 payouts: [], seed: ana.seed)]
+    let leftOut = try obligationOf(facts: ben.facts(), billId: billId, entries: anaMoved)!.request
+    check("a payee at any other is left out of the request and named (§14.6)",
+          leftOut.uri == nil && leftOut.payments.isEmpty
+              && leftOut.unpayable.map { $0.id } == [ana.me]
+              && leftOut.unpayable.map { $0.reason } == ["bad_address"],
+          "\(leftOut.uri ?? "nil") \(leftOut.unpayable)")
+    var paysAll = ben.facts()
+    paysAll.paysEveryAddress = true
+    check("a wallet that says it pays every address is handed it",
+          try obligationOf(facts: paysAll, billId: billId, entries: anaMoved)!
+              .request.uri!.hasPrefix("zcash:\(saplingOnly)"), "paysEveryAddress")
 
     print("ben's review screen shows what §14.2 says it must")
     // The screen is the wallet's; these are the strings it draws, with the
     // amount and the rate written as the binding writes them.
     let zec = try renderAmount(zatoshi: owed!.request.payments[0].zatoshi)
-    let screen = ["Pay Ana \(zec) ZEC", "to u1ana",
+    let screen = ["Pay Ana \(zec) ZEC", "to \(anaPayTo)",
                   "at \(rateFigure(rate: owed!.rate)) EUR per ZEC, set by Ana"]
     let shown = try checkPayerReview(facts: ben.facts(), billId: billId, entries: ben.entries,
                                      obligation: owed!, visibleText: screen, reasonWords: [:],
@@ -350,11 +377,11 @@ func run(origin: String, downOrigin: String) async throws {
           "\(String(describing: relayWorkAsked(body: #"{"work":18}"#, done: 16)))")
     let noAddress = try checkPayerReview(
         facts: ben.facts(), billId: billId, entries: ben.entries, obligation: owed!,
-        visibleText: screen.map { $0 == "to u1ana" ? "to your contact" : $0 }, reasonWords: [:],
+        visibleText: screen.map { $0 == "to \(anaPayTo)" ? "to your contact" : $0 }, reasonWords: [:],
         via: [:], lowerWords: "", unexplainedWords: "", publicWords: "", deposits: [])
     check("one without the output's address is told exactly that",
           noAddress == [ReviewFinding(rule: .output, fact: "the address Ana is paid at",
-                                      expected: "u1ana")],
+                                      expected: anaPayTo)],
           "\(noAddress)")
 
     print("the wallet writes the send down before it sends (§14.3)")
@@ -635,7 +662,7 @@ func run(origin: String, downOrigin: String) async throws {
         as! [String: Any])["id"] as! String
     var taxi = [
         taxiCreate,
-        try joinBillEntry(facts: ana.facts(), billId: taxiId, name: "Ana", payTo: "u1ana",
+        try joinBillEntry(facts: ana.facts(), billId: taxiId, name: "Ana", payTo: anaAddress,
                           identityKey: anaKey, payouts: [], seed: ana.seed),
         try joinBillEntry(facts: ben.facts(), billId: taxiId, name: "Ben", payTo: nil,
                           identityKey: benKey, payouts: [onBase, onArb], seed: ben.seed),

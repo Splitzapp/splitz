@@ -475,6 +475,73 @@ void main() {
     c.dispose();
   });
 
+  for (final state in [
+    RequestState.declined,
+    RequestState.notBuilt,
+    RequestState.unknown,
+  ]) {
+    test('${state.name} after the wallet named a swap\'s transaction holds the '
+        'swap for the person; expired clears it. With none named it clears', () async {
+      final named = Uint8List.fromList(List.filled(32, 7));
+      final (c, book, id, w) = await paired(queries: true);
+      Future<Uint8List> send() async {
+        expect(await book.swapThroughWallet(billId: id, to: 'bob', connect: c), isNull);
+        // The wallet's core answers unknown only for a request it never read.
+        if (state == RequestState.unknown) {
+          expect(await w.dropNext(), isTrue);
+        } else {
+          await w.nextSwapRequest();
+        }
+        return bytesOfHex(book.swapSendOf(id)!.requestId!);
+      }
+
+      Future<void> status(Uint8List request, RequestState s, {Uint8List? txid}) async {
+        expect(await c.queryRequestStatus(request), isNull);
+        await w.answerRequestStatus(await w.nextRequestStatusQuery(), s, txid: txid);
+        await answered(c);
+      }
+
+      var request = await send();
+      await status(request, RequestState.builtUnsent, txid: named);
+      expect(book.swapSendOf(id)!.txid, hexOf(named));
+      expect(book.swapSendClearable(id), isFalse);
+      await status(request, state);
+      expect(book.swapSendHeld(id), isTrue);
+      expect(book.heardFor(id), contradictedWords);
+      expect(c.tracked(request)!.state, RequestPhase.builtUnsent);
+      expect(await book.swapThroughWallet(billId: id, to: 'bob', connect: c),
+          'Wait for the send from this bill to finish.');
+      expect(book.swapSendClearable(id), isTrue,
+          reason: 'the person may clear it, having checked their wallet');
+      await status(request, RequestState.expired, txid: named);
+      expect(book.swapSendHeld(id), isFalse);
+      expect(book.view(id)!.swapsToPay.single.minor, 1000);
+
+      request = await send();
+      await status(request, RequestState.builtUnsent);
+      expect(book.swapSendHeld(id), isTrue);
+      await status(request, state);
+      expect(book.swapSendHeld(id), isFalse);
+      c.dispose();
+    });
+  }
+
+  test('a declined swap result after a status answer named its transaction '
+      'holds the swap', () async {
+    final (c, book, id, w) = await paired(queries: true);
+    await book.swapThroughWallet(billId: id, to: 'bob', connect: c);
+    final req = await w.nextSwapRequest();
+    expect(await c.queryRequestStatus(req.requestId), isNull);
+    await w.answerRequestStatus(await w.nextRequestStatusQuery(),
+        RequestState.builtUnsent, txid: Uint8List.fromList(List.filled(32, 7)));
+    await answered(c);
+    await w.answerSwap(req.requestId, ResultStatus.declined, reason: 'no');
+    await answered(c);
+    expect(book.swapSendHeld(id), isTrue);
+    expect(book.heardFor(id), contradictedWords);
+    c.dispose();
+  });
+
   test('built, not sent on this pairing is not cleared on the person\'s word', () async {
     final (c, book, id, w) = await paired(queries: true);
     await book.swapThroughWallet(billId: id, to: 'bob', connect: c);

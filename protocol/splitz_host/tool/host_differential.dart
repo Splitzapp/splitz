@@ -230,10 +230,10 @@ String tamper(String sig) => (sig[0] == 'A' ? 'B' : 'A') + sig.substring(1);
 /// A wallet for the settle operation: a fixed instant, a fixed transaction id,
 /// and no signing. The instant is supplied per entry so both implementations
 /// write the same `at` without either deriving one.
-class DiffHost implements seam.BillHost {
-  @override
-  seam.ReadsAddress? get readsAddress => null;
-
+///
+/// It says nothing of the addresses it pays, so an obligation is worked out
+/// under the seam's own answer (§14.6).
+class DiffHost extends seam.BillHost {
   DiffHost({required this.me, required String at, required String txid})
     : _at = DateTime.parse(at).toUtc(),
       _txid = txid;

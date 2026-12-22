@@ -15,6 +15,7 @@ import 'package:splitz_app/src/connect/controller.dart';
 import 'package:splitz_app/src/connect/mailbox.dart';
 import 'package:splitz_app/src/connect/native.dart';
 import 'package:splitz_app/src/ffi/zeconnect_ffi.dart';
+import 'package:splitz_host/splitz_host.dart' show shortForm;
 
 import 'fixtures.dart';
 import 'test_wallet.dart';
@@ -426,6 +427,69 @@ void main() {
     }
   });
 
+  for (final (state, phase) in [
+    (RequestState.declined, RequestPhase.declined),
+    (RequestState.notBuilt, RequestPhase.notBuilt),
+    (RequestState.unknown, RequestPhase.neverReceived),
+  ]) {
+    test('${state.name} after a transaction was named holds the request as '
+        'built, not sent; with none named it is taken', () async {
+      final (c, w, _) = await paired(queries: true);
+      final txid = Uint8List.fromList(List.filled(32, 0xee));
+      // The wallet's core answers unknown only for a request it never read.
+      final read = state != RequestState.unknown;
+      Future<void> status(Uint8List id, RequestState s, {Uint8List? named}) async {
+        expect(await c.queryRequestStatus(id), isNull);
+        await w.answerRequestStatus(
+            await w.nextRequestStatusQuery(), s, txid: named);
+      }
+
+      Future<Uint8List> ask() async {
+        expect(
+          await c.requestPayment([const PaymentSpec(address: orchardUa2, amountZat: 1, label: null)]),
+          isNull,
+        );
+        if (read) {
+          await w.nextRequest();
+        } else {
+          expect(await w.dropNext(), isTrue);
+        }
+        return c.requests.first.id;
+      }
+
+      Future<void> contradicted(Uint8List id) async {
+        c.requests.first.state = RequestPhase.waiting;
+        await status(id, state);
+        await settle(c, () => c.requests.first.state != RequestPhase.waiting);
+        expect(c.requests.first.state, RequestPhase.builtUnsent);
+        expect(c.requests.first.txid, txid);
+      }
+
+      if (read) {
+        final id = await ask();
+        await w.answer(id, ResultStatus.builtUnsent, txid: txid, reason: 'cut off');
+        await settle(c, () => c.requests.first.state == RequestPhase.builtUnsent);
+        await contradicted(id);
+      }
+
+      var id = await ask();
+      await status(id, RequestState.builtUnsent, named: txid);
+      await settle(c, () => c.requests.first.state == RequestPhase.builtUnsent);
+      await contradicted(id);
+      // Expired is no contradiction.
+      await status(id, RequestState.expired, named: txid);
+      await settle(c, () => c.requests.first.state == RequestPhase.expired);
+
+      // Built with no transaction named: the later answer stands.
+      id = await ask();
+      await status(id, RequestState.builtUnsent);
+      await settle(c, () => c.requests.first.state == RequestPhase.builtUnsent);
+      await status(id, state);
+      await settle(c, () => c.requests.first.state == phase);
+      expect(c.requests.first.txid, isNull);
+    });
+  }
+
   test('built, not sent keeps its txid when given, and none when not', () async {
     final (c, w, _) = await paired();
     final txid = Uint8List.fromList(List.filled(32, 0xcd));
@@ -540,10 +604,26 @@ void main() {
           const PaymentSpec(address: orchardUa4, amountZat: 5, label: null),
           PaymentSpec(address: addr, amountZat: 5, label: null),
         ]),
-        notPayableWords,
+        'Payee 2 (${shortForm(addr)}): $notPayableWords',
+        reason: addr,
+      );
+      expect(
+        await c.requestPayment([
+          PaymentSpec(address: addr, amountZat: 5, label: 'Cat'),
+          const PaymentSpec(address: orchardUa4, amountZat: 5, label: 'Bob'),
+        ]),
+        'Payee 1 (Cat): $notPayableWords',
         reason: addr,
       );
     }
+    expect(
+      await c.requestPayment([
+        const PaymentSpec(address: orchardUa4, amountZat: 5, label: null),
+        const PaymentSpec(address: mainOrchardUa4, amountZat: 5, label: null),
+      ]),
+      allOf(startsWith('Payee 2 (${shortForm(mainOrchardUa4)}): '),
+          contains('different Zcash network')),
+    );
     expect(c.requests, isEmpty);
     expect(await w.tryEvent(), isNull, reason: 'nothing reached the wallet');
     expect(

@@ -5,7 +5,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:splitz_app/src/bills/bill_book.dart';
+import 'package:splitz_app/src/connect/controller.dart';
+import 'package:splitz_app/src/ffi/zeconnect_ffi.dart';
+import 'package:splitz_app/ui/bills.dart';
 import 'package:splitz_app/ui/sharing.dart';
+import 'package:splitz_core/host.dart' as splitz;
+import 'package:splitz_core/splitz_core.dart' as protocol;
 import 'package:splitz_host/splitz_host.dart';
 
 import 'fixtures.dart';
@@ -29,6 +34,15 @@ Future<BillBook> device(WidgetTester t) async {
   await t.runAsync(b.load);
   return b;
 }
+
+ConnectController _unpaired() => ConnectController(
+      route: MailboxRoute(
+        relay: 'http://127.0.0.1:1',
+        ohttpRelay: 'http://127.0.0.1:1/',
+        keysHash: Uint8List(32),
+      ),
+      store: MemorySessionStore(),
+    );
 
 /// A launcher that pushes the join screen, so its pop on success has a
 /// route to return to. [joined] records what the screen passes on.
@@ -88,6 +102,78 @@ void main() {
         containsAll(['Ann', 'Bob']));
     expect(find.byKey(const Key('openJoin')), findsOneWidget, reason: 'the join screen closed');
   });
+
+  testWidgets('a join without an address: others see none on the bill, and '
+      'an address, USDC or cash is set from the person\'s own chip', (t) async {
+    tall(t);
+    final ann = await device(t);
+    final bob = await device(t);
+    final code = await annShares(t, ann);
+    final joined = <(String, String?)>[];
+    await t.pumpWidget(launcher(bob, (_) async => code, joined));
+    await t.tap(find.byKey(const Key('openJoin')));
+    await settle(t);
+    expect(find.byKey(const Key('joinAddressLater')), findsOneWidget);
+    await t.tap(find.byKey(const Key('scanJoinCode')));
+    await settle(t);
+    await t.enterText(find.byKey(const Key('joinName')), 'Bob');
+    await t.tap(find.byKey(const Key('joinScanned')));
+    await settle(t);
+    expect(find.byKey(const Key('joinRefusal')), findsNothing);
+    final (id, answer) = joined.single;
+    expect(bob.view(id)!.bill.participant(bob.me)!.payTo, isNull);
+    expect(bob.view(id)!.noWayToBePaid, isTrue);
+
+    // Ann owes Bob and cannot pay him in ZEC yet.
+    await t.runAsync(() async {
+      await ann.takeAnswer(id, answer!);
+      await ann.setRate(billId: id, typed: '1391.88');
+      await ann.addExpense(billId: id, paidBy: bob.me, amount: '10', among: {ann.me, bob.me});
+    });
+    expect(ann.view(id)!.unpayable, [('Bob', 'no address on this bill yet')]);
+
+    // The route from Bob's own screen.
+    await t.pumpWidget(MaterialApp(home: BillScreen(book: bob, billId: id, controller: _unpaired())));
+    await settle(t);
+    expect(find.byKey(const Key('noWayToBePaid')), findsOneWidget);
+    await t.tap(find.byKey(Key('person-${bob.me}')));
+    await settle(t);
+    await t.tap(find.byKey(const Key('payKind-cash')));
+    await settle(t);
+    await t.tap(find.byKey(const Key('saveAddress')));
+    await settle(t);
+    expect(splitz.laneFor(bob.view(id)!.bill.participant(bob.me)!), splitz.SettleLane.cash);
+    expect(find.byKey(const Key('noWayToBePaid')), findsNothing);
+    await t.runAsync(() => bob.setPayout(
+        billId: id, id: bob.me, payout: const protocol.Payout(type: 'zec', address: orchardUa4)));
+    expect(bob.view(id)!.bill.participant(bob.me)!.payTo, orchardUa4);
+  });
+
+  for (final (what, address) in [
+    ('Sapling', sapling4),
+    ('Sapling-only Unified', saplingOnlyUa4),
+    ('transparent', transparent7),
+  ]) {
+    testWidgets('a $what address typed at join is refused and nothing is kept', (t) async {
+      tall(t);
+      final ann = await device(t);
+      final bob = await device(t);
+      final code = await annShares(t, ann);
+      final joined = <(String, String?)>[];
+      await t.pumpWidget(launcher(bob, (_) async => code, joined));
+      await t.tap(find.byKey(const Key('openJoin')));
+      await settle(t);
+      await t.tap(find.byKey(const Key('scanJoinCode')));
+      await settle(t);
+      await t.enterText(find.byKey(const Key('joinName')), 'Bob');
+      await t.enterText(find.byKey(const Key('joinAddress')), address);
+      await t.tap(find.byKey(const Key('joinScanned')));
+      await settle(t);
+      expect(find.byKey(const Key('joinRefusal')), findsOneWidget);
+      expect(joined, isEmpty);
+      expect(bob.bills, isEmpty);
+    });
+  }
 
   testWidgets('closing the scanner leaves the code field as it was', (t) async {
     tall(t);

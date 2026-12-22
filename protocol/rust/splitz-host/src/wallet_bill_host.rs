@@ -1,6 +1,7 @@
 //! The protocol's host seam, implemented over a wallet.
 
 use splitz_core::host::{BillHost, Sent, SignEntry, VerifyEntry};
+use splitz_core::is_payable_address;
 
 use crate::wallet::{SplitsWallet, WalletSendOutcome, WalletSendPhase};
 
@@ -10,11 +11,15 @@ use crate::wallet::{SplitsWallet, WalletSendOutcome, WalletSendPhase};
 /// for; [`SplitsWallet`] (§15.1) is what a Zcash wallet already has. This maps
 /// the second onto the first, so neither has to know about the other and
 /// either can change without the other's callers noticing.
+///
+/// It pays the addresses §8.6 answers `payable` unless
+/// [`reading_with`](Self::reading_with) gives another reader (§14.6).
 pub struct WalletBillHost<'a> {
     wallet: &'a dyn SplitsWallet,
     me: Option<String>,
     sign: Option<SignEntry<'a>>,
     verify: Option<VerifyEntry<'a>>,
+    reads: &'a dyn Fn(&str) -> bool,
 }
 
 impl<'a> WalletBillHost<'a> {
@@ -24,6 +29,7 @@ impl<'a> WalletBillHost<'a> {
             me: None,
             sign: None,
             verify: None,
+            reads: &is_payable_address,
         }
     }
 
@@ -51,6 +57,14 @@ impl<'a> WalletBillHost<'a> {
         self.verify = Some(verify);
         self
     }
+
+    /// Pays the addresses `reads` answers true for, in place of the default,
+    /// §8.6 `payable` (§14.6). For a wallet that also pays transparent or
+    /// Sapling addresses, or one that pays fewer.
+    pub fn reading_with(mut self, reads: &'a dyn Fn(&str) -> bool) -> Self {
+        self.reads = reads;
+        self
+    }
 }
 
 impl BillHost for WalletBillHost<'_> {
@@ -76,6 +90,10 @@ impl BillHost for WalletBillHost<'_> {
 
     fn verifier(&self) -> Option<VerifyEntry<'_>> {
         self.verify
+    }
+
+    fn reads_address(&self, address: &str) -> bool {
+        (self.reads)(address)
     }
 }
 

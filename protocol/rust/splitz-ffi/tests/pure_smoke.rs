@@ -13,6 +13,7 @@ fn a_wallet_opens_a_bill_from_facts_alone() {
         me: "ana".to_owned(),
         now: "2026-10-28T19:30:00.000Z".to_owned(),
         nonce: (0..16u8).collect(),
+        pays_every_address: None,
     };
     let entry = create_bill_entry(
         facts,
@@ -40,6 +41,7 @@ fn a_seed_of_the_wrong_length_is_an_error_not_a_panic() {
         me: "ana".to_owned(),
         now: "2026-10-28T19:30:00.000Z".to_owned(),
         nonce: (0..16u8).collect(),
+        pays_every_address: None,
     };
     let key = splitz_host::base64url_encode(&[1u8; 32]);
     let result = std::panic::catch_unwind(|| {
@@ -75,6 +77,7 @@ fn a_nonce_shorter_than_sixteen_bytes_is_refused_not_padded() {
                 me: "ana".to_owned(),
                 now: "2026-10-28T19:30:00.000Z".to_owned(),
                 nonce,
+                pays_every_address: None,
             },
             "Dinner".to_owned(),
             "EUR".to_owned(),

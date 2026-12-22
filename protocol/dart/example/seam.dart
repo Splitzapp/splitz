@@ -20,9 +20,12 @@ class MyWallet extends BillHost {
   Broadcast get broadcast => (uri) async => Sent.sent(await send(uri));
   // `sign` and `verify` default to null. Without them §10.7 binds no key and
   // a folded bill reports no identity binding rather than claiming one.
+  // `readsAddress` defaults to `isPayableAddress`: only a Unified Address
+  // with an Orchard receiver is paid (§14.6).
 
   /// The address this wallet is paid at, which its join states.
-  String get myAddress => 'u1ana000000000000000000';
+  String get myAddress =>
+      'u1dkexuffyluxzxpxmf57xnr7m29hnregt05cgv7kcfds48qdl7pwz8q6qppqtparrmdykzh88a2x34qmmf0z4znz858pzlsy60utnnevj';
 
   /// Stands in for the platform's secure random source.
   Uint8List secureRandom(int n) =>

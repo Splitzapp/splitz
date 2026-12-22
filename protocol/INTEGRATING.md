@@ -37,9 +37,24 @@ final bill = decodeBill({
   'id': 'b1',
   'currency': 'EUR',
   'participants': [
-    {'id': 'ana', 'name': 'Ana', 'payTo': 'u1ana0000000000000000000'},
-    {'id': 'ben', 'name': 'Ben', 'payTo': 'u1ben0000000000000000000'},
-    {'id': 'cai', 'name': 'Cai', 'payTo': 'u1cai0000000000000000000'},
+    {
+      'id': 'ana',
+      'name': 'Ana',
+      'payTo':
+          'u1dkexuffyluxzxpxmf57xnr7m29hnregt05cgv7kcfds48qdl7pwz8q6qppqtparrmdykzh88a2x34qmmf0z4znz858pzlsy60utnnevj'
+    },
+    {
+      'id': 'ben',
+      'name': 'Ben',
+      'payTo':
+          'u13j3q8q8f9hx2nx0w9l52dqksy4png7fgm0lqjh8ahn9enyvz5z9xnwzdcdjmpf756s2y88rnyr9px4f4k9w03sl6fr4vwsqcvg8ggfjx'
+    },
+    {
+      'id': 'cai',
+      'name': 'Cai',
+      'payTo':
+          'u1ddnjsdcpm36r6aq79n3s68shjweksnmwtdltrh046s8m6xcws9ygyawalxx8n6hg6vegk0wh8zjnafxgh6msppjsljvyt0ynece3lvm0'
+    },
   ],
   'expenses': [
     {
@@ -86,7 +101,8 @@ void main() {
     if (settlement.from != me) continue;
 
     final address = bill.participant(settlement.to)?.payableAddress;
-    if (address == null) {
+    if (address == null || !isPayableAddress(address)) {
+      // No address, or not a Unified Address with an Orchard receiver (§14.6).
       // Reported, never dropped: a dropped output settles less than the plan
       // says it does, and the payer cannot tell.
       print('cannot pay ${settlement.to} here');
@@ -163,8 +179,8 @@ void main() {
 ## Rust
 
 ```rust file=rust/splitz-core/examples/integrating.rs
-use splitz_core::{decode_bill, fiat_to_zatoshi, render_uri, settle_bill, FiatPrice};
-use splitz_core::{RateRounding, Zip321Payment, DEFAULT_EXACT_LIMIT};
+use splitz_core::{decode_bill, fiat_to_zatoshi, is_payable_address, render_uri, settle_bill};
+use splitz_core::{FiatPrice, RateRounding, Zip321Payment, DEFAULT_EXACT_LIMIT};
 
 fn main() -> splitz_core::Result<()> {
     // Ben paid 30.00 split with Ana, so Ana owes him 15.00; the bill carries
@@ -172,8 +188,8 @@ fn main() -> splitz_core::Result<()> {
     let bill = decode_bill(&serde_json::json!({
         "v": 1, "id": "b1", "currency": "EUR",
         "participants": [
-            {"id": "ana", "name": "Ana", "payTo": "u1ana0000000000000000000"},
-            {"id": "ben", "name": "Ben", "payTo": "u1ben0000000000000000000"}
+            {"id": "ana", "name": "Ana", "payTo": "u1dkexuffyluxzxpxmf57xnr7m29hnregt05cgv7kcfds48qdl7pwz8q6qppqtparrmdykzh88a2x34qmmf0z4znz858pzlsy60utnnevj"},
+            {"id": "ben", "name": "Ben", "payTo": "u13j3q8q8f9hx2nx0w9l52dqksy4png7fgm0lqjh8ahn9enyvz5z9xnwzdcdjmpf756s2y88rnyr9px4f4k9w03sl6fr4vwsqcvg8ggfjx"}
         ],
         "expenses": [{
             "id": "x1", "paidBy": "ben", "amount": 3000,
@@ -195,9 +211,10 @@ fn main() -> splitz_core::Result<()> {
         let who = bill
             .participant(&settlement.to)
             .expect("the plan names participants");
-        // Reported, never dropped: a dropped output settles less than the
-        // plan says it does, and the payer cannot tell.
-        let Some(address) = who.payable_address() else {
+        // No address, or not a Unified Address with an Orchard receiver
+        // (§14.6). Reported, never dropped: a dropped output settles less
+        // than the plan says it does, and the payer cannot tell.
+        let Some(address) = who.payable_address().filter(|a| is_payable_address(a)) else {
             println!("cannot pay {} here", settlement.to);
             continue;
         };
@@ -219,7 +236,7 @@ fn main() -> splitz_core::Result<()> {
     }
     let uri = render_uri(&payments, true)?; // one transaction
     println!("request: {uri}");
-    assert!(uri.starts_with("zcash:u1ben"), "{uri}");
+    assert!(uri.starts_with("zcash:u13j3q8q"), "{uri}");
     Ok(())
 }
 ```
@@ -247,9 +264,12 @@ class MyWallet extends BillHost {
   Broadcast get broadcast => (uri) async => Sent.sent(await send(uri));
   // `sign` and `verify` default to null. Without them §10.7 binds no key and
   // a folded bill reports no identity binding rather than claiming one.
+  // `readsAddress` defaults to `isPayableAddress`: only a Unified Address
+  // with an Orchard receiver is paid (§14.6).
 
   /// The address this wallet is paid at, which its join states.
-  String get myAddress => 'u1ana000000000000000000';
+  String get myAddress =>
+      'u1dkexuffyluxzxpxmf57xnr7m29hnregt05cgv7kcfds48qdl7pwz8q6qppqtparrmdykzh88a2x34qmmf0z4znz858pzlsy60utnnevj';
 
   /// Stands in for the platform's secure random source.
   Uint8List secureRandom(int n) =>
@@ -308,7 +328,7 @@ struct MyWallet;
 impl MyWallet {
     /// The address this wallet is paid at, which its join states.
     fn my_address(&self) -> Option<&str> {
-        Some("u1ana000000000000000000")
+        Some("u1dkexuffyluxzxpxmf57xnr7m29hnregt05cgv7kcfds48qdl7pwz8q6qppqtparrmdykzh88a2x34qmmf0z4znz858pzlsy60utnnevj")
     }
 }
 
@@ -329,6 +349,8 @@ impl BillHost for MyWallet {
     fn broadcast(&self, uri: &str) -> Sent {
         Sent::sent(format!("tx-{}", uri.len()))
     }
+    // `reads_address` defaults to `is_payable_address`: only a Unified
+    // Address with an Orchard receiver is paid (§14.6).
 }
 
 fn main() -> splitz_core::Result<()> {
@@ -424,6 +446,7 @@ wallet passes the facts it owns and gets an answer:
 | `me` | the participant id every entry this device writes is authored by. A wallet that publishes an identity key speaks as the id that key derives — `participantIdForKey` — or the key binds nothing (§10.7) |
 | `now` | a §9.3 instant. Read when an entry is written, never while folding: §10.2 orders a log by instant, so a fold that read a clock would answer differently for one unchanged entry set |
 | `nonce` | sixteen bytes nobody can predict, for §9.4. Two bills opened in one second by one person are one bill when this can be guessed |
+| `paysEveryAddress` | optional. Absent or false, an obligation carries only recipients with a `payable` address (§8.6), and reports the rest `bad_address`. True only for a wallet that also pays transparent and Sapling addresses (§14.6) |
 
 Storage, the keychain and the send stay in the wallet's own language. So does
 the relay, and each package carries a client for it written in that language —
@@ -514,7 +537,7 @@ fun main() {
     val anaLog = listOf(
         create,
         joinBillEntry(facts(ana, "2026-10-28T19:32:00.000Z", 2), billId,
-            "Ana", "u1ana", anaKey, listOf(), anaSeed),
+            "Ana", "u1dkexuffyluxzxpxmf57xnr7m29hnregt05cgv7kcfds48qdl7pwz8q6qppqtparrmdykzh88a2x34qmmf0z4znz858pzlsy60utnnevj", anaKey, listOf(), anaSeed),
         addExpenseEntry(facts(ana, "2026-10-28T19:33:00.000Z", 3), billId,
             "x1", ana, 9000, """{"type":"equal","among":["$ana","$ben"]}""",
             "dinner", anaSeed),
@@ -528,7 +551,7 @@ fun main() {
     // may say, and a participant joins for themselves.
     val benLog = listOf(
         joinBillEntry(facts(ben, "2026-10-28T19:35:00.000Z", 5), billId,
-            "Ben", "u1ben", benKey, listOf(), benSeed),
+            "Ben", "u13j3q8q8f9hx2nx0w9l52dqksy4png7fgm0lqjh8ahn9enyvz5z9xnwzdcdjmpf756s2y88rnyr9px4f4k9w03sl6fr4vwsqcvg8ggfjx", benKey, listOf(), benSeed),
     )
 
     // Merging is how two devices come to agree (§10.2). It is a set union by
@@ -558,7 +581,7 @@ fun main() {
     check(settlement.to == ana && settlement.amount == 4500L) {
         "half of 9000 is 4500 to ana, saw ${settlement.amount} to ${settlement.to}"
     }
-    check(owed.request.uri!!.startsWith("zcash:u1ana")) { "${owed.request.uri}" }
+    check(owed.request.uri!!.startsWith("zcash:u1dkexuf")) { "${owed.request.uri}" }
     check(owed.request.withheldMinorUnits == 0L) { "${owed.request.withheldMinorUnits}" }
     println("DOC RESULT: kotlin")
 }
@@ -687,7 +710,7 @@ void main(List<String> args) {
       facts(ana, '2026-10-28T19:32:00.000Z', 2),
       billId,
       'Ana',
-      'u1ana',
+      'u1dkexuffyluxzxpxmf57xnr7m29hnregt05cgv7kcfds48qdl7pwz8q6qppqtparrmdykzh88a2x34qmmf0z4znz858pzlsy60utnnevj',
       anaKey,
       const [],
       anaSeed,
@@ -724,7 +747,7 @@ void main(List<String> args) {
       facts(ben, '2026-10-28T19:35:00.000Z', 5),
       billId,
       'Ben',
-      'u1ben',
+      'u13j3q8q8f9hx2nx0w9l52dqksy4png7fgm0lqjh8ahn9enyvz5z9xnwzdcdjmpf756s2y88rnyr9px4f4k9w03sl6fr4vwsqcvg8ggfjx',
       benKey,
       const [],
       benSeed,
@@ -763,7 +786,7 @@ void main(List<String> args) {
       '${settlement.amount} to ${settlement.to}',
     );
   }
-  if (!owed.request.uri!.startsWith('zcash:u1ana'))
+  if (!owed.request.uri!.startsWith('zcash:u1dkexuf'))
     throw StateError(owed.request.uri!);
   if (owed.request.withheldMinorUnits != 0) {
     throw StateError('${owed.request.withheldMinorUnits}');
@@ -824,7 +847,7 @@ const billId = JSON.parse(create).id;
 const anaLog = [
   create,
   splitz.join_bill_entry(facts(ana, "2026-10-28T19:32:00.000Z", 2), billId,
-    "Ana", "u1ana", anaKey, [], anaSeed),
+    "Ana", "u1dkexuffyluxzxpxmf57xnr7m29hnregt05cgv7kcfds48qdl7pwz8q6qppqtparrmdykzh88a2x34qmmf0z4znz858pzlsy60utnnevj", anaKey, [], anaSeed),
   splitz.add_expense_entry(facts(ana, "2026-10-28T19:33:00.000Z", 3), billId,
     "x1", ana, 9000, JSON.stringify({ type: "equal", among: [ana, ben] }), "dinner",
     anaSeed),
@@ -838,7 +861,7 @@ const anaLog = [
 // say, and a participant joins for themselves.
 const benLog = [
   splitz.join_bill_entry(facts(ben, "2026-10-28T19:35:00.000Z", 5), billId,
-    "Ben", "u1ben", benKey, [], benSeed),
+    "Ben", "u13j3q8q8f9hx2nx0w9l52dqksy4png7fgm0lqjh8ahn9enyvz5z9xnwzdcdjmpf756s2y88rnyr9px4f4k9w03sl6fr4vwsqcvg8ggfjx", benKey, [], benSeed),
 ];
 
 // Merging is how two devices come to agree (§10.2). It is a set union by id,
@@ -868,7 +891,7 @@ console.log(`withheld: ${owed.request.withheld_minor_units}`);
 if (settlement.to !== ana || Number(settlement.amount) !== 4500) {
   throw new Error(`half of 9000 is 4500 to ana, saw ${settlement.amount} to ${settlement.to}`);
 }
-if (!owed.request.uri.startsWith("zcash:u1ana")) throw new Error(owed.request.uri);
+if (!owed.request.uri.startsWith("zcash:u1dkexuf")) throw new Error(owed.request.uri);
 if (Number(owed.request.withheld_minor_units) !== 0) {
   throw new Error(`${owed.request.withheld_minor_units}`);
 }
@@ -966,19 +989,25 @@ wallet reaches is the package and not the tree.
 
 ## Nine things the wallet owns
 
-`SPEC.md` §13 lists these so they are not mistaken for gaps. Two carry a
-MUST: checking an address is for the network the wallet is on (2), and
-surfacing a changed pay-to address (7).
+`SPEC.md` §13 lists these so they are not mistaken for gaps. Three carry a
+MUST: checking an address is for the network the wallet is on and is
+`payable` (2, two of them), and surfacing a changed pay-to address (7).
 
 1. **Transport.** §11.3 fixes what a sealed entry looks like and the channel it
    belongs to. Moving blobs — over what, with what retries, stored for how long
    — is the wallet's, as is running the cipher §11.3 names.
 2. **Which network a wallet transacts on.** `parseAddress` (§8.6) answers an
-   address's network, kind, Unified receivers and whether it can take a memo,
-   and `renderUri` refuses a memo it cannot deliver. **A wallet MUST check the
+   address's network, kind, Unified receivers, whether it can take a memo and
+   whether it is `payable`: a Unified Address with an Orchard receiver.
+   `renderUri` refuses a memo it cannot deliver. **A wallet MUST check the
    network it answers is the one it is transacting on**; nothing here knows
-   which that is. Decoding a receiver's bytes as a key is the wallet's too,
-   when it builds the transaction.
+   which that is. **A wallet that sends only shielded payments MUST refuse an
+   address that is not `payable`** (§14.6): a payment into the Sapling pool
+   from outside it is not valid from NU8. An obligation applies this by
+   default and reports such a recipient `bad_address`; a wallet that also pays
+   other addresses gives its own reader (`readsAddress`, `reading_with`, or
+   `HostFacts`' `paysEveryAddress`). Decoding a receiver's bytes as a key is
+   the wallet's too, when it builds the transaction.
 3. **Transaction construction, fees, signing, broadcast.**
 4. **The curve operation.** §10.6 fixes the bytes a signature covers; producing
    and checking the Ed25519 signature is the host's.
@@ -1080,7 +1109,9 @@ cannot become an output of this URI, and the reason is not a missing address.
 samples above hand-roll the loop only to show the parts. It takes one payer's
 settlements and the bill, plus the rate, and returns the URI together with the
 recipients it could not carry:
-`renderObligation(plan.settlements.where((s) => s.from == me).toList(), bill, rate: rate, skipUnpayable: true)`.
+`renderObligation(plan.settlements.where((s) => s.from == me).toList(), bill, rate: rate, skipUnpayable: true, readsAddress: isPayableAddress)`
+(`render_obligation_reading` in Rust). **Without a reader it carries every
+address §8.3 admits**, a transparent or Sapling one included.
 **It does not filter by payer, and refuses a list that is not one payer's**
 with `obligation_mixed_payers`: handed the whole plan, it would otherwise
 render every payer's debts into one request for whoever sends it to pay. With `skipUnpayable` it

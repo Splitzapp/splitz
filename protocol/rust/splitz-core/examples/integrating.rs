@@ -2,8 +2,8 @@
 //! compiled and run by tools/examples/run.sh. `tools/docs/blocks.py` fails
 //! when the document and this file drift.
 // docs:begin
-use splitz_core::{decode_bill, fiat_to_zatoshi, render_uri, settle_bill, FiatPrice};
-use splitz_core::{RateRounding, Zip321Payment, DEFAULT_EXACT_LIMIT};
+use splitz_core::{decode_bill, fiat_to_zatoshi, is_payable_address, render_uri, settle_bill};
+use splitz_core::{FiatPrice, RateRounding, Zip321Payment, DEFAULT_EXACT_LIMIT};
 
 fn main() -> splitz_core::Result<()> {
     // Ben paid 30.00 split with Ana, so Ana owes him 15.00; the bill carries
@@ -11,8 +11,8 @@ fn main() -> splitz_core::Result<()> {
     let bill = decode_bill(&serde_json::json!({
         "v": 1, "id": "b1", "currency": "EUR",
         "participants": [
-            {"id": "ana", "name": "Ana", "payTo": "u1ana0000000000000000000"},
-            {"id": "ben", "name": "Ben", "payTo": "u1ben0000000000000000000"}
+            {"id": "ana", "name": "Ana", "payTo": "u1dkexuffyluxzxpxmf57xnr7m29hnregt05cgv7kcfds48qdl7pwz8q6qppqtparrmdykzh88a2x34qmmf0z4znz858pzlsy60utnnevj"},
+            {"id": "ben", "name": "Ben", "payTo": "u13j3q8q8f9hx2nx0w9l52dqksy4png7fgm0lqjh8ahn9enyvz5z9xnwzdcdjmpf756s2y88rnyr9px4f4k9w03sl6fr4vwsqcvg8ggfjx"}
         ],
         "expenses": [{
             "id": "x1", "paidBy": "ben", "amount": 3000,
@@ -34,9 +34,10 @@ fn main() -> splitz_core::Result<()> {
         let who = bill
             .participant(&settlement.to)
             .expect("the plan names participants");
-        // Reported, never dropped: a dropped output settles less than the
-        // plan says it does, and the payer cannot tell.
-        let Some(address) = who.payable_address() else {
+        // No address, or not a Unified Address with an Orchard receiver
+        // (§14.6). Reported, never dropped: a dropped output settles less
+        // than the plan says it does, and the payer cannot tell.
+        let Some(address) = who.payable_address().filter(|a| is_payable_address(a)) else {
             println!("cannot pay {} here", settlement.to);
             continue;
         };
@@ -58,6 +59,6 @@ fn main() -> splitz_core::Result<()> {
     }
     let uri = render_uri(&payments, true)?; // one transaction
     println!("request: {uri}");
-    assert!(uri.starts_with("zcash:u1ben"), "{uri}");
+    assert!(uri.starts_with("zcash:u13j3q8q"), "{uri}");
     Ok(())
 }

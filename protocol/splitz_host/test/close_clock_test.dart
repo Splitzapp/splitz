@@ -9,6 +9,10 @@ import 'package:splitz_core/host.dart' as splitz;
 import 'package:test/test.dart';
 
 class _Host extends splitz.BillHost {
+  /// Placeholder addresses stand in for real ones here.
+  @override
+  splitz.ReadsAddress? get readsAddress => null;
+
   _Host(this._me, this._start);
   final String _me;
   final DateTime _start;

@@ -23,7 +23,7 @@ python3 "$root/tools/differential/host_generate.py" "$seed" "$count" > "$work/op
 (cd "$root/splitz_host" && dart run tool/host_differential.dart) \
   < "$work/ops.jsonl" > "$work/dart.jsonl"
 
-python3 - "$work/ops.jsonl" "$work/rust.jsonl" "$work/dart.jsonl" <<'PY'
+python3 - "$work/ops.jsonl" "$work/rust.jsonl" "$work/dart.jsonl" "$root/vectors/address.json" <<'PY'
 import collections
 import json
 import sys
@@ -50,6 +50,34 @@ if bad:
 # A run that compared nothing would print agreement and mean it about no one.
 if not ops:
     print("no operations — this lane is checking nothing")
+    raise SystemExit(1)
+# §14.6: agreement is not enough, because both could carry an address no
+# wallet pays. The vectors say which are payable; a request holds no other,
+# and a run has to reach both answers.
+payable = {
+    c["address"]
+    for c in json.load(open(sys.argv[4], encoding="utf-8"))["cases"]
+    if "expect" in c and c["expect"]["payable"]
+}
+reached = collections.Counter()
+for i, (op, r) in enumerate(zip(ops, rust)):
+    if op["op"] != "settle_records" or not r.get("priced"):
+        continue
+    declared = {p["payTo"] for p in op["people"]} | {
+        o["address"] for p in op["people"] for o in p["payouts"] or []
+        if o["type"] == "zec"
+    }
+    uri = r["uri"] or ""
+    for address in declared - {None}:
+        if address in uri:
+            reached["carried"] += 1
+            if address not in payable:
+                print(f"#{i} the request carries {address}, which §8.6 does not answer payable")
+                raise SystemExit(1)
+    reached["bad_address"] += sum(u["reason"] == "bad_address" for u in r["unpayable"])
+print(f"  addresses carried {reached['carried']}, refused as bad_address {reached['bad_address']}")
+if seen["settle_records"] >= 30 and not (reached["carried"] and reached["bad_address"]):
+    print("this run did not both carry and refuse an address: the reader is not exercised")
     raise SystemExit(1)
 print(f"\n{len(ops)} operations, both host implementations agree")
 PY

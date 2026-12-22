@@ -14,9 +14,24 @@ final bill = decodeBill({
   'id': 'b1',
   'currency': 'EUR',
   'participants': [
-    {'id': 'ana', 'name': 'Ana', 'payTo': 'u1ana0000000000000000000'},
-    {'id': 'ben', 'name': 'Ben', 'payTo': 'u1ben0000000000000000000'},
-    {'id': 'cai', 'name': 'Cai', 'payTo': 'u1cai0000000000000000000'},
+    {
+      'id': 'ana',
+      'name': 'Ana',
+      'payTo':
+          'u1dkexuffyluxzxpxmf57xnr7m29hnregt05cgv7kcfds48qdl7pwz8q6qppqtparrmdykzh88a2x34qmmf0z4znz858pzlsy60utnnevj'
+    },
+    {
+      'id': 'ben',
+      'name': 'Ben',
+      'payTo':
+          'u13j3q8q8f9hx2nx0w9l52dqksy4png7fgm0lqjh8ahn9enyvz5z9xnwzdcdjmpf756s2y88rnyr9px4f4k9w03sl6fr4vwsqcvg8ggfjx'
+    },
+    {
+      'id': 'cai',
+      'name': 'Cai',
+      'payTo':
+          'u1ddnjsdcpm36r6aq79n3s68shjweksnmwtdltrh046s8m6xcws9ygyawalxx8n6hg6vegk0wh8zjnafxgh6msppjsljvyt0ynece3lvm0'
+    },
   ],
   'expenses': [
     {
@@ -63,7 +78,8 @@ void main() {
     if (settlement.from != me) continue;
 
     final address = bill.participant(settlement.to)?.payableAddress;
-    if (address == null) {
+    if (address == null || !isPayableAddress(address)) {
+      // No address, or not a Unified Address with an Orchard receiver (§14.6).
       // Reported, never dropped: a dropped output settles less than the plan
       // says it does, and the payer cannot tell.
       print('cannot pay ${settlement.to} here');

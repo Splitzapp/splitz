@@ -834,7 +834,7 @@ class _DirectPayPanelState extends State<DirectPayPanel> {
                   enableSuggestions: false,
                   controller: a,
                   decoration: const InputDecoration(
-                    labelText: 'Shielded address',
+                    labelText: 'Unified Address (Orchard)',
                   ),
                 ),
               ),

@@ -286,6 +286,103 @@ void main() {
     });
   });
 
+  /// Settles, and a status answer says built, not sent, naming the
+  /// transaction. The wallet reads the request only when [read]: its core
+  /// answers unknown only for one it never read. The question the app then
+  /// asks about the transaction is answered waiting.
+  Future<(String, Uint8List)> namedByStatus(
+    ConnectController c,
+    BillBook book,
+    TestWallet w, {
+    bool read = true,
+  }) async {
+    final id = await annOwesTwo(book);
+    expect(await book.settleUp(id, c), isNull);
+    final request = c.requests.first.id;
+    if (read) {
+      await w.nextRequest();
+    } else {
+      expect(await w.dropNext(), isTrue);
+    }
+    expect(await c.queryRequestStatus(request), isNull);
+    await w.answerRequestStatus(
+        await w.nextRequestStatusQuery(), RequestState.builtUnsent, txid: txid);
+    await until(c, () => book.heldTxid(id) == hex);
+    await w.answerTxStatus(await w.nextTxStatusQuery(), (_) => (TxState.waiting, 0, 0));
+    await turns(c, 3);
+    return (id, request);
+  }
+
+  group('an answer that contradicts a named transaction (CONNECT §6.4)', () {
+    for (final state in [
+      RequestState.declined,
+      RequestState.notBuilt,
+      RequestState.unknown,
+    ]) {
+      test('${state.name}: the send stays held under its txid, is not paid '
+          'again, and ends on the transaction\'s own state', () async {
+        final (c, book, w) = await paired();
+        final (id, request) = await namedByStatus(c, book, w,
+            read: state != RequestState.unknown);
+        expect(await c.queryRequestStatus(request), isNull);
+        await w.answerRequestStatus(await w.nextRequestStatusQuery(), state);
+        await until(c, () => book.heardFor(id) == contradictedWords);
+        expect(book.view(id)!.pending, isNotNull);
+        expect(book.statusOf(id, c), SendStatus.builtUnsent);
+        expect(book.heldTxid(id), hex);
+        expect(book.clearable(id), isFalse);
+        expect(await book.settleUp(id, c), contains('not resolved'));
+        // The transaction is asked about, and decides.
+        final asked = await w.nextTxStatusQuery();
+        expect(asked.txids.map(hexOf), [hex]);
+        await w.answerTxStatus(asked, (_) => (TxState.expired, 0, 0));
+        await until(c, () => book.view(id)!.pending == null);
+        expect(book.view(id)!.payments, isEmpty);
+        expect(await book.settleUp(id, c), isNull);
+      });
+    }
+
+    test('a transaction named by the payment result holds it through a later '
+        'status answer', () async {
+      final (c, book, w) = await paired();
+      final (id, req) = await builtUnsent(c, book, w, built: txid);
+      expect(await c.queryRequestStatus(req.requestId), isNull);
+      await w.answerRequestStatus(await w.nextRequestStatusQuery(), RequestState.notBuilt);
+      await until(c, () => book.heardFor(id) == contradictedWords);
+      expect(book.statusOf(id, c), SendStatus.builtUnsent);
+      expect(book.heldTxid(id), hex);
+    });
+
+    for (final status in [ResultStatus.declined, ResultStatus.notBuilt]) {
+      test('a ${status.name} result after a status answer named the '
+          'transaction holds the send too', () async {
+        final (c, book, w) = await paired();
+        final (id, request) = await namedByStatus(c, book, w);
+        await w.answer(request, status, reason: 'no');
+        await until(c, () => book.heardFor(id) == contradictedWords);
+        expect(c.tracked(request)!.state, RequestPhase.builtUnsent);
+        expect(book.view(id)!.pending, isNotNull);
+        expect(await book.settleUp(id, c), contains('not resolved'));
+      });
+    }
+
+    test('after a restart the request restored from the session is held too', () async {
+      final (c, book, w) = await paired();
+      final (id, request) = await namedByStatus(c, book, w, read: false);
+      c.dispose();
+
+      final (c2, book2) = await open();
+      expect(c2.tracked(request), isNotNull);
+      expect(await c2.queryRequestStatus(request), isNull);
+      await w.answerRequestStatus(await w.nextRequestStatusQuery(), RequestState.unknown);
+      await until(c2, () => book2.heardFor(id) == contradictedWords);
+      expect(c2.tracked(request)!.state, RequestPhase.builtUnsent);
+      expect(c2.tracked(request)!.txid, txid);
+      expect(book2.view(id)!.pending, isNotNull);
+      c2.dispose();
+    });
+  });
+
   group('TxStatus decides a built transaction (namedSendRefusal)', () {
     for (final (state, height, cleared, recorded) in [
       (TxState.mined, 777, true, true),

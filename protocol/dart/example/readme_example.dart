@@ -39,8 +39,14 @@ void showCheckBeforeRetrying(String? detail) => print('pending: $detail');
 void showFailed(String? detail) => print('failed: $detail');
 
 Future<void> main() async {
-  final ana = MyWallet(me: 'ana', payToAddress: 'u1ana');
-  final ben = MyWallet(me: 'ben', payToAddress: 'u1ben');
+  final ana = MyWallet(
+      me: 'ana',
+      payToAddress:
+          'u1dkexuffyluxzxpxmf57xnr7m29hnregt05cgv7kcfds48qdl7pwz8q6qppqtparrmdykzh88a2x34qmmf0z4znz858pzlsy60utnnevj');
+  final ben = MyWallet(
+      me: 'ben',
+      payToAddress:
+          'u13j3q8q8f9hx2nx0w9l52dqksy4png7fgm0lqjh8ahn9enyvz5z9xnwzdcdjmpf756s2y88rnyr9px4f4k9w03sl6fr4vwsqcvg8ggfjx');
   final anaPublicKey = 'k' * 43;
 
   final log = BillLog(ana);
@@ -48,8 +54,20 @@ Future<void> main() async {
     createBill(
         host: ana, name: 'Dinner', currency: 'EUR', creatorKey: anaPublicKey),
   ]);
-  log.add([joinBill(host: ana, name: 'Ana', payTo: 'u1ana')]);
-  log.add([joinBill(host: ben, name: 'Ben', payTo: 'u1ben')]);
+  log.add([
+    joinBill(
+        host: ana,
+        name: 'Ana',
+        payTo:
+            'u1dkexuffyluxzxpxmf57xnr7m29hnregt05cgv7kcfds48qdl7pwz8q6qppqtparrmdykzh88a2x34qmmf0z4znz858pzlsy60utnnevj')
+  ]);
+  log.add([
+    joinBill(
+        host: ben,
+        name: 'Ben',
+        payTo:
+            'u13j3q8q8f9hx2nx0w9l52dqksy4png7fgm0lqjh8ahn9enyvz5z9xnwzdcdjmpf756s2y88rnyr9px4f4k9w03sl6fr4vwsqcvg8ggfjx')
+  ]);
   log.add([
     addExpense(
       host: ana,

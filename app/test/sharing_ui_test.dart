@@ -81,9 +81,10 @@ void main() {
     await settle(t);
     await t.enterText(find.byKey(const Key('joinCode')), code);
     await t.enterText(find.byKey(const Key('joinName')), 'Bob');
+    await t.enterText(find.byKey(const Key('joinAddress')), sapling4);
     await t.tap(find.byKey(const Key('joinScanned')));
     await settle(t);
-    expect(textOf(t, const Key('joinRefusal')), 'Nobody can be paid without an address.');
+    expect(textOf(t, const Key('joinRefusal')), notPayableHereWords);
     await t.enterText(find.byKey(const Key('joinAddress')), orchardUa4);
     await t.tap(find.byKey(const Key('joinScanned')));
     await settle(t);

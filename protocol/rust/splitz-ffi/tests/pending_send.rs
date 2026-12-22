@@ -9,6 +9,11 @@ use splitz_ffi::{
 
 const TXID: &str = "abababababababababababababababababababababababababababababababab";
 
+/// Unified Addresses with an Orchard receiver (§8.6 `payable`), of
+/// `vectors/address.json`.
+const ANA_ADDRESS: &str = "u1dkexuffyluxzxpxmf57xnr7m29hnregt05cgv7kcfds48qdl7pwz8q6qppqtparrmdykzh88a2x34qmmf0z4znz858pzlsy60utnnevj";
+const BEN_ADDRESS: &str = "u13j3q8q8f9hx2nx0w9l52dqksy4png7fgm0lqjh8ahn9enyvz5z9xnwzdcdjmpf756s2y88rnyr9px4f4k9w03sl6fr4vwsqcvg8ggfjx";
+
 struct Device {
     seed: String,
     key: String,
@@ -36,6 +41,7 @@ impl Device {
             me: self.me.clone(),
             now: format!("2026-10-28T{:02}:{:02}:00.000Z", total / 60, total % 60),
             nonce: vec![self.seed.as_bytes()[0]; 16],
+            pays_every_address: None,
         }
     }
 }
@@ -72,8 +78,8 @@ fn owing() -> (Device, String, Vec<String>, PayerObligation) {
     };
     let entries = vec![
         create,
-        join(&ana, "Ana", "u1ana"),
-        join(&ben, "Ben", "u1ben"),
+        join(&ana, "Ana", ANA_ADDRESS),
+        join(&ben, "Ben", BEN_ADDRESS),
         add_expense_entry(
             ana.facts(),
             bill_id.clone(),
@@ -110,7 +116,7 @@ fn a_note_blocks_until_the_wallet_answers() {
     let note = pending_send_note(bill_id.clone(), owed, ben.facts().now).unwrap();
     let held = pending_send_blocks(bill_id.clone(), Some(note.clone())).expect("blocks");
     assert!(!held.damaged);
-    assert!(held.uri.starts_with("zcash:u1ana"));
+    assert!(held.uri.starts_with(&format!("zcash:{ANA_ADDRESS}")));
 
     let after = |how, txid: Option<&str>, recorded| {
         pending_send_after(

@@ -137,15 +137,19 @@ pub trait BillHost {
         None
     }
 
-    /// Whether this wallet's own ZIP 321 reader reads `address`.
+    /// Whether this wallet can pay `address`.
     ///
     /// §14.6: the payer's wallet reads the request it is handed, and one that
     /// cannot read one recipient's address refuses the whole request. A
     /// recipient whose address this answers false for is reported unpayable
     /// (`bad_address`) and left out of the request, so one participant's
-    /// unreadable `payTo` does not stop a payment to everybody else. The
-    /// default reads every address the protocol admits.
-    fn reads_address(&self, _address: &str) -> bool {
-        true
+    /// unreadable `payTo` does not stop a payment to everybody else.
+    ///
+    /// The default is §8.6 `payable`: a Unified Address with an Orchard
+    /// receiver, which is all a wallet that sends only shielded payments may
+    /// answer true for (§14.6). A wallet that also pays other addresses
+    /// overrides this and says which.
+    fn reads_address(&self, address: &str) -> bool {
+        crate::is_payable_address(address)
     }
 }

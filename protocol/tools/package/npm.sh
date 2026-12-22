@@ -113,7 +113,7 @@ field() { grep -m1 "^$1 = " "$manifest" | cut -d'"' -f2; }
 version="$(field version)"
 description="$(field description)"
 license="$(field license)"
-repository="$(field repository)"
+repository="$(field repository || true)"
 for name in version description license; do
   if [ -z "${!name}" ]; then
     echo "no $name in $manifest" >&2

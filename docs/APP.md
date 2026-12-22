@@ -276,7 +276,7 @@ address … and that the payment is public on chain": no request from this app
 carries a transparent output. While a wallet is paired, the obligation is
 worked out with zeconnect's `check_payee` for that wallet's network and
 `nu63` as splitz_host's `WalletBillHost(readsAddress:)`
-(`BillBook._payable`), together with SPEC §8.6 `payable`
+(`BillBook._whyNotPayable`), together with SPEC §8.6 `payable`
 (`isPayableAddress`): a recipient whose address is transparent, TEX, a
 Unified Address without a shielded receiver (CONNECT §6.2 rule 1), on
 another network (rule 2), carries an Orchard receiver for a wallet without
@@ -290,7 +290,17 @@ no output. zeconnect's core re-checks every address and refuses the whole
 request on a breach; that refusal is shown, and the note written for the
 send is removed, since nothing was sealed (`SendEnded.refused`).
 `ConnectController.requestPayment` refuses a request holding any payee
-without an Orchard receiver before anything is sealed.
+without an Orchard receiver, or on another network than the wallet, before
+anything is sealed, and names that payee when the request has several.
+
+**The words name the cause.** `bad_address` covers three causes, and
+`BillView.unpayable` says which (`BillView.whyBadAddress`). An address that
+is not `payable` is its owner's to change: "ask them for a Unified Address
+with an Orchard receiver". A paired wallet without `nu63`, or on another
+network than the address, is the payer's to change: update it or connect a
+wallet that does. The address is checked first, so an address no wallet
+pays is never put down to the wallet. A settle-up that would carry no output
+is refused with the same words for each person.
 
 **Memo.** Override of SPEC §8.5, "Each output to an address that can receive a
 memo … carries one": the zeconnect request carries no memo (zeconnect
@@ -367,7 +377,7 @@ shown. Nothing is written to the bill.
 
 The rows are worked out under CONNECT §6.2 rules 1 and 2 for
 `BillBook.network` (zeconnect's `check_payee` with `nu63` set,
-`_payableOnNetwork`, and SPEC §8.6 `payable`): a transparent, TEX,
+`_whyNotPayable`, and SPEC §8.6 `payable`): a transparent, TEX,
 Sapling or other-network address, or a Unified Address with no Orchard
 receiver, is reported `bad_address` and
 listed with the people the settle-up cannot carry. `network` is mainnet in
@@ -390,7 +400,7 @@ Before the settle button, the bill screen shows, from `BillView`:
 - that the rate was set by somebody the request pays;
 - every recipient whose address was replaced (`replacedAddresses`);
 - every recipient the request cannot carry, with the reason
-  (`unpayableWords`), who is left out of the request and still owed;
+  (`BillView.unpayable`), who is left out of the request and still owed;
 - every debt paid and awaiting confirmation (`PayerObligation.awaiting`);
 - every recipient paid more than the debts the bill records explain, with
   that part (`Settlement.unexplained`, SPEC §6.3), and, only when negative
@@ -472,11 +482,18 @@ arrived over the pairing the request was sent over (`onRequestStatus`,
 |---|---|---|
 | RequestStatus 0 broadcast, 4 mined | cleared after the records are merged | recorded under its txid, as a broadcast result |
 | RequestStatus 1 declined, 2 not built, 6 unknown | cleared | nothing recorded |
+| the same, or a declined or not-built result, after an answer named a txid for the request | kept as built, not sent, with that txid, which is asked about | nothing recorded |
 | RequestStatus 5 expired | cleared ("expired … it can no longer land", SPEC §14.3) | nothing recorded |
 | RequestStatus 3 built, not sent | kept; its txid kept and asked about | nothing recorded |
 | TxStatus mined | cleared after the records are merged | recorded under its txid |
 | TxStatus expired, or absent | cleared | nothing recorded |
 | TxStatus waiting, unread | kept | nothing recorded |
+
+An answer that names no transaction after one that did contradicts a
+transaction the wallet said it signed (CONNECT §6.4), so nothing is asked for
+again on it: the note, a held swap send (§9) and a direct payment's row all
+stay built, not sent (`BillBook._holdContradicted`, `ConnectController._take`).
+Expired is not a contradiction and clears as above.
 
 TxStatus is decided by splitz_host's `namedSendRefusal`, given the note with
 the built txid (`PendingSend.sentAs`) and the state as `transactionStateOf`
@@ -489,7 +506,8 @@ is mapped by the table above.
 A note is cleared only by:
 
 - a broadcast result, after its records are on the bill (`onResult`);
-- a declined or not-built result for the request the note names (`onResult`; and
+- a declined or not-built result for the request the note names, when no
+  answer named a transaction for it (`onResult`; and
   `clearInterrupted` when that result arrived but the note could not then be
   removed — the answer is kept on the request link, `SendLink.answer`);
 - an answer from the wallet in the table above, over the pairing the request
@@ -679,7 +697,8 @@ added by hand is not looked up: this device's wallet is not theirs.
 
 **Payouts (SPEC §9.1).** Somebody added by hand is paid in one of three
 ways, picked on the new-bill form and on the bill (`PayoutPicker`,
-`askPayout`): a shielded Zcash address (`zec`, also written as `payTo`),
+`askPayout`): a Unified Address with an Orchard receiver (`zec`, also
+written as `payTo`),
 USDC on a chain (`swap`, asset `USDC`), or `cash`. `BillBook.setPayout`
 writes the new payout first and every payout it does not replace after it
 (`rankedPayouts`); `checkedPayout` refuses a `zec` payout with no address, a
@@ -740,24 +759,29 @@ in ZEC or cash instead, and offers nothing else. With one it offers
    that was stored without its request id, or that will not read, reads as
    interrupted; the person clears it ("It was not sent", `clearSwapSend`)
    after checking the wallet. So may they a send over a pairing this device
-   no longer holds, or one the wallet answered broadcast without naming its
-   deposit: no answer can then resolve it. A send waiting on the current
-   pairing, or built and not sent on it, is resolved only by the wallet's
-   answer (`swapSendClearable`).
+   no longer holds, one the wallet named a transaction for and then said it
+   never built or received, or one the wallet answered broadcast without
+   naming its deposit: no answer can then resolve it. A send waiting on the
+   current pairing, or built and not sent on it, is resolved only by the
+   wallet's answer (`swapSendClearable`).
 3. The answer (`BillBook.onSwapResult`): broadcast writes a `swap` payment
-   under the wallet's `reference`, or its deposit address when the
-   reference is empty, followed by `:` and the request id, with the zatoshi
-   asked for, the bill's rate at the send and `swapRecordNote`, and clears
-   the send. A reference the wallet repeats on another request gets its own
-   record; a send already recorded under its id is cleared without another. Declined and not built clear it, so the debt
-   stays owed. Built, not sent keeps it with the deposit the wallet named.
+   under the wallet's `reference`, or its deposit address when the reference
+   is empty, followed by `:` and the request id, with the zatoshi asked for,
+   the bill's rate at the send and `swapRecordNote`, and clears the send. A
+   reference the wallet repeats on another request gets its own record; a
+   send already recorded under its id is cleared without another. Declined
+   and not built clear it, so the debt stays owed, unless the wallet named
+   its transaction before (step 4). Built, not sent keeps it with the
+   deposit the wallet named.
 4. A built-not-sent send is asked about (`checkSwapWithWallet`, CONNECT
    §6.4) over the pairing it went out over, automatically when the wallet
-   answers queries: broadcast or mined records it when the deposit is
-   known; without the deposit it stays held for the person; declined, not
-   built, unknown or expired clear it. A send still waiting for its answer
-   is not asked about automatically: a request still in the mailbox would
-   be answered unknown and then refused (CONNECT §6.4 state 6).
+   answers queries: broadcast or mined records it when the deposit is known;
+   without the deposit it stays held for the person; declined, not built and
+   unknown clear it, unless the wallet named its transaction before (CONNECT
+   §6.4), which leaves it held for the person; expired clears it. A send
+   still waiting for its answer is not asked about automatically: a request
+   still in the mailbox would be answered unknown and then refused (CONNECT
+   §6.4 state 6).
 
 Tests: `test/swap_wallet_test.dart`, through the real core and mailbox.
 
@@ -811,7 +835,12 @@ good (§11.1: an invite is a bearer credential).
 
 **Joining.** "Join a bill" on the bills list (`JoinBillScreen`,
 `BillBook.joinScanned`) takes a code, scanned with the camera or pasted, a
-name and a Unified Address with an Orchard receiver.
+name and, optionally, a Unified Address with an Orchard receiver. `payTo` is
+optional (SPEC §9.1): somebody who joins without one is on the bill, the
+others see "no address on this bill yet" beside what they owe them, and the
+bill tells this person so (`BillView.noWayToBePaid`) until they set an
+address, USDC or cash from "(you)" (below, "This device's own address"). An
+address that is typed is checked as any other (§9).
 The key is stored first (a second, different key for a held bill is
 refused, §9.4), the bill comes from the scan or a pull, and a signed
 `joinBill` with this device's identity key is written unless the fold already

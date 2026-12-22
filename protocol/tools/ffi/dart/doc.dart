@@ -77,7 +77,7 @@ void main(List<String> args) {
       facts(ana, '2026-10-28T19:32:00.000Z', 2),
       billId,
       'Ana',
-      'u1ana',
+      'u1dkexuffyluxzxpxmf57xnr7m29hnregt05cgv7kcfds48qdl7pwz8q6qppqtparrmdykzh88a2x34qmmf0z4znz858pzlsy60utnnevj',
       anaKey,
       const [],
       anaSeed,
@@ -114,7 +114,7 @@ void main(List<String> args) {
       facts(ben, '2026-10-28T19:35:00.000Z', 5),
       billId,
       'Ben',
-      'u1ben',
+      'u13j3q8q8f9hx2nx0w9l52dqksy4png7fgm0lqjh8ahn9enyvz5z9xnwzdcdjmpf756s2y88rnyr9px4f4k9w03sl6fr4vwsqcvg8ggfjx',
       benKey,
       const [],
       benSeed,
@@ -153,7 +153,7 @@ void main(List<String> args) {
       '${settlement.amount} to ${settlement.to}',
     );
   }
-  if (!owed.request.uri!.startsWith('zcash:u1ana'))
+  if (!owed.request.uri!.startsWith('zcash:u1dkexuf'))
     throw StateError(owed.request.uri!);
   if (owed.request.withheldMinorUnits != 0) {
     throw StateError('${owed.request.withheldMinorUnits}');

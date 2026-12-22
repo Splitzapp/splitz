@@ -45,6 +45,11 @@ impl BillHost for Host<'_> {
     fn broadcast(&self, _: &str) -> Sent {
         unreachable!("nothing is sent")
     }
+
+    /// Placeholder addresses stand in for real ones here.
+    fn reads_address(&self, _address: &str) -> bool {
+        true
+    }
 }
 
 /// Ana owes Ben 40.00 EUR, paid in USDC on Base, and Cai 20.00 EUR, paid in

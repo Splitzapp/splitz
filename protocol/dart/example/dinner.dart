@@ -13,9 +13,21 @@ void main() {
     name: 'Zcon7 dinner',
     currency: 'MXN',
     participants: const [
-      Participant(id: 'ana', name: 'Ana', payTo: 'u1ana000000000000000000'),
-      Participant(id: 'ben', name: 'Ben', payTo: 'u1ben000000000000000000'),
-      Participant(id: 'cai', name: 'Cai', payTo: 'u1cai000000000000000000'),
+      Participant(
+          id: 'ana',
+          name: 'Ana',
+          payTo:
+              'u1dkexuffyluxzxpxmf57xnr7m29hnregt05cgv7kcfds48qdl7pwz8q6qppqtparrmdykzh88a2x34qmmf0z4znz858pzlsy60utnnevj'),
+      Participant(
+          id: 'ben',
+          name: 'Ben',
+          payTo:
+              'u13j3q8q8f9hx2nx0w9l52dqksy4png7fgm0lqjh8ahn9enyvz5z9xnwzdcdjmpf756s2y88rnyr9px4f4k9w03sl6fr4vwsqcvg8ggfjx'),
+      Participant(
+          id: 'cai',
+          name: 'Cai',
+          payTo:
+              'u1ddnjsdcpm36r6aq79n3s68shjweksnmwtdltrh046s8m6xcws9ygyawalxx8n6hg6vegk0wh8zjnafxgh6msppjsljvyt0ynece3lvm0'),
     ],
     expenses: const [
       // Ana covered dinner, split evenly.

@@ -354,11 +354,15 @@ void main() {
       expect(await refusal(() => bob.joinScanned(invite, myName: 'Bob', payTo: orchardUa4)), isNull);
     });
 
-    test('a book with no network checks only that an address is there', () async {
+    test('a book with no network takes a payable address of any network, and no other', () async {
       final book = BillBook(storage: InMemoryBillStorage(), secrets: await seeded(), network: null);
       await book.load();
-      expect(await refusal(() => book.createBill(name: 'D', myName: 'Ann', currency: 'USD', people: [('Bob', transparent7)])),
+      expect(await refusal(() => book.createBill(name: 'D', myName: 'Ann', currency: 'USD', people: [('Bob', orchardUa4)])),
           isNull);
+      for (final no in [transparent7, tex9, sapling4]) {
+        expect(await refusal(() => book.createBill(name: 'D', myName: 'Ann', currency: 'USD', people: [('Bob', no)])),
+            words);
+      }
     });
   });
 }

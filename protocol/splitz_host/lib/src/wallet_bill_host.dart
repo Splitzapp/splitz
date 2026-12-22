@@ -4,6 +4,7 @@ library;
 import 'dart:typed_data';
 
 import 'package:splitz_core/host.dart' as splitz;
+import 'package:splitz_core/splitz_core.dart' show isPayableAddress;
 
 import 'wallet.dart';
 
@@ -19,7 +20,7 @@ class WalletBillHost extends splitz.BillHost {
     String? me,
     splitz.SignEntry? sign,
     splitz.VerifyEntry? verify,
-    splitz.ReadsAddress? readsAddress,
+    splitz.ReadsAddress readsAddress = isPayableAddress,
   }) : _me = me,
        _sign = sign,
        _verify = verify,
@@ -29,7 +30,7 @@ class WalletBillHost extends splitz.BillHost {
   final String? _me;
   final splitz.SignEntry? _sign;
   final splitz.VerifyEntry? _verify;
-  final splitz.ReadsAddress? _readsAddress;
+  final splitz.ReadsAddress _readsAddress;
 
   /// The participant id entries are written as: [me] when given, otherwise
   /// the account's own id.
@@ -63,10 +64,12 @@ class WalletBillHost extends splitz.BillHost {
   @override
   splitz.VerifyEntry? get verify => _verify;
 
-  /// This wallet's own reading of an address, when it is narrower than §8.3's
-  /// (§14.6). Null reads every address the protocol admits.
+  /// Which addresses this wallet can pay (§14.6): §8.6 `payable`, a Unified
+  /// Address with an Orchard receiver, unless the wallet gave a reader of its
+  /// own. One that also pays transparent or Sapling addresses gives one that
+  /// says so.
   @override
-  splitz.ReadsAddress? get readsAddress => _readsAddress;
+  splitz.ReadsAddress get readsAddress => _readsAddress;
 }
 
 /// Maps the wallet's four send phases onto the protocol's three.

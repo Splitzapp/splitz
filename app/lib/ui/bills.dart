@@ -648,6 +648,12 @@ class _BillScreenState extends State<BillScreen> with BillActions {
                     ),
                 ],
               ),
+              if (v.noWayToBePaid)
+                const Note(
+                  'You have no way to be paid on this bill. Tap your name to '
+                  'add an address, or to be paid in cash or USDC.',
+                  textKey: Key('noWayToBePaid'),
+                ),
               if (v.bill.expenses.isEmpty) ...[
                 const SectionLabel('Expenses'),
                 const Padding(

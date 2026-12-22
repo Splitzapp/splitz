@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- `BillHost.readsAddress` defaults to `isPayableAddress` (§14.6): an
+  obligation carries only recipients with a Unified Address that has an
+  Orchard receiver, and reports the rest `bad_address`. A host whose wallet
+  also pays other addresses overrides it.
+
 ## 1.0.0 — 2026-09-19
 
 First release, and wire format version 1.

@@ -9,6 +9,12 @@ use splitz_ffi::{
     ReviewRule, SplitzError,
 };
 
+/// Unified Addresses with an Orchard receiver (§8.6 `payable`), of
+/// `vectors/address.json`.
+const ANA_ADDRESS: &str = "u1dkexuffyluxzxpxmf57xnr7m29hnregt05cgv7kcfds48qdl7pwz8q6qppqtparrmdykzh88a2x34qmmf0z4znz858pzlsy60utnnevj";
+const BEN_ADDRESS: &str = "u13j3q8q8f9hx2nx0w9l52dqksy4png7fgm0lqjh8ahn9enyvz5z9xnwzdcdjmpf756s2y88rnyr9px4f4k9w03sl6fr4vwsqcvg8ggfjx";
+const CAL_ADDRESS: &str = "u1ddnjsdcpm36r6aq79n3s68shjweksnmwtdltrh046s8m6xcws9ygyawalxx8n6hg6vegk0wh8zjnafxgh6msppjsljvyt0ynece3lvm0";
+
 struct Device {
     seed: String,
     key: String,
@@ -36,6 +42,7 @@ impl Device {
             me: self.me.clone(),
             now: format!("2026-10-28T{:02}:{:02}:00.000Z", total / 60, total % 60),
             nonce: vec![self.seed.as_bytes()[0]; 16],
+            pays_every_address: None,
         }
     }
 }
@@ -99,8 +106,8 @@ fn bill(cal_payouts: Vec<Payout>) -> (Device, String, Vec<String>) {
     };
     let entries = vec![
         create.clone(),
-        join(&ana, "Ana", Some("u1ana"), vec![]),
-        join(&ben, "Ben", Some("u1ben"), vec![]),
+        join(&ana, "Ana", Some(ANA_ADDRESS), vec![]),
+        join(&ben, "Ben", Some(BEN_ADDRESS), vec![]),
         join(&cal, "Cal", None, cal_payouts),
         expense(&ana, "x1", 9000, [&ana.me, &ben.me]),
         expense(&cal, "x2", 3000, [&ben.me, &cal.me]),
@@ -122,7 +129,7 @@ fn bill(cal_payouts: Vec<Payout>) -> (Device, String, Vec<String>) {
 fn full_screen() -> Vec<String> {
     vec![
         "Pay Ana 0.015 ZEC".into(),
-        "to u1ana".into(),
+        format!("to {ANA_ADDRESS}"),
         "at 3000.00 EUR per ZEC, set by Ana".into(),
         "Not in this payment: Cal — has not published an address".into(),
     ]
@@ -180,7 +187,7 @@ fn a_screen_that_shows_every_fact_passes_and_one_missing_is_named() {
         vec![ReviewFinding {
             rule: ReviewRule::Output,
             fact: "the address Ana is paid at".into(),
-            expected: "u1ana".into(),
+            expected: ANA_ADDRESS.into(),
         }]
     );
 
@@ -259,7 +266,8 @@ fn a_recipient_paid_by_a_lower_preference_is_checked() {
         asset: None,
         chain: None,
     };
-    let (ben, bill_id, entries) = bill(vec![payout("cash", None), payout("zec", Some("u1cal"))]);
+    let (ben, bill_id, entries) =
+        bill(vec![payout("cash", None), payout("zec", Some(CAL_ADDRESS))]);
     let cal = participant_id_for_key(
         identity_key_from_seed(splitz_host::base64url_encode(&[40; 32])).unwrap(),
     )
@@ -289,9 +297,9 @@ fn a_recipient_paid_by_a_lower_preference_is_checked() {
 
     let screen: Vec<String> = [
         "Pay Ana 0.015 ZEC",
-        "to u1ana",
+        &format!("to {ANA_ADDRESS}"),
         "Pay Cal 0.005 ZEC — by their second choice",
-        "to u1cal",
+        &format!("to {CAL_ADDRESS}"),
         "at 3000.00 EUR per ZEC, set by Ana",
     ]
     .map(str::to_owned)

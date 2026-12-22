@@ -46,6 +46,11 @@ impl BillHost for Host<'_> {
     fn broadcast(&self, _: &str) -> Sent {
         unreachable!("nothing is sent")
     }
+
+    /// Placeholder addresses stand in for real ones here.
+    fn reads_address(&self, _address: &str) -> bool {
+        true
+    }
 }
 
 struct Built {

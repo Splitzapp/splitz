@@ -26,6 +26,13 @@ pub struct HostFacts {
     /// ignored and fewer is a refusal. Two bills opened in one second by one
     /// person are one bill when this can be guessed.
     pub nonce: Vec<u8>,
+    /// Which addresses this wallet can pay (§14.6). Absent, the default, and
+    /// false are §8.6 `payable`: a Unified Address with an Orchard receiver, and
+    /// anybody else is reported unpayable with `bad_address`. True only for a
+    /// wallet that also pays transparent and Sapling addresses: every address
+    /// §8.3 admits is then carried.
+    #[uniffi(default = None)]
+    pub pays_every_address: Option<bool>,
 }
 
 /// A `BillHost` over facts rather than callbacks.
@@ -63,5 +70,9 @@ impl BillHost for FactHost<'_> {
 
     fn verifier(&self) -> Option<VerifyEntry<'_>> {
         self.verify
+    }
+
+    fn reads_address(&self, address: &str) -> bool {
+        self.facts.pays_every_address == Some(true) || splitz_core::is_payable_address(address)
     }
 }

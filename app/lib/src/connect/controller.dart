@@ -9,6 +9,7 @@ import 'dart:math';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:splitz_core/splitz_core.dart' show isPayableAddress;
+import 'package:splitz_host/splitz_host.dart' show shortForm;
 
 import '../ffi/zeconnect_ffi.dart';
 import 'mailbox.dart';
@@ -411,6 +412,11 @@ class ConnectController extends ChangeNotifier {
   Future<void> Function(RequestStatusAnswer answer, String sessionId)?
       onRequestStatus;
 
+  /// The transaction a wallet answer named for a request of this app, as the
+  /// app's records keep it: a request restored after a restart carries none of
+  /// its own. Null when none was named.
+  Uint8List? Function(Uint8List requestId)? namedTxid;
+
   /// Told of every transaction status answer (CONNECT §6.5), as
   /// [onRequestStatus].
   Future<void> Function(TxStatusAnswer answer, String sessionId)? onTxStatus;
@@ -562,11 +568,13 @@ class ConnectController extends ChangeNotifier {
               r = TrackedRequest(id, const []);
               requests.add(r);
             }
-            r
-              ..state = _unsent(id) == null
+            r.code = requestCodeOf(id);
+            // One the wallet named a transaction for keeps what it said.
+            if (r.txid == null) {
+              r.state = _unsent(id) == null
                   ? RequestPhase.waiting
-                  : RequestPhase.sendFailed
-              ..code = requestCodeOf(id);
+                  : RequestPhase.sendFailed;
+            }
           }
         }
       }
@@ -1006,6 +1014,21 @@ class ConnectController extends ChangeNotifier {
 
   // ------------------------------------------------------------- payments
 
+  /// Why [address] itself cannot be paid by the paired wallet: it is not
+  /// §8.6 `payable` (ZIP 219), or is on another network. Null when it can,
+  /// and when only the wallet stands in the way, which the core answers.
+  String? _payeeRefusal(String address) {
+    if (!isPayableAddress(address)) return notPayableWords;
+    final w = wallet;
+    if (w == null) return null;
+    try {
+      checkPayee(address, w.network, true);
+      return null;
+    } on ConnectErrorException catch (e) {
+      return describeConnectError(e);
+    }
+  }
+
   /// Sends one request paying every payee in one transaction. A refusal by
   /// the core (unshielded address, undeclared multi-recipient, more payments
   /// than the wallet's `max_payments`, amount) leaves nothing sent and comes
@@ -1021,10 +1044,15 @@ class ConnectController extends ChangeNotifier {
   }) async {
     final s = _session;
     if (s == null) return 'No wallet is paired.';
-    // §8.6 `payable` (ZIP 219): a Sapling-only payee refuses the whole
-    // request before anything is sealed, whatever the core allows.
-    for (final p in payments) {
-      if (!isPayableAddress(p.address)) return notPayableWords;
+    // One payee who cannot be paid refuses the whole request before anything
+    // is sealed, and is named when there are several.
+    for (final (i, p) in payments.indexed) {
+      final why = _payeeRefusal(p.address);
+      if (why == null) continue;
+      if (payments.length == 1) return why;
+      final label = p.label;
+      final who = label != null && label.isNotEmpty ? label : shortForm(p.address);
+      return 'Payee ${i + 1} ($who): $why';
     }
     final before = s.toBytes().bytes;
     final RequestSent sent;
@@ -1246,9 +1274,10 @@ class ConnectController extends ChangeNotifier {
   /// Shows requests kept from earlier runs (BillBook's direct payments).
   /// One already tracked with its payments is left as it is. One tracked
   /// without them (restored pending from the session, or first seen in a
-  /// wallet answer) keeps its state, txid and reason and takes the kept
-  /// payments and time. Any other is added as kept. Newest first; requests
-  /// with no time keep their order after the rest.
+  /// wallet answer) takes the kept payments and time and keeps its state,
+  /// txid and reason, except that a transaction only the kept record names
+  /// stands, with the state kept beside it. Any other is added as kept.
+  /// Newest first; requests with no time keep their order after the rest.
   void showPast(Iterable<TrackedRequest> past) {
     for (final p in past) {
       final i = requests.indexWhere((x) => listEquals(x.id, p.id));
@@ -1258,10 +1287,11 @@ class ConnectController extends ChangeNotifier {
       }
       final now = requests[i];
       if (now.payments.isNotEmpty || now.swap != null) continue;
+      final said = now.txid == null && p.txid != null ? p : now;
       requests[i] = TrackedRequest(p.id, p.payments)
-        ..state = now.state
-        ..txid = now.txid
-        ..reason = now.reason
+        ..state = said.state
+        ..txid = said.txid
+        ..reason = said.reason
         ..code = now.code ?? p.code
         ..sentAt = p.sentAt;
     }
@@ -1654,6 +1684,26 @@ class ConnectController extends ChangeNotifier {
         reason: res.reason,
       ));
 
+  /// Moves [r] to what the wallet says of it now ([said], naming [txid] when
+  /// it gave one). Once the wallet named a transaction for a request, a later
+  /// declined, not built or never received contradicts it: the request is
+  /// held as built, not sent, with the transaction it named (CONNECT §6.4).
+  /// Expired is no contradiction.
+  void _take(TrackedRequest r, RequestPhase said, Uint8List? txid) {
+    final before = r.txid ?? namedTxid?.call(r.id);
+    final retracts = before != null &&
+        const {
+          RequestPhase.declined,
+          RequestPhase.notBuilt,
+          RequestPhase.neverReceived,
+        }.contains(said);
+    r
+      ..state = retracts ? RequestPhase.builtUnsent : said
+      ..txid = txid ?? before;
+  }
+
+  static Uint8List? _named(Uint8List txid) => txid.any((b) => b != 0) ? txid : null;
+
   void _applyResult(PaymentResult res) {
     var r = _tracked(res.requestId);
     if (r == null) {
@@ -1661,38 +1711,37 @@ class ConnectController extends ChangeNotifier {
         ..code = requestCodeOf(res.requestId);
       requests.insert(0, r);
     }
-    r.state = switch (res.status) {
-      ResultStatus.broadcast => RequestPhase.broadcast,
-      ResultStatus.declined => RequestPhase.declined,
-      ResultStatus.notBuilt => RequestPhase.notBuilt,
-      ResultStatus.builtUnsent => RequestPhase.builtUnsent,
-    };
-    r.txid = switch (res.status) {
-      ResultStatus.broadcast => res.txid,
-      ResultStatus.builtUnsent when res.txid.any((b) => b != 0) => res.txid,
-      _ => null,
-    };
+    _take(
+      r,
+      switch (res.status) {
+        ResultStatus.broadcast => RequestPhase.broadcast,
+        ResultStatus.declined => RequestPhase.declined,
+        ResultStatus.notBuilt => RequestPhase.notBuilt,
+        ResultStatus.builtUnsent => RequestPhase.builtUnsent,
+      },
+      _named(res.txid),
+    );
     r.reason = res.reason;
   }
 
   /// A request this pairing tracks takes the state the wallet's record
-  /// gives it (CONNECT §6.4). Requests from an earlier pairing are not
-  /// tracked here, so none of them is changed.
+  /// gives it (CONNECT §6.4, [_take]). Requests from an earlier pairing are
+  /// not tracked here, so none of them is changed.
   void _applyRequestStatus(RequestStatusAnswer a) {
     final r = _tracked(a.requestId);
     if (r == null) return;
-    final txid = a.txid.any((b) => b != 0) ? a.txid : null;
-    final (state, kept) = switch (a.state) {
-      RequestState.broadcast || RequestState.mined => (RequestPhase.broadcast, txid),
-      RequestState.declined => (RequestPhase.declined, null),
-      RequestState.notBuilt => (RequestPhase.notBuilt, null),
-      RequestState.builtUnsent => (RequestPhase.builtUnsent, txid),
-      RequestState.expired => (RequestPhase.expired, txid),
-      RequestState.unknown => (RequestPhase.neverReceived, null),
-    };
-    r
-      ..state = state
-      ..txid = kept;
+    _take(
+      r,
+      switch (a.state) {
+        RequestState.broadcast || RequestState.mined => RequestPhase.broadcast,
+        RequestState.declined => RequestPhase.declined,
+        RequestState.notBuilt => RequestPhase.notBuilt,
+        RequestState.builtUnsent => RequestPhase.builtUnsent,
+        RequestState.expired => RequestPhase.expired,
+        RequestState.unknown => RequestPhase.neverReceived,
+      },
+      _named(a.txid),
+    );
   }
 
   /// Set by [dispose]: a poll still waiting on the mailbox fetches no further

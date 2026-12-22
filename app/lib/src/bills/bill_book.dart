@@ -54,13 +54,33 @@ const notPayableHereWords =
     'Sapling addresses cannot be paid since NU8.';
 
 /// The screen's words for each §8.5 reason a recipient cannot be paid.
+/// `bad_address` is about the address itself; when the paired wallet or the
+/// network is why, the words are [walletWithoutNu63Words],
+/// [walletNetworkWords] or [otherNetworkWords].
 const unpayableWords = {
-  'no_address': 'no address to pay',
+  'no_address': 'no address on this bill yet',
   'bad_address':
       'an address that cannot be paid; ask them for a Unified Address with an Orchard receiver',
   'payout_not_zec': 'asks to be paid other than in ZEC',
   'unpriceable': 'too large to price in one request',
 };
+
+/// Why nobody with an Orchard receiver can be paid by a paired wallet that
+/// did not declare `nu63` (CONNECT §6.2 rule 7).
+const walletWithoutNu63Words =
+    'your wallet has not said it pays Orchard addresses; update it or '
+    'connect a wallet that does';
+
+/// Why a payable address is not paid by a wallet on another network (CONNECT
+/// §6.2 rule 2).
+const walletNetworkWords =
+    'your wallet is on a different Zcash network than their address; connect '
+    'a wallet on that network';
+
+/// [walletNetworkWords] while no wallet is paired.
+const otherNetworkWords =
+    'their address is on a different Zcash network than this app uses; '
+    'connect a wallet on that network';
 
 /// The screen's words that a pay-to address was replaced (§10.3).
 const replacedWords = 'address was replaced';
@@ -71,6 +91,12 @@ const unexplainedWords = 'more than any debt the bill records explains';
 
 /// The screen's words for a figure a payment record does not carry.
 const notStatedWords = 'not stated';
+
+/// Shown when the wallet named a transaction for a request and later says it
+/// was declined, not built or never received (CONNECT §6.4).
+const contradictedWords =
+    'The wallet built a transaction for this and now says it did not. It may '
+    'still go through: check your wallet before you pay again.';
 
 /// What the wallet answered for a linked request, when its answer leaves the
 /// send note in place or arrived before the note could be cleared
@@ -570,11 +596,21 @@ class SwapSend {
     asset: asset, chain: chain, recipient: recipient, at: at,
     requestId: requestId, session: session, code: code,
     answer: WalletAnswer.builtUnsent,
-    txid: r.txid.any((b) => b != 0) ? hexOf(r.txid) : null,
+    txid: r.txid.any((b) => b != 0) ? hexOf(r.txid) : txid,
     provider: r.provider,
     depositAddress: r.depositAddress,
     depositMemo: r.depositMemo,
     reference: r.reference,
+  );
+
+  /// This send with [txid], the transaction a status answer named for it.
+  SwapSend named(String txid) => SwapSend(
+    billId: billId, to: to, minor: minor, zatoshi: zatoshi, rate: rate,
+    asset: asset, chain: chain, recipient: recipient, at: at,
+    requestId: requestId, session: session, code: code,
+    answer: answer, txid: txid, provider: provider,
+    depositAddress: depositAddress, depositMemo: depositMemo,
+    reference: reference,
   );
 
   String encode() => jsonEncode({
@@ -688,6 +724,7 @@ class BillView {
     required this.pending,
     required this.live,
     required this.toConfirm,
+    this.whyBadAddress = const {},
     this.perRequest,
     this.run,
     this.requestCode,
@@ -715,6 +752,10 @@ class BillView {
   /// (`awaitingConfirmationFor`): those to its own participant, and, on a
   /// bill it created, those to somebody added by hand (SPEC §14.11).
   final List<PayeeLine> toConfirm;
+
+  /// Why each recipient reported `bad_address` cannot be paid, in words, by
+  /// participant id: their address, or the paired wallet.
+  final Map<String, String> whyBadAddress;
 
   /// The most payments one request to the paired wallet carries
   /// ([paymentsPerRequest]), or null for no limit.
@@ -744,6 +785,14 @@ class BillView {
   ];
 
   protocol.Bill get bill => folded.bill;
+
+  /// Whether this device's participant is on the bill and has declared no
+  /// way to be paid (§9.1, `laneFor`).
+  bool get noWayToBePaid {
+    final mine = bill.participant(me);
+    return mine != null && splitz.laneFor(mine) == splitz.SettleLane.none;
+  }
+
   String get currency => bill.currency;
   protocol.ExchangeRate? get rate => bill.rate;
   bool get closed => folded.closed;
@@ -834,13 +883,13 @@ class BillView {
         );
 
   /// Every recipient the request cannot carry, by name, with the reason in
-  /// [unpayableWords] (§8.5).
+  /// words ([whyBadAddress], else [unpayableWords]; §8.5).
   /// A recipient whose first payout is a swap or cash has a row of its own
   /// ([swapsToPay], [cashToPay]) and is not listed here.
   List<(String, String)> get unpayable => [
     for (final u in owed?.unpayable ?? const <protocol.Unpayable>[])
       if (_otherLane(u) == null)
-        (nameOf(u.id), unpayableWords[u.reason] ?? u.reason),
+        (nameOf(u.id), whyBadAddress[u.id] ?? unpayableWords[u.reason] ?? u.reason),
   ];
 
   /// The lane [u] settles in when it is `payout_not_zec` and the recipient's
@@ -1009,7 +1058,7 @@ class BillBook extends ChangeNotifier {
   /// screen shows before a wallet is connected, which reads shielded
   /// receivers on this network only (CONNECT §6.2 rules 1 and 2). A
   /// settle-up is sent only through a paired wallet, under its rules
-  /// ([_payable]). Null: nothing but an address's presence is checked.
+  /// ([_whyNotPayable]). Null: an address of any network is taken.
   final Network? network;
 
   void _pricesChanged() {
@@ -1163,7 +1212,7 @@ class BillBook extends ChangeNotifier {
 
   /// The paired wallet's declaration, whose network and `nu63` decide which
   /// addresses a request can carry (CONNECT §6.2 rules 1, 2, 7). Null while
-  /// no wallet is paired: every address the protocol admits is read.
+  /// no wallet is paired: [network] then decides.
   WalletHello? _rules;
 
   ConnectController? _connect;
@@ -1177,11 +1226,7 @@ class BillBook extends ChangeNotifier {
     me: _me,
     sign: _signer.signerFor(_seed!),
     verify: verify,
-    readsAddress: _rules != null
-        ? _payable
-        : network == null
-        ? null
-        : _payableOnNetwork,
+    readsAddress: (address) => _whyNotPayable(address) == null,
   );
 
   /// [billId]'s log with signatures checked (§10.7), as [_fold] reads it:
@@ -1208,33 +1253,40 @@ class BillBook extends ChangeNotifier {
     return (log, answered);
   }
 
-  /// CONNECT §6.2 rules 1 and 2 for [network], and an Orchard receiver
-  /// (§8.6 `payable`, ZIP 219): what the bill screen shows as payable before
-  /// a wallet is paired.
-  bool _payableOnNetwork(String address) {
-    if (!protocol.isPayableAddress(address)) return false;
+  /// Why [address] cannot be paid, in words, or null when it can.
+  ///
+  /// The address comes first: without an Orchard receiver (§8.6 `payable`,
+  /// ZIP 219) no wallet pays it, and its owner has to give another. Then
+  /// zeconnect's `check_payee` for the paired wallet: its network, and
+  /// Orchard only when it declared `nu63` (CONNECT §6.2 rules 1, 2 and 7).
+  /// While none is paired, [network] stands for the wallet's.
+  String? _whyNotPayable(String address) {
+    if (!protocol.isPayableAddress(address)) return unpayableWords['bad_address'];
+    final w = _rules;
+    final net = w?.network ?? network;
+    if (net == null) return null;
     try {
-      checkPayee(address, network!, true);
-      return true;
+      checkPayee(address, net, w?.nu63 ?? true);
+      return null;
+    } on ConnectErrorExceptionOrchardNeedsNu63 {
+      return walletWithoutNu63Words;
+    } on ConnectErrorExceptionWrongNetwork {
+      return w == null ? otherNetworkWords : walletNetworkWords;
     } on ConnectErrorException {
-      return false;
+      return unpayableWords['bad_address'];
     }
   }
 
-  /// zeconnect's `check_payee` for the paired wallet: the address is
-  /// shielded, on its network, and Orchard only when it declared `nu63`;
-  /// and it carries an Orchard receiver (§8.6 `payable`, ZIP 219), so a
-  /// Sapling-only payee is reported unpayable and the rest are carried.
-  bool _payable(String address) {
-    final w = _rules!;
-    if (!protocol.isPayableAddress(address)) return false;
-    try {
-      checkPayee(address, w.network, w.nu63);
-      return true;
-    } on ConnectErrorException {
-      return false;
-    }
-  }
+  /// [_whyNotPayable] for each recipient of [owed] reported `bad_address`,
+  /// by participant id.
+  Map<String, String> _whyBadAddress(
+    splitz.PayerObligation? owed,
+    protocol.Bill bill,
+  ) => {
+    for (final u in owed?.unpayable ?? const <protocol.Unpayable>[])
+      if (u.reason == 'bad_address')
+        u.id: ?_whyNotPayable(bill.participant(u.id)?.publishedAddress ?? ''),
+  };
 
   /// Takes [connect]'s answers and its paired wallet's rules: results,
   /// status answers, and a pairing change, which re-reads every bill.
@@ -1244,8 +1296,23 @@ class BillBook extends ChangeNotifier {
     connect.onSwapResult = onSwapResult;
     connect.onRequestStatus = onRequestStatus;
     connect.onTxStatus = onTxStatus;
+    connect.namedTxid = _namedTxid;
     connect.addListener(() => _useRules(connect.wallet));
     _useRules(connect.wallet);
+  }
+
+  /// The transaction a wallet answer named for [requestId], among the sends
+  /// this device holds.
+  Uint8List? _namedTxid(Uint8List requestId) {
+    final id = hexOf(requestId);
+    final txid = [
+      for (final l in _links.values)
+        if (l.requestId == id) l.txid,
+      for (final s in _swapSends.values)
+        if (s?.requestId == id) s?.txid,
+      _direct[id]?.txid,
+    ].nonNulls.firstOrNull;
+    return txid == null ? null : bytesOfHex(txid);
   }
 
   void _useRules(WalletHello? w) {
@@ -1540,7 +1607,9 @@ class BillBook extends ChangeNotifier {
     final pending = await _sends.of(id);
     final link = _links[id];
     final run = _runs[id];
+    final owed = splitz.obligationFor(_host, folded);
     return BillView(
+      whyBadAddress: _whyBadAddress(owed, bill),
       perRequest: paymentsPerRequest(_rules),
       run: pending != null && run != null && run.at == pending.at ? run : null,
       requestCode: pending != null && link != null && link.names(pending)
@@ -1562,7 +1631,7 @@ class BillBook extends ChangeNotifier {
         for (final s in protocol.settleBill(bill).settlements)
           DebtLine(name(s.from), name(s.to), s.amount),
       ],
-      owed: splitz.obligationFor(_host, folded),
+      owed: owed,
       pending: pending,
       live: prices?.of(bill.currency),
       toConfirm: [
@@ -2030,7 +2099,7 @@ class BillBook extends ChangeNotifier {
   /// else this book's (CONNECT §6.2 rules 1 and 2, `checkPayee`).
   /// An Orchard receiver is taken whatever the paired wallet declared: rule
   /// 7 limits what a wallet pays, not where somebody may be paid. With
-  /// neither network nothing more is checked.
+  /// neither network, an address of any network is taken.
   protocol.Payout _enteredPayout(protocol.Payout payout) {
     final p = checkedPayout(payout);
     if (p.type == 'zec') _checkShielded(p.address!);
@@ -2038,14 +2107,14 @@ class BillBook extends ChangeNotifier {
   }
 
   void _checkShielded(String address) {
+    if (!protocol.isPayableAddress(address)) {
+      throw const BillRefusal(notPayableHereWords);
+    }
     final net = _rules?.network ?? network;
     if (net == null) return;
     try {
       checkPayee(address, net, true);
     } on ConnectErrorException {
-      throw const BillRefusal(notPayableHereWords);
-    }
-    if (!protocol.isPayableAddress(address)) {
       throw const BillRefusal(notPayableHereWords);
     }
   }
@@ -2348,8 +2417,9 @@ class BillBook extends ChangeNotifier {
   /// Broadcast records one `swap` payment (§9.2) under the provider's
   /// reference, stating the zatoshi sent and the bill's rate at the send,
   /// and clears the send: a claim until the payee confirms (§10.5). Declined and not built clear it, so the debt
-  /// stays owed. Built, not sent keeps it, with the deposit the wallet
-  /// named: that deposit may still land.
+  /// stays owed, unless the wallet named its transaction before (CONNECT
+  /// §6.4). Built, not sent keeps it, with the deposit the wallet named: that
+  /// deposit may still land.
   Future<void> onSwapResult(SwapPaymentResult result) async {
     final found = _swapSendFor(hexOf(result.requestId));
     if (found == null) return;
@@ -2357,6 +2427,10 @@ class BillBook extends ChangeNotifier {
     switch (result.status) {
       case ResultStatus.broadcast:
         await _recordSwapSend(send.answered(result));
+      case ResultStatus.declined || ResultStatus.notBuilt
+          when send.txid != null:
+        _swapLost.add(send.requestId!);
+        _heard[billId] = contradictedWords;
       case ResultStatus.declined:
       case ResultStatus.notBuilt:
         await _dropSwapSend(billId);
@@ -2410,7 +2484,8 @@ class BillBook extends ChangeNotifier {
   /// ([clearSwapSend]): only when no wallet answer can still resolve it
   /// (docs/APP.md §9 step 2). That is a send whose record will not read, one
   /// interrupted before its request was sealed, one the wallet said it
-  /// broadcast without naming its deposit, one sent over a pairing this
+  /// broadcast without naming its deposit, one it named a transaction for
+  /// and then said it never built or received, one sent over a pairing this
   /// device no longer holds, or one sealed by a session state that was not
   /// saved before the app stopped, which the current pairing never sent. A
   /// send waiting on the current pairing, or built and not sent on it, is
@@ -2425,7 +2500,9 @@ class BillBook extends ChangeNotifier {
     return _connect?.sentRequest(bytesOfHex(s.requestId!)) == false;
   }
 
-  /// Request ids whose wallet answer said broadcast without the deposit.
+  /// Request ids no wallet answer can resolve: said broadcast without the
+  /// deposit, or declined, not built or never received after a transaction
+  /// was named.
   final Set<String> _swapLost = {};
 
   /// Clears [billId]'s held swap send on the person's word that the wallet
@@ -2525,10 +2602,17 @@ class BillBook extends ChangeNotifier {
     // out and why.
     final uri = owed.uri;
     if (uri == null || owed.request.payments.isEmpty) {
-      final names = owed.unpayable.map(
-        (u) => folded.bill.displayNameOf(u.id, creatorId: folded.creatorId),
-      );
-      return 'No address that can be paid for ${names.join(', ')}.';
+      final why = _whyBadAddress(owed, folded.bill);
+      final names = <String, List<String>>{};
+      for (final u in owed.unpayable) {
+        names
+            .putIfAbsent(why[u.id] ?? unpayableWords[u.reason] ?? u.reason, () => [])
+            .add(folded.bill.displayNameOf(u.id, creatorId: folded.creatorId));
+      }
+      return [
+        for (final MapEntry(key: words, value: who) in names.entries)
+          'Cannot pay ${who.join(', ')}: $words.',
+      ].join(' ');
     }
     // A later request of a run is sent only while the bill asks for exactly
     // the payments the person reviewed and the earlier requests left.
@@ -2692,9 +2776,10 @@ class BillBook extends ChangeNotifier {
   /// note, and sends the next request of a settle-up paid in several
   /// ([settleUp]).
   /// Declined and not built clear the note and record nothing, so the debt
-  /// stays owed. Built, not sent records nothing and keeps the note: that
-  /// transaction may still land (§14.3). The answer is kept on the link
-  /// either way, with the built transaction's id when the wallet gave one,
+  /// stays owed, unless the wallet named a transaction for the request
+  /// before ([_holdContradicted]). Built, not sent records nothing and keeps
+  /// the note: that transaction may still land (§14.3). The answer is kept on
+  /// the link either way, with the built transaction's id when the wallet gave one,
   /// so a restart reads it.
   Future<void> onResult(PaymentResult result) async {
     await _keepDirectState(result.requestId);
@@ -2717,7 +2802,9 @@ class BillBook extends ChangeNotifier {
         }
       case ResultStatus.declined:
       case ResultStatus.notBuilt:
-        if (ours) {
+        if (ours && link.txid != null) {
+          await _holdContradicted(billId, link);
+        } else if (ours) {
           await _clearNote(
             billId,
             link,
@@ -2807,6 +2894,27 @@ class BillBook extends ChangeNotifier {
     await _endRun(billId);
   }
 
+  /// Holds [link]'s send as built, not sent, when the wallet answers that it
+  /// was declined, not built or never received after naming a transaction for
+  /// it: that transaction may still land, so the payment is not asked for
+  /// again (CONNECT §6.4). The transaction is asked about; expired, or absent
+  /// from the wallet's history, clears the send ([onTxStatus]).
+  Future<void> _holdContradicted(String billId, SendLink link) async {
+    final kept = link.answered(WalletAnswer.builtUnsent);
+    await _keepLink(billId, kept);
+    _heard[billId] = contradictedWords;
+    await _askBuilt(kept);
+  }
+
+  /// Asks the paired wallet where the built transaction [link] names stands,
+  /// when the request went out over the pairing held now.
+  Future<void> _askBuilt(SendLink link) async {
+    final c = _connect;
+    if (link.txid != null && c != null && link.sentOver(c.sessionId)) {
+      await c.queryTxStatus([bytesOfHex(link.txid!)]);
+    }
+  }
+
   Future<void> _rememberSent(String txid, String? session) async {
     final id = splitz.txidKey(txid);
     if (session == null) return;
@@ -2826,7 +2934,8 @@ class BillBook extends ChangeNotifier {
   ///   and the note cleared, as a broadcast result is;
   /// - declined, not built, or unknown: nothing was signed, or the wallet
   ///   never received the request and now never will (§6.4 state 6); the
-  ///   note is cleared;
+  ///   note is cleared, unless the wallet named a transaction for the
+  ///   request before ([_holdContradicted]);
   /// - expired: "expired … it can no longer land" (SPEC §14.3); cleared,
   ///   as `namedSendRefusal` answers for an expired transaction;
   /// - built, not sent: kept, with the txid when given, and that
@@ -2852,6 +2961,11 @@ class BillBook extends ChangeNotifier {
       case RequestState.mined:
         if (txid == null) return;
         await _recordAndClear(billId, link, note, txid);
+      case RequestState.declined ||
+            RequestState.notBuilt ||
+            RequestState.unknown
+          when link.txid != null:
+        await _holdContradicted(billId, link);
       case RequestState.declined:
         await _clearNote(billId, link, note, WalletAnswer.declined);
       case RequestState.notBuilt:
@@ -2872,10 +2986,7 @@ class BillBook extends ChangeNotifier {
         await _keepLink(billId, kept);
         _heard[billId] =
             'The wallet says it built this payment and has not sent it.';
-        final c = _connect;
-        if (kept.txid != null && c != null && kept.sentOver(c.sessionId)) {
-          await c.queryTxStatus([bytesOfHex(kept.txid!)]);
-        }
+        await _askBuilt(kept);
     }
     await refresh();
   }
@@ -2884,7 +2995,10 @@ class BillBook extends ChangeNotifier {
   /// over the pairing it went out over. Broadcast or mined records it when
   /// the wallet already named its deposit; without the deposit there is no
   /// reference to record, so it stays held for a person. Declined, not
-  /// built, unknown or expired clear it; built, not sent keeps it.
+  /// built and unknown clear it, unless the wallet named its transaction
+  /// before (CONNECT §6.4): it is then held until the person, having checked
+  /// their wallet, clears it ([swapSendClearable]). Expired clears it; built,
+  /// not sent keeps it.
   Future<void> _onSwapStatus(
     String billId,
     SwapSend send,
@@ -2892,17 +3006,25 @@ class BillBook extends ChangeNotifier {
     String sessionId,
   ) async {
     if (send.session == null || send.session != sessionId) return;
+    final named = _nonZero(answer.txid) ? send.named(hexOf(answer.txid)) : send;
     switch (answer.state) {
       case RequestState.broadcast:
       case RequestState.mined:
         if (send.paymentReference != null && send.depositAddress != null) {
           await _recordSwapSend(send);
         } else {
+          await _keepSwapSend(named);
           _swapLost.add(send.requestId!);
           _heard[billId] = 'The wallet says it sent this swap\'s deposit but '
               'its answer, with where the deposit went, was lost. Check the '
               'swap in your wallet.';
         }
+      case RequestState.declined ||
+            RequestState.notBuilt ||
+            RequestState.unknown
+          when send.txid != null:
+        _swapLost.add(send.requestId!);
+        _heard[billId] = contradictedWords;
       case RequestState.declined:
       case RequestState.notBuilt:
       case RequestState.unknown:
@@ -2910,6 +3032,8 @@ class BillBook extends ChangeNotifier {
         await _dropSwapSend(billId);
         _heard.remove(billId);
       case RequestState.builtUnsent:
+        await _keepSwapSend(named);
+        _swapLost.remove(send.requestId);
         _heard[billId] = 'The wallet says it built this swap\'s deposit and '
             'has not sent it.';
     }
@@ -3272,7 +3396,12 @@ class BillBook extends ChangeNotifier {
   });
 
   /// Joins the bill [text] carries, a `splitz1:` scan or an invite, as
-  /// [myName], paid at the shielded address [payTo]. Returns the bill id.
+  /// [myName], paid at [payTo] when one is given. Returns the bill id.
+  ///
+  /// `payTo` is optional (§9.1): somebody who joins without one is shown to
+  /// the others as having no address on the bill, and sets how they are paid
+  /// later ([setPayout]). One that is given is checked as any address typed
+  /// here is.
   ///
   /// The key is stored first (a different key already held for the bill is
   /// refused, §9.4); an invite then needs [relay] to bring the bill. The
@@ -3283,11 +3412,13 @@ class BillBook extends ChangeNotifier {
   Future<String> joinScanned(
     String text, {
     required String myName,
-    required String payTo,
+    String payTo = '',
   }) => _guard(() async {
     final name = myName.trim();
     if (name.isEmpty) throw const BillRefusal('Say what you are called.');
-    final payout = _enteredPayout(protocol.Payout(type: 'zec', address: payTo));
+    final address = payTo.trim().isEmpty
+        ? null
+        : _enteredPayout(protocol.Payout(type: 'zec', address: payTo)).address;
     final (billId, key, entries) = switch (splitz.readScan(text)) {
       splitz.ScanRefused(:final code) => throw BillRefusal(_words(code)),
       splitz.ScannedInvite(:final invite) =>
@@ -3316,7 +3447,7 @@ class BillBook extends ChangeNotifier {
       throw BillRefusal(_words(protocol.SplitCode.inviteMissingKey));
     }
     try {
-      await _joinStored(billId, entries, r, name, payout);
+      await _joinStored(billId, entries, r, name, address);
     } catch (_) {
       if (fresh) {
         await _store.forget(billId);
@@ -3335,7 +3466,7 @@ class BillBook extends ChangeNotifier {
     List<Map<String, dynamic>> entries,
     SplitsRelay? r,
     String name,
-    protocol.Payout payout,
+    String? payTo,
   ) async {
     if (entries.isNotEmpty) {
       await _store.merge(billId, entries);
@@ -3365,7 +3496,7 @@ class BillBook extends ChangeNotifier {
         await _signed(
           billId,
           splitz.joinBill(
-              host: _host, name: name, payTo: payout.address, identityKey: identity),
+              host: _host, name: name, payTo: payTo, identityKey: identity),
         ),
       ]);
     }

@@ -56,6 +56,11 @@ impl BillHost for Host {
     fn broadcast(&self, _uri: &str) -> Sent {
         panic!("this test sends nothing")
     }
+
+    /// Placeholder addresses stand in for real ones here.
+    fn reads_address(&self, _address: &str) -> bool {
+        true
+    }
 }
 
 /// xorshift64: deterministic and dependency-free.

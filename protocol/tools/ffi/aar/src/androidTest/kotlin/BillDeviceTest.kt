@@ -73,6 +73,7 @@ import uniffi.splitz_ffi.ownPaymentWithdrawalRefusal
 import uniffi.splitz_ffi.parseAmountIn
 import uniffi.splitz_ffi.parseSignedAmountIn
 import uniffi.splitz_ffi.parseMinorUnits
+import uniffi.splitz_ffi.parseAddress
 import uniffi.splitz_ffi.participantIdForKey
 import uniffi.splitz_ffi.paymentEntriesForSend
 import uniffi.splitz_ffi.payoutFallback
@@ -100,6 +101,16 @@ import uniffi.splitz_ffi.swapSendRefusal
 import uniffi.splitz_ffi.txidInSendOrder
 import uniffi.splitz_ffi.voidEntryFor
 import uniffi.splitz_ffi.zecAssetIn
+
+/// The vectors' Unified Addresses with an Orchard receiver (§8.6 `payable`).
+private const val ANA_ADDRESS =
+    "u1dkexuffyluxzxpxmf57xnr7m29hnregt05cgv7kcfds48qdl7pwz8q6qppqtparrmdykzh88a2x34qmmf0z4znz858pzlsy60utnnevj"
+private const val BEN_ADDRESS =
+    "u13j3q8q8f9hx2nx0w9l52dqksy4png7fgm0lqjh8ahn9enyvz5z9xnwzdcdjmpf756s2y88rnyr9px4f4k9w03sl6fr4vwsqcvg8ggfjx"
+
+/// One whose only shielded receiver is Sapling, which is not `payable`.
+private const val SAPLING_ONLY =
+    "u187vrwl4ampyxd5m6aj38n4ndkmj8v6gs97hkt23aps3sn5k89a0gk2smluexgdprcrtm56ezc5c7tjwlrnnl79tjtrxmqd42c5mpyz7g"
 
 /// One device: its log, its clock, its randomness. The library is handed
 /// facts; it never calls back.
@@ -191,7 +202,7 @@ class BillTest {
         val create = createBillEntry(ana.facts(), "Dinner", "EUR", "equal", anaKey, billKey, ana.seed)
         ana.add(create)
         val billId = Regex("\"id\":\"([^\"]+)\"").find(create)!!.groupValues[1]
-        ana.add(joinBillEntry(ana.facts(), billId, "Ana", "u1ana", anaKey, listOf(), ana.seed))
+        ana.add(joinBillEntry(ana.facts(), billId, "Ana", ANA_ADDRESS, anaKey, listOf(), ana.seed))
 
         println("ana shares it, and ben takes it from the code")
         check("that key is one the cipher can use", billKeyProblem(billKey) == null, billKey)
@@ -200,7 +211,7 @@ class BillTest {
         val scanned = readScanned(payload!!)
         check("the scan names the same bill", scanned.billId == billId, "${scanned.billId}")
         ben.entries = mergeEntries(ben.entries, scanned.entries).entries
-        ben.add(joinBillEntry(ben.facts(), billId, "Ben", "u1ben", benKey, listOf(), ben.seed))
+        ben.add(joinBillEntry(ben.facts(), billId, "Ben", BEN_ADDRESS, benKey, listOf(), ben.seed))
 
         println("the two logs move through a relay that holds only ciphertext")
         val channel = channelForBill(billId)
@@ -295,7 +306,20 @@ class BillTest {
               settlement.to == ana.me && settlement.amount == 4500L,
               "${settlement.to} ${settlement.amount}")
         check("the request is a ZIP 321 URI naming ana's address",
-              owed.request.uri!!.startsWith("zcash:u1ana"), owed.request.uri!!)
+              owed.request.uri!!.startsWith("zcash:$ANA_ADDRESS"), owed.request.uri!!)
+        check("only an address with an Orchard receiver is payable (§8.6)",
+              parseAddress(ANA_ADDRESS).payable && !parseAddress(SAPLING_ONLY).payable,
+              "${parseAddress(SAPLING_ONLY).payable}")
+        val anaMoved = ben.entries +
+            joinBillEntry(ana.facts(), billId, "Ana", SAPLING_ONLY, anaKey, listOf(), ana.seed)
+        val leftOut = obligationOf(ben.facts(), billId, anaMoved)!!.request
+        check("a payee at any other is left out of the request and named (§14.6)",
+              leftOut.uri == null && leftOut.payments.isEmpty() &&
+                  leftOut.unpayable.map { it.id to it.reason } == listOf(ana.me to "bad_address"),
+              "${leftOut.uri} ${leftOut.unpayable}")
+        check("a wallet that says it pays every address is handed it",
+              obligationOf(ben.facts().copy(paysEveryAddress = true), billId, anaMoved)!!
+                  .request.uri!!.startsWith("zcash:$SAPLING_ONLY"), "paysEveryAddress")
         check("nothing is withheld", owed.request.withheldMinorUnits == 0L,
               "${owed.request.withheldMinorUnits}")
 
@@ -428,7 +452,7 @@ class BillTest {
         val taxiCreate = createBillEntry(ana.facts(), "Taxi", "EUR", "equal", anaKey, null, ana.seed)
         val taxiId = Regex("\"id\":\"([^\"]+)\"").find(taxiCreate)!!.groupValues[1]
         var taxi = listOf(taxiCreate,
-            joinBillEntry(ana.facts(), taxiId, "Ana", "u1ana", anaKey, listOf(), ana.seed),
+            joinBillEntry(ana.facts(), taxiId, "Ana", ANA_ADDRESS, anaKey, listOf(), ana.seed),
             joinBillEntry(ben.facts(), taxiId, "Ben", null, benKey, listOf(onBase, onArb), ben.seed))
         taxi = taxi + addExpenseEntry(ben.facts(), taxiId, "t1", ben.me, 8000,
             """{"type":"equal","among":["${ana.me}","${ben.me}"]}""", null, ben.seed)

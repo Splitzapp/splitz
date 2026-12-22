@@ -27,6 +27,7 @@ impl Device {
             me: self.me.clone(),
             now: format!("2026-10-28T19:{minute:02}:00.000Z"),
             nonce: vec![self.seed.as_bytes()[0]; 16],
+            pays_every_address: None,
         }
     }
 

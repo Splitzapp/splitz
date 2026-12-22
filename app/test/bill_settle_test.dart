@@ -359,21 +359,106 @@ void main() {
   );
 
   test(
-    'a wallet without nu63 pays nobody: Orchard payees are left out as '
-    'bad_address, and Bob once a wallet that declared it is paired',
+    'a wallet without nu63 pays nobody, and the words name the wallet, not '
+    'the payees\' addresses',
     () async {
       final (c, book, w) = await paired(nu63: false);
       final id = await annOwesTwo(book);
       final v = book.view(id)!;
       expect(v.unpayable, [
-        ('Bob', unpayableWords['bad_address']),
-        ('Cat', unpayableWords['bad_address']),
+        ('Bob', walletWithoutNu63Words),
+        ('Cat', walletWithoutNu63Words),
       ]);
       expect(v.toPay, isEmpty);
+      final refused = await book.settleUp(id, c);
+      expect(refused, 'Cannot pay Bob, Cat: $walletWithoutNu63Words.');
+      expect(refused, isNot(contains('ask them')));
       expect(await w.tryEvent(), isNull, reason: 'nothing reached the wallet');
       c.dispose();
     },
   );
+
+  test('a payee whose address no wallet pays is asked for another one, also '
+      'when the paired wallet lacks nu63', () async {
+    final (c, book, w) = await paired(nu63: false);
+    final id = await annOwesTwo(book);
+    await BillStore(storage).merge(id, [
+      splitz.joinBill(host: AddedPerson('cat'), name: 'Cat', payTo: sapling4),
+    ]);
+    await book.refresh();
+    expect(book.view(id)!.unpayable, [
+      ('Bob', walletWithoutNu63Words),
+      ('Cat', unpayableWords['bad_address']),
+    ]);
+    expect(
+      await book.settleUp(id, c),
+      'Cannot pay Bob: $walletWithoutNu63Words. '
+      'Cannot pay Cat: ${unpayableWords['bad_address']}.',
+    );
+    expect(await w.tryEvent(), isNull);
+    c.dispose();
+  });
+
+  test('a payee on another network than the paired wallet is put down to the '
+      'wallet, and the others are paid', () async {
+    final (c, book, w) = await paired();
+    final id = await annOwesTwo(book);
+    await BillStore(storage).merge(id, [
+      splitz.joinBill(host: AddedPerson('cat'), name: 'Cat', payTo: mainOrchardUa4),
+    ]);
+    await book.refresh();
+    expect(book.view(id)!.unpayable, [('Cat', walletNetworkWords)]);
+    expect(await book.settleUp(id, c), isNull);
+    expect((await w.nextRequest()).payments.map((p) => p.address), [orchardUa2]);
+    c.dispose();
+  });
+
+  test('settled in part, the bill closed: the payee left out corrects their '
+      'address and a second settle-up pays them alone', () async {
+    final (c, book, w) = await paired();
+    final id = await annOwesTwo(book);
+    await BillStore(storage).merge(id, [
+      splitz.joinBill(host: AddedPerson('cat'), name: 'Cat', payTo: saplingOnlyUa4),
+    ]);
+    await book.refresh();
+    var v = book.view(id)!;
+    expect(v.unpayable, [('Cat', unpayableWords['bad_address'])]);
+    final owedCat = v.owed!.settlements.singleWhere((s) => s.to == 'cat').amount;
+
+    expect(await book.settleUp(id, c, reviewedUri: v.owed!.uri), isNull);
+    final first = await w.nextRequest();
+    expect(first.payments.map((p) => p.address), [orchardUa2]);
+    await w.answer(first.requestId, ResultStatus.broadcast, txid: txid);
+    await until(c, () => book.view(id)!.pending == null);
+    v = book.view(id)!;
+    expect(v.closed, isTrue);
+    expect([for (final p in v.payments) p.to], ['bob']);
+    expect(v.owed!.settlements.where((s) => s.to == 'cat').single.amount, owedCat);
+    expect(await book.settleUp(id, c),
+        'Cannot pay Cat: ${unpayableWords['bad_address']}.');
+
+    await book.setPayout(
+      billId: id,
+      id: 'cat',
+      payout: const protocol.Payout(type: 'zec', address: orchardUa4),
+    );
+    v = book.view(id)!;
+    expect(v.closed, isTrue, reason: 'a payout is no expense');
+    expect(v.unpayable, isEmpty);
+    expect(v.toPay.map((l) => l.to), ['Cat']);
+    expect(await book.settleUp(id, c, reviewedUri: v.owed!.uri), isNull);
+    final second = await w.nextRequest();
+    expect(second.payments.map((p) => p.address), [orchardUa4]);
+    final again = Uint8List.fromList(List.filled(32, 0x5c));
+    await w.answer(second.requestId, ResultStatus.broadcast, txid: again);
+    await until(c, () => book.view(id)!.pending == null);
+    v = book.view(id)!;
+    expect({for (final p in v.payments) p.to: p.reference},
+        {'bob': hexOf(txid), 'cat': hexOf(again)});
+    expect(v.payments.singleWhere((p) => p.to == 'cat').amount, owedCat);
+    expect(v.toPay, isEmpty);
+    c.dispose();
+  });
 
   /// A bill where Ann owes Tia (transparent), Tex (TEX), Sid (a Sapling
   /// address), Sua (a Unified Address with Sapling only), Spa (P2PKH and
@@ -428,16 +513,16 @@ void main() {
     c.dispose();
   });
 
-  test('with nu63 an Orchard payee is paid; the rule follows the paired '
-      'wallet', () async {
+  test('Orchard payees are payable under a wallet with nu63 and while no '
+      'wallet is paired', () async {
     final (c, book, w) = await paired(nu63: true);
     final id = await annOwesTwo(book);
     final v = book.view(id)!;
     expect(v.unpayable, isEmpty);
     expect(v.toPay.length, 2);
-    // Unpaired, every address the protocol admits is read (no wallet rule).
     await c.disconnect();
     await Future<void>.delayed(const Duration(milliseconds: 50));
+    expect(c.phase, Phase.unpaired);
     expect(book.view(id)!.unpayable, isEmpty);
     expect(w.session, isNotNull);
   });

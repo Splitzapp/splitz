@@ -124,18 +124,26 @@ fn a_push_over_one_request_is_grouped_into_several() {
 #[test]
 fn one_body_for_more_than_one_request_is_refused_before_it_is_stamped() {
     let channel = "c".repeat(64);
-    // Refused at once: stamping 16 MiB would take about 2^30 hashes.
-    let started = std::time::Instant::now();
-    assert!(not_transient(relay_push_body(
-        channel.clone(),
-        at_the_bound(64_726),
-        16
-    )));
     let small: Vec<String> = (0..20_000)
         .map(|i| format!("{i:05}{}", "s".repeat(995)))
         .collect();
-    assert!(not_transient(relay_push_body(channel.clone(), small, 16)));
-    assert!(started.elapsed().as_secs() < 5, "refused without stamping");
+    // At the highest base a relay may ask, 24, a stamp for either push takes
+    // about 2^38 hashes: hours on any machine. A refusal made before the stamp
+    // answers within the wait however busy the machine is, and one made after
+    // it never does.
+    let (answers, answer) = std::sync::mpsc::channel();
+    for blobs in [at_the_bound(64_726), small] {
+        let (answers, channel) = (answers.clone(), channel.clone());
+        std::thread::spawn(move || {
+            let _ = answers.send(not_transient(relay_push_body(channel, blobs, 24)));
+        });
+    }
+    for _ in 0..2 {
+        let refused = answer
+            .recv_timeout(std::time::Duration::from_secs(120))
+            .expect("refused without stamping");
+        assert!(refused);
+    }
     // Each group of the same push is a body of its own.
     let groups = relay_push_batches(at_the_bound(64_726)).unwrap();
     assert!(relay_push_body(channel, groups[1].clone(), 16)

@@ -55,6 +55,11 @@ impl BillHost for FakeHost {
     fn verifier(&self) -> Option<VerifyEntry<'_>> {
         None
     }
+
+    /// Placeholder addresses stand in for real ones here.
+    fn reads_address(&self, _address: &str) -> bool {
+        true
+    }
 }
 
 fn fake_key(who: &str) -> String {

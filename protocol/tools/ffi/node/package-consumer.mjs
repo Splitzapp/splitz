@@ -69,6 +69,16 @@ class Device {
   }
 }
 
+// The vectors' Unified Addresses with an Orchard receiver (§8.6 `payable`).
+const ANA_ADDRESS =
+    "u1dkexuffyluxzxpxmf57xnr7m29hnregt05cgv7kcfds48qdl7pwz8q6qppqtparrmdykzh88a2x34qmmf0z4znz858pzlsy60utnnevj";
+const BEN_ADDRESS =
+    "u13j3q8q8f9hx2nx0w9l52dqksy4png7fgm0lqjh8ahn9enyvz5z9xnwzdcdjmpf756s2y88rnyr9px4f4k9w03sl6fr4vwsqcvg8ggfjx";
+
+// One whose only shielded receiver is Sapling, which is not `payable`.
+const SAPLING_ONLY =
+    "u187vrwl4ampyxd5m6aj38n4ndkmj8v6gs97hkt23aps3sn5k89a0gk2smluexgdprcrtm56ezc5c7tjwlrnnl79tjtrxmqd42c5mpyz7g";
+
 const ana = new Device(1);
 const ben = new Device(90);
 const anaKey = ana.key;
@@ -96,9 +106,9 @@ const create = splitz.create_bill_entry(ana.facts(), "Dinner", "EUR", "equal",
     anaKey, billKey, ana.seed);
 ana.add(create);
 const billId = JSON.parse(create).id;
-ana.add(splitz.join_bill_entry(ana.facts(), billId, "Ana", "u1ana", anaKey, [], ana.seed));
+ana.add(splitz.join_bill_entry(ana.facts(), billId, "Ana", ANA_ADDRESS, anaKey, [], ana.seed));
 ben.take(ana);
-ben.add(splitz.join_bill_entry(ben.facts(), billId, "Ben", "u1ben", benKey, [], ben.seed));
+ben.add(splitz.join_bill_entry(ben.facts(), billId, "Ben", BEN_ADDRESS, benKey, [], ben.seed));
 ana.take(ben);
 
 console.log("ana adds an expense they share, and prices it");
@@ -189,7 +199,23 @@ check("it is four and a half thousand to ana",
       owed.settlements[0].to === ana.me && Number(owed.settlements[0].amount) === 4500,
       `${owed.settlements[0].to} ${owed.settlements[0].amount}`);
 check("the request is a ZIP 321 URI naming ana's address",
-      owed.request.uri.startsWith("zcash:u1ana"), owed.request.uri);
+      owed.request.uri.startsWith(`zcash:${ANA_ADDRESS}`), owed.request.uri);
+check("only an address with an Orchard receiver is payable (§8.6)",
+      splitz.parse_address(ANA_ADDRESS).payable === true &&
+        splitz.parse_address(SAPLING_ONLY).payable === false,
+      `${splitz.parse_address(SAPLING_ONLY).payable}`);
+const anaMoved = [...ben.entries, splitz.join_bill_entry(
+    ana.facts(), billId, "Ana", SAPLING_ONLY, anaKey, [], ana.seed)];
+const leftOut = splitz.obligation_of(ben.facts(), billId, anaMoved);
+check("a payee at any other is left out of the request and named (§14.6)",
+      !leftOut.request.uri && leftOut.request.payments.length === 0 &&
+        leftOut.request.unpayable.length === 1 &&
+        leftOut.request.unpayable[0].id === ana.me &&
+        leftOut.request.unpayable[0].reason === "bad_address",
+      `${leftOut.request.uri} ${leftOut.request.unpayable[0]?.reason}`);
+check("a wallet that says it pays every address is handed it",
+      splitz.obligation_of({ ...ben.facts(), pays_every_address: true }, billId, anaMoved)
+        .request.uri.startsWith(`zcash:${SAPLING_ONLY}`), "pays_every_address");
 check("nothing was withheld from the request",
       Number(owed.request.withheld_minor_units) === 0,
       `${owed.request.withheld_minor_units}`);
@@ -296,7 +322,7 @@ const taxiCreate = splitz.create_bill_entry(ana.facts(), "Taxi", "EUR", "equal",
 const taxiId = JSON.parse(taxiCreate).id;
 const taxi = [
   taxiCreate,
-  splitz.join_bill_entry(ana.facts(), taxiId, "Ana", "u1ana", anaKey, [], ana.seed),
+  splitz.join_bill_entry(ana.facts(), taxiId, "Ana", ANA_ADDRESS, anaKey, [], ana.seed),
   splitz.join_bill_entry(ben.facts(), taxiId, "Ben", undefined, benKey, [onBase, onArb], ben.seed),
   splitz.add_expense_entry(ben.facts(), taxiId, "t1", ben.me, 8000,
     JSON.stringify({ type: "equal", among: [ana.me, ben.me] }), undefined, ben.seed),

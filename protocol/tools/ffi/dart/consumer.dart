@@ -59,6 +59,16 @@ class Device {
   }
 }
 
+/// The vectors' Unified Addresses with an Orchard receiver (§8.6 `payable`).
+const anaPayTo =
+    'u1dkexuffyluxzxpxmf57xnr7m29hnregt05cgv7kcfds48qdl7pwz8q6qppqtparrmdykzh88a2x34qmmf0z4znz858pzlsy60utnnevj';
+const benAddress =
+    'u13j3q8q8f9hx2nx0w9l52dqksy4png7fgm0lqjh8ahn9enyvz5z9xnwzdcdjmpf756s2y88rnyr9px4f4k9w03sl6fr4vwsqcvg8ggfjx';
+
+/// One whose only shielded receiver is Sapling, which is not `payable`.
+const saplingOnly =
+    'u187vrwl4ampyxd5m6aj38n4ndkmj8v6gs97hkt23aps3sn5k89a0gk2smluexgdprcrtm56ezc5c7tjwlrnnl79tjtrxmqd42c5mpyz7g';
+
 void main(List<String> args) {
   configureDefaultBindings(libraryPath: args[0]);
 
@@ -115,7 +125,7 @@ void main(List<String> args) {
       ana.facts(),
       billId,
       'Ana',
-      'u1ana',
+      anaPayTo,
       anaKey,
       const [],
       ana.signingSeed(),
@@ -130,7 +140,7 @@ void main(List<String> args) {
       ben.facts(),
       billId,
       'Ben',
-      'u1ben',
+      benAddress,
       benKey,
       const [],
       ben.signingSeed(),
@@ -468,8 +478,49 @@ void main(List<String> args) {
   );
   check(
     'the request is a ZIP 321 URI naming ana\'s address',
-    owed.request.uri!.startsWith('zcash:u1ana'),
+    owed.request.uri!.startsWith('zcash:$anaPayTo'),
     owed.request.uri!,
+  );
+  check(
+    'only an address with an Orchard receiver is payable (§8.6)',
+    parseAddress(anaPayTo).payable && !parseAddress(saplingOnly).payable,
+    '${parseAddress(saplingOnly).payable}',
+  );
+  final anaMoved = [
+    ...ben.entries,
+    joinBillEntry(
+      ana.facts(),
+      billId,
+      'Ana',
+      saplingOnly,
+      anaKey,
+      const [],
+      ana.signingSeed(),
+    ),
+  ];
+  final leftOut = obligationOf(ben.facts(), billId, anaMoved)!.request;
+  check(
+    'a payee at any other is left out of the request and named (§14.6)',
+    leftOut.uri == null &&
+        leftOut.payments.isEmpty &&
+        leftOut.unpayable.single.id == ana.me &&
+        leftOut.unpayable.single.reason == 'bad_address',
+    '${leftOut.uri} ${leftOut.unpayable.map((u) => u.reason)}',
+  );
+  final facts = ben.facts();
+  check(
+    'a wallet that says it pays every address is handed it',
+    obligationOf(
+      HostFacts(
+        me: facts.me,
+        now: facts.now,
+        nonce: facts.nonce,
+        paysEveryAddress: true,
+      ),
+      billId,
+      anaMoved,
+    )!.request.uri!.startsWith('zcash:$saplingOnly'),
+    'paysEveryAddress',
   );
   check(
     'nothing is withheld',
@@ -551,7 +602,7 @@ void main(List<String> args) {
   final zec = renderAmount(owed.request.payments.single.zatoshi);
   final screen = [
     'Pay Ana $zec ZEC',
-    'to u1ana',
+    'to $anaPayTo',
     'at ${rateFigure(owed.rate)} EUR per ZEC, set by Ana',
   ];
   final shown = checkPayerReview(
@@ -627,7 +678,7 @@ void main(List<String> args) {
     billId,
     ben.entries,
     owed,
-    [for (final l in screen) l == 'to u1ana' ? 'to your contact' : l],
+    [for (final l in screen) l == 'to $anaPayTo' ? 'to your contact' : l],
     const {},
     const {},
     '',
@@ -640,7 +691,7 @@ void main(List<String> args) {
     noAddress.length == 1 &&
         noAddress.single.rule == ReviewRule.output &&
         noAddress.single.fact == 'the address Ana is paid at' &&
-        noAddress.single.expected == 'u1ana',
+        noAddress.single.expected == anaPayTo,
     '$noAddress',
   );
 
@@ -1006,7 +1057,7 @@ void main(List<String> args) {
       ana.facts(),
       taxiId,
       'Ana',
-      'u1ana',
+      anaAddress,
       anaKey,
       const [],
       ana.signingSeed(),

@@ -13,8 +13,18 @@ import base64
 import json
 import random
 import sys
+from pathlib import Path
 
-
+# Every published address of vectors/address.json a bill can carry, by whether
+# §8.6 answers `payable` for it.
+_ADDRESSES = [
+    c for c in json.loads(
+        (Path(__file__).resolve().parents[2] / "vectors" / "address.json")
+        .read_text(encoding="utf-8"))["cases"]
+    if "expect" in c
+]
+PAYABLE = sorted({c["address"] for c in _ADDRESSES if c["expect"]["payable"]})
+UNPAYABLE = sorted({c["address"] for c in _ADDRESSES if not c["expect"]["payable"]})
 
 
 # Bills a signature is made or checked on (§10.6).
@@ -255,6 +265,17 @@ def a_key_ish(rng: random.Random) -> str:
     return "+/" + "A" * 41  # standard base64's alphabet, not url's
 
 
+def an_address(rng: random.Random, who: str) -> str:
+    """One a payer can pay, one no wallet pays into (Sapling, a Unified
+    Address without Orchard, transparent, TEX), or a string that is none."""
+    r = rng.random()
+    if r < 0.6:
+        return rng.choice(PAYABLE)
+    if r < 0.95:
+        return rng.choice(UNPAYABLE)
+    return f"u1{who}"
+
+
 def a_settle_case(rng: random.Random) -> dict:
     """A whole bill, and one participant settling what it says they owe.
 
@@ -279,7 +300,7 @@ def a_settle_case(rng: random.Random) -> dict:
         if r < 0.45:
             return None
         if r < 0.65:
-            return [{"type": "zec", "address": f"u1{p}"}]
+            return [{"type": "zec", "address": an_address(rng, p)}]
         if r < 0.8:
             return [{"type": "swap", "asset": "USDC", "chain": "base",
                      "address": f"0x{p}"}]
@@ -290,7 +311,7 @@ def a_settle_case(rng: random.Random) -> dict:
     people = [
         {
             "id": p,
-            "payTo": f"u1{p}" if rng.random() < 0.8 else None,
+            "payTo": an_address(rng, p) if rng.random() < 0.8 else None,
             "payouts": a_payout(p),
         }
         for p in who
@@ -440,6 +461,8 @@ def main() -> int:
             "store_read", "store_merge", "activity", "split_draft",
             "swap_encode", "swap_status", "swap_quote", "swap_watch",
             "settle_records", "removal_plan", "open_text", "lane", "display_names",
+            # Twice more: the one operation with a whole settle-up in it.
+            "settle_records", "settle_records",
         ])
         if op == "settle_records":
             json.dump(a_settle_case(rng), out)

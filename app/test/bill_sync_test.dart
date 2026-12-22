@@ -536,13 +536,15 @@ void main() {
         expect(names(bob, id).where((n) => n == 'Bob').length, 1);
       });
 
-      test('no name, and no address', () async {
+      test('no name, and an address no wallet pays; no address is taken', () async {
         final id = await annsBill(ann);
         final invite = (await ann.shareBill(id)).invite;
         await ann.syncAll();
         await expectLater(bob.joinScanned(invite, myName: ' ', payTo: orchardUa4), throwsA(isA<BillRefusal>()));
-        await expectLater(bob.joinScanned(invite, myName: 'Bob', payTo: ' '), throwsA(isA<BillRefusal>()));
+        await expectLater(bob.joinScanned(invite, myName: 'Bob', payTo: sapling4), throwsA(isA<BillRefusal>()));
         expect(bob.bills, isEmpty);
+        await bob.joinScanned(invite, myName: 'Bob', payTo: ' ');
+        expect(bob.view(id)!.bill.participant(bob.me)!.payTo, isNull);
       });
     });
   });

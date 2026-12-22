@@ -8,6 +8,8 @@ library;
 
 import 'dart:typed_data';
 
+import '../address.dart' show isPayableAddress;
+
 /// A moment, as the protocol writes one.
 ///
 /// Taken from the host rather than from `DateTime.now()` so a test can hold
@@ -109,15 +111,21 @@ abstract class BillHost {
   SignEntry? get sign => null;
   VerifyEntry? get verify => null;
 
-  /// Whether this wallet's own ZIP 321 reader reads [address], or null when
-  /// it reads every address the protocol admits.
+  /// Whether this wallet can pay an address, or null when it pays every
+  /// address the protocol admits.
   ///
   /// §14.6: the payer's wallet reads the request it is handed, and one that
   /// cannot read one recipient's address refuses the whole request. A
   /// recipient whose address this answers false for is reported unpayable
   /// (`bad_address`) and left out of the request, so one participant's
   /// unreadable `payTo` does not stop a payment to everybody else.
-  ReadsAddress? get readsAddress => null;
+  ///
+  /// The default is §8.6 `payable`: a Unified Address with an Orchard
+  /// receiver, which is all a wallet that sends only shielded payments may
+  /// answer true for (§14.6). A wallet that also pays other addresses
+  /// overrides this and says which. A host that `implements` this class
+  /// states its own answer.
+  ReadsAddress? get readsAddress => isPayableAddress;
 }
 
 /// See [BillHost.readsAddress].

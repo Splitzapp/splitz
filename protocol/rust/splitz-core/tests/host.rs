@@ -100,6 +100,11 @@ impl BillHost for FakeHost {
     fn verifier(&self) -> Option<VerifyEntry<'_>> {
         self.verify.as_deref()
     }
+
+    /// Placeholder addresses stand in for real ones here.
+    fn reads_address(&self, _address: &str) -> bool {
+        true
+    }
 }
 
 /// A 32-byte key in the encoding §9.4 wants, distinct per participant.
@@ -596,6 +601,9 @@ impl BillHost for PendingHost {
     }
     fn broadcast(&self, _uri: &str) -> Sent {
         Sent::pending(Some("created, not broadcast".to_owned()), None)
+    }
+    fn reads_address(&self, address: &str) -> bool {
+        self.0.reads_address(address)
     }
 }
 

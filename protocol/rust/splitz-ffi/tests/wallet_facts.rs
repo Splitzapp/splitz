@@ -55,6 +55,7 @@ fn facts() -> HostFacts {
         me: "ana".to_owned(),
         now: "2026-10-28T19:30:00.000Z".to_owned(),
         nonce: vec![7; 16],
+        pays_every_address: None,
     }
 }
 
