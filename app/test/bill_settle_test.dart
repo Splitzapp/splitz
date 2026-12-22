@@ -378,13 +378,36 @@ void main() {
     },
   );
 
+  /// Returns once the clock is past every entry of [id]. A book dates its
+  /// entries a millisecond apart, so its last one can be ahead of the clock.
+  Future<void> pastEveryEntry(String id) async {
+    final last = (await BillStore(storage).read(id))
+        .map((e) => DateTime.parse(e['at'] as String))
+        .reduce((a, b) => a.isAfter(b) ? a : b);
+    while (DateTime.now().millisecondsSinceEpoch <= last.millisecondsSinceEpoch) {
+      await Future<void>.delayed(const Duration(milliseconds: 1));
+    }
+  }
+
+  /// Writes a new address for each named person already on [id], as a peer
+  /// may write it. It is dated after every entry before it and before every
+  /// entry after it: two joins of one person at one instant are ordered by
+  /// id (SPEC §10.2), so either address could win.
+  Future<void> writtenByPeer(String id, List<(String, String)> joins) async {
+    await pastEveryEntry(id);
+    await BillStore(storage).merge(id, [
+      for (final (name, address) in joins)
+        splitz.joinBill(
+            host: AddedPerson(name.toLowerCase()), name: name, payTo: address),
+    ]);
+    await pastEveryEntry(id);
+  }
+
   test('a payee whose address no wallet pays is asked for another one, also '
       'when the paired wallet lacks nu63', () async {
     final (c, book, w) = await paired(nu63: false);
     final id = await annOwesTwo(book);
-    await BillStore(storage).merge(id, [
-      splitz.joinBill(host: AddedPerson('cat'), name: 'Cat', payTo: sapling4),
-    ]);
+    await writtenByPeer(id, [('Cat', sapling4)]);
     await book.refresh();
     expect(book.view(id)!.unpayable, [
       ('Bob', walletWithoutNu63Words),
@@ -403,9 +426,7 @@ void main() {
       'wallet, and the others are paid', () async {
     final (c, book, w) = await paired();
     final id = await annOwesTwo(book);
-    await BillStore(storage).merge(id, [
-      splitz.joinBill(host: AddedPerson('cat'), name: 'Cat', payTo: mainOrchardUa4),
-    ]);
+    await writtenByPeer(id, [('Cat', mainOrchardUa4)]);
     await book.refresh();
     expect(book.view(id)!.unpayable, [('Cat', walletNetworkWords)]);
     expect(await book.settleUp(id, c), isNull);
@@ -417,9 +438,7 @@ void main() {
       'address and a second settle-up pays them alone', () async {
     final (c, book, w) = await paired();
     final id = await annOwesTwo(book);
-    await BillStore(storage).merge(id, [
-      splitz.joinBill(host: AddedPerson('cat'), name: 'Cat', payTo: saplingOnlyUa4),
-    ]);
+    await writtenByPeer(id, [('Cat', saplingOnlyUa4)]);
     await book.refresh();
     var v = book.view(id)!;
     expect(v.unpayable, [('Cat', unpayableWords['bad_address'])]);
@@ -476,12 +495,12 @@ void main() {
       ],
     );
     // This device refuses each of these where it is typed.
-    await BillStore(storage).merge(id, [
-      splitz.joinBill(host: AddedPerson('tia'), name: 'Tia', payTo: transparent7),
-      splitz.joinBill(host: AddedPerson('tex'), name: 'Tex', payTo: tex9),
-      splitz.joinBill(host: AddedPerson('sid'), name: 'Sid', payTo: sapling4),
-      splitz.joinBill(host: AddedPerson('sua'), name: 'Sua', payTo: saplingOnlyUa4),
-      splitz.joinBill(host: AddedPerson('spa'), name: 'Spa', payTo: p2pkhSaplingUa4),
+    await writtenByPeer(id, [
+      ('Tia', transparent7),
+      ('Tex', tex9),
+      ('Sid', sapling4),
+      ('Sua', saplingOnlyUa4),
+      ('Spa', p2pkhSaplingUa4),
     ]);
     await book.refresh();
     expect(book.view(id)!.bill.participant('sid')!.payTo, sapling4);
