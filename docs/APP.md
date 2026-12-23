@@ -38,7 +38,9 @@ Holds:
   participant id is derived from it (`SplitsSigner.participantIdFromSeed`).
 - The bill logs, the send notes (`PendingSends`), the request links
   (`zeconnect_send/<bill id>`, each with its request code, §6.2), the
-  settle-ups paid in several requests (`zeconnect_split/<bill id>`, §4.1)
+  settle-ups paid in several requests (`zeconnect_split/<bill id>`, §4.1),
+  the wallet's quote for a swap that delivered less than was owed
+  (`swap_quote/<payment id>`, §9)
   and the pairing each recorded transaction
   went out over (`zeconnect_tx/<txid>`), in `BillStorage` sealed under a keychain key
   (`SealedBillStorage` over `FileBillStorage`, `app/lib/main.dart`
@@ -61,6 +63,10 @@ Holds:
 - The zeconnect session (`SecureSessionStore`), with the app's name for
   the pairing (`StoredSession.sessionId`): 16 random bytes drawn when the
   codes are confirmed, deleted with the session on disconnect or revoke.
+  With it, and deleted with it: whether the wallet's return completed the
+  pairing (`returned`), the end time of each unanswered request and whether
+  the person cancelled it (`terms`), and the cancelled requests that had been
+  paid until the person has read so (`paidAnyway`) (§6.4).
 - The latest transaction status answers, in memory only (`TxSeen`).
 - The last live-price snapshot, in memory only (`LivePrices`,
   `app/lib/src/bills/prices.dart`).
@@ -154,7 +160,8 @@ answer allows (`ConnectController.pollInterval`, `_pollWindow`):
   sent, and for 120 s (`activeFor`) after a frame was sent or received, after
   a pairing was confirmed, after the app opened and after it came to the
   front (`cameToFront`); every 5 s (`idlePollEvery`) otherwise. A frame to send never waits for a poll.
-- What (`_roundIds`): the next id of each live epoch (`nextPollWindow`), and
+- What (`_roundIds`): the next id of each live epoch (`nextPollWindow`), the
+  previous epoch's first, since a rekey opened in the current one ends it, and
   after a frame the one that follows, until an id is empty. An empty id a
   frame passed over is read once more in the same poll, since its frame may
   have been stored just after it was read. What a frame makes the app send
@@ -162,6 +169,7 @@ answer allows (`ConnectController.pollInterval`, `_pollWindow`):
   4 ids (`shortPollWindow`) and the skipped ones, which passes up to three
   frames lost in a row at the directory. On the first poll of a run and every 1800 s (`widePollEvery`),
   every id the session can open.
+- After the wallet's Revoke, with frames before it unread: §6.5.
 
 An idle hour with one live epoch is 660 polls of one id, 58 of four and 2 of
 65: 1022 GETs, 9.7 MB; twice that while the epoch before the last rekey is
@@ -465,7 +473,7 @@ zeconnect status maps to a SPEC §14.3 outcome:
 | 1 declined | refused before anything was built | cleared | nothing recorded |
 | 2 not built | refused before anything was built | cleared | nothing recorded |
 | 3 built, not sent | built and not handed to the network; may still land | **kept** | nothing recorded; the txid, when given, is kept on the link (`SendLink.txid`) and shown; screen: "may still go through; check your wallet" |
-| no result | unknown | kept | nothing recorded |
+| no result, its end time passed or cancelled included (§6.4) | unknown | kept | nothing recorded |
 
 A send that ends before its request is sealed — refused by the core, or
 stopped by a failed write first — has no frame and cannot reach the wallet,
@@ -514,6 +522,7 @@ arrived over the pairing the request was sent over (`onRequestStatus`,
 | the same, or a declined or not-built result, after an answer named a txid for the request | kept as built, not sent, with that txid, which is asked about | nothing recorded |
 | RequestStatus 5 expired | cleared ("expired … it can no longer land", SPEC §14.3) | nothing recorded |
 | RequestStatus 3 built, not sent | kept; its txid kept and asked about | nothing recorded |
+| RequestStatus 7 waiting | unchanged, a result or txid already held included; the screen keeps its waiting words | nothing recorded |
 | TxStatus mined | cleared after the records are merged | recorded under its txid |
 | TxStatus expired, or absent | cleared | nothing recorded |
 | TxStatus waiting, unread | kept | nothing recorded |
@@ -588,8 +597,9 @@ reads the mailbox (CONNECT §3 forbids a push per message). So while a
 request waits, the bill screen and the request's details on the home screen
 say "Open your wallet to approve it. Splitz is waiting for its answer."
 (`waitingWords`), naming the wallet when this device can open it; a held
-swap says the same of "the swap". Until the request is at the mailbox the
-bill screen says "Sending to wallet…", or "Not sent — could not reach the
+swap says the same of "the swap". A cancelled request and one past its end
+time have words of their own (`pendingWords`, §6.4). Until the request is at
+the mailbox the bill screen says "Sending to wallet…", or "Not sent — could not reach the
 mailbox." (`BillBook.waitingPhase`), and does not ask for the wallet to be
 opened.
 
@@ -615,6 +625,81 @@ The button is shown only when all of these hold (`openableWallet`):
 - the platform is Android. iOS has no way to bring a wallet forward
   without an offer until the wallet handles a link for it; it shows no
   button.
+
+### 6.4 How a request starts and ends
+
+For a wallet whose hello set `lifecycle` (CONNECT §6.1, §6.7). A wallet
+without it is asked as soon as the codes match here, takes no end time, and
+is offered no cancel.
+
+**Confirmed on the wallet first.** Matching codes on this device say nothing
+of the wallet's screen. Until the session has opened a frame of the wallet's
+(`SessionInfo.walletConfirmed`), or the pairing was completed by the wallet's
+return (CONNECT §2.2, `StoredSession.returned`), the wallet card reads
+"Waiting for <wallet> to confirm the connection"
+(`ConnectController.awaitingWallet`) and every payment request is refused
+(`requestRefusal`): a settle-up and a swap before the bill is closed or a
+note written, a direct payment, and the seal itself. Their buttons are
+disabled meanwhile. The PairingConfirmed event decides nothing by itself:
+the core reports it as ignored after any other frame.
+
+**End time.** A request carries `expires`:
+
+| Request | Lifetime | Why |
+|---|---|---|
+| ZEC (`requestLifetime`) | 24 hours | its amount follows the bill's own rate (`setRate`), which no market price changes and which cannot be reset while the request is out |
+| swap (`swapLifetime`) | 10 minutes, `LivePrices.liveFor` | the wallet quotes it against the market; a live price stands that long here |
+
+A request past its end time is not unpaid: the wallet's clock decides, and
+it may have begun to sign before. It stays pending and its note stays held
+until result 1 or 2, or RequestStatus 1, 2, 5 or 6. The screen says "This
+request is too old to approve now. Open your wallet so it can confirm that
+nothing was sent."
+
+**Cancel request** is shown beside a waiting settle-up, a waiting swap and in
+a request's details (`CancelRequestButton`, `canCancel`). It queues a
+RequestWithdraw and behind it a RequestStatusQuery, saved in one write with
+the mark that the person cancelled (`cancelRequest`): a wallet that never
+received the request answers only the question, with 6. The screen says
+"Cancelling. Open your wallet to finish." and the debt is payable again only
+after the wallet's answer. A cancel cannot be taken back.
+
+A cancelled request the wallet had already paid is recorded as any broadcast
+one, and a dialog over any screen says it was paid and must not be paid again
+(`paidAnyway`), once more after a restart if it was not read. The settle-up's
+further requests (§4.1) are not sent after a cancel. One the wallet had built
+and not sent stays held as built, not sent.
+
+The withdrawal, the question or its answer can be lost at the mailbox, so
+each run asks once more about every unanswered request that was cancelled or
+is past its end time (`_askAboutEnded`). A swap waiting inside its end time
+is not asked about by itself.
+
+**Disconnect** with a request that can be cancelled says what is lost: Splitz
+never learns whether it was paid, and pairing again does not bring the answer
+back. It offers "Keep connected", "Disconnect anyway" and "Cancel the payment
+first", which cancels and stays connected for the answer. The session is
+revoked only by "Disconnect anyway".
+
+### 6.5 When the wallet disconnects
+
+The wallet's Revoke can be read before frames it sent earlier (CONNECT §5.4,
+`RevokeBehind`), for the previous or the current epoch. A payment result among
+them would be lost with the session, so the app first reads the next 65 ids
+of the current epoch (`behindWindow`) and those of stored keys, except the
+Revoke's own, acts on what opens, and repeats after a round in which a frame
+opened. Then it accepts the Revoke and deletes the session
+(`_readBehindRevoke`).
+
+From the first read of the Revoke nothing is sent and every request, question
+and cancel is refused (`walletLeaving`); home says "The wallet disconnected.
+Splitz is reading its last answers." The Revoke stays in the saved inbox
+(`StoredSession.inbox`), so a run that stopped, a mailbox out of reach or an
+answer that could not be saved continues at the next poll or start. A request
+whose answer was not among those frames keeps its note, as unknown (§6).
+
+Tests for §6.4 and §6.5: `test/request_lifecycle_test.dart`, through the real
+core and mailbox.
 
 ## 7. Withholding and withdrawal
 
@@ -786,7 +871,10 @@ in ZEC or cash instead, and offers nothing else. With one it offers
 1. Refused while a send from the bill is unresolved; closes the bill first
    when this device created it (§14.9). The request asks for exactly the
    debt at the bill's rate in zatoshi (`fiatToZatoshi`, rounded up), the payout's asset, chain and address, and the payee's name
-   as its label. The wallet chooses the provider, takes the quote, pays the
+   as its label, and to a wallet with `lifecycle` the end time (§6.4) and,
+   for a bill in USD, the debt in USDC (`owed`, `usdcOwed`: one USDC for each
+   dollar). A bill in another currency has no dollar figure and sends none.
+   The wallet chooses the provider, takes the quote, pays the
    deposit and holds the refund; it shows the quote and deposit address on
    its own approval screen. The sheet says the deposit and the payout are
    each public on their chain. The sheet's header and the request read the
@@ -802,7 +890,7 @@ in ZEC or cash instead, and offers nothing else. With one it offers
    never built or received, or one the wallet answered broadcast without
    naming its deposit: no answer can then resolve it. A send waiting on the
    current pairing, or built and not sent on it, is resolved only by the
-   wallet's answer (`swapSendClearable`).
+   wallet's answer (`swapSendClearable`). It can be cancelled (§6.4).
 3. The answer (`BillBook.onSwapResult`): broadcast writes a `swap` payment
    under the wallet's `reference`, or its deposit address when the reference
    is empty, followed by `:` and the request id, with the zatoshi asked for,
@@ -811,14 +899,21 @@ in ZEC or cash instead, and offers nothing else. With one it offers
    send already recorded under its id is cleared without another. Declined
    and not built clear it, so the debt stays owed, unless the wallet named
    its transaction before (step 4). Built, not sent keeps it with the
-   deposit the wallet named.
+   deposit the wallet named. When the wallet's `quoted` is less than `owed`,
+   the payment and a held swap say so: "Your wallet's quote delivers 9.98 of
+   the 10.00 USDC owed, 0.02 less." (`WalletQuote.shortBy`, on the decimal
+   digits). It is this device's note, stored before the record is written and
+   removed when the record is withdrawn; the shared record does not carry it.
 4. A built-not-sent send is asked about (`checkSwapWithWallet`, CONNECT
    §6.4) over the pairing it went out over, automatically when the wallet
-   answers queries: broadcast or mined records it when the deposit is known;
+   answers queries: broadcast or mined records it when the deposit is known,
+   from the result or from the swap details a status answer repeats when the
+   result was lost (SWAP §2; the first received are kept);
    without the deposit it stays held for the person; declined, not built and
    unknown clear it, unless the wallet named its transaction before (CONNECT
    §6.4), which leaves it held for the person; expired clears it. A send
-   still waiting for its answer is not asked about automatically: a request
+   still waiting for its answer is not asked about automatically until it is
+   cancelled or past its end time (§6.4): a request
    still in the mailbox would be answered unknown and then refused (CONNECT
    §6.4 state 6).
 

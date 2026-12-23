@@ -4,6 +4,7 @@
 library;
 
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart' show DateFormat;
@@ -39,6 +40,9 @@ class Home extends StatefulWidget {
   State<Home> createState() => _HomeState();
 }
 
+/// The person's answer to "Disconnect wallet?".
+enum _Disconnect { now, cancelFirst }
+
 class _HomeState extends State<Home> {
   /// Pairing is shown at the top: "Connect Zcash wallet" scrolls there.
   final _scroll = ScrollController();
@@ -47,45 +51,55 @@ class _HomeState extends State<Home> {
   BillBook get book => widget.book;
   WalletHandoff get handoff => widget.handoff;
 
-  /// True while the dialog of [_unasked] is up.
-  bool _unaskedShown = false;
+  /// True while a dialog of [_tell] is up.
+  bool _telling = false;
 
   @override
   void initState() {
     super.initState();
-    controller.addListener(_unasked);
-    WidgetsBinding.instance.addPostFrameCallback((_) => _unasked());
+    controller.addListener(_tell);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _tell());
   }
 
   @override
   void dispose() {
-    controller.removeListener(_unasked);
+    controller.removeListener(_tell);
     _scroll.dispose();
     super.dispose();
   }
 
   /// Says over any screen, until the person has read it, that a wallet
-  /// approved a pairing this app is not waiting for (CONNECT §2.2).
-  Future<void> _unasked() async {
-    if (!mounted || !controller.unaskedApproval || _unaskedShown) return;
-    _unaskedShown = true;
+  /// approved a pairing this app is not waiting for (CONNECT §2.2), and that
+  /// a cancelled request had already been paid (§6.7).
+  Future<void> _tell() async {
+    if (!mounted || _telling) return;
+    if (controller.unaskedApproval) {
+      await _notice('unaskedApproval', 'Connection not asked for', unaskedApprovalWords, 'unaskedOk');
+      controller.dismissUnasked();
+    } else if (controller.paidAnyway.isNotEmpty) {
+      await _notice('paidAnyway', 'Already paid', paidAnywayWords, 'paidAnywayOk');
+      await controller.dismissPaidAnyway();
+    }
+  }
+
+  Future<void> _notice(String key, String title, String words, String okKey) async {
+    _telling = true;
     await showDialog<void>(
       context: context,
       barrierDismissible: false,
       builder: (c) => AlertDialog(
-        title: const Text('Connection not asked for'),
-        content: const Text(unaskedApprovalWords, key: Key('unaskedApproval')),
+        title: Text(title),
+        content: Text(words, key: Key(key)),
         actions: [
           TextButton(
-            key: const Key('unaskedOk'),
+            key: Key(okKey),
             onPressed: () => Navigator.pop(c),
             child: const Text('OK'),
           ),
         ],
       ),
     );
-    _unaskedShown = false;
-    controller.dismissUnasked();
+    _telling = false;
   }
 
   @override
@@ -164,6 +178,11 @@ class _HomeState extends State<Home> {
                     message: c.error!,
                     error: true,
                   ),
+                if (c.walletLeaving)
+                  const NoticeCard(
+                    textKey: Key('walletLeaving'),
+                    message: walletLeavingWords,
+                  ),
                 // Pairing under way is shown first, where the person who
                 // just tapped "Connect Zcash wallet" is looking.
                 if (c.phase == Phase.offering) ...[
@@ -222,15 +241,24 @@ class _HomeState extends State<Home> {
   }
 
   /// Asks before disconnecting: the pairing cannot be restored, and a send
-  /// still waiting on the wallet gets no answer over a new one.
+  /// still waiting on the wallet gets no answer over a new one. Requests that
+  /// can be cancelled may be cancelled first, which keeps the wallet
+  /// connected for its answer (CONNECT §5.4).
   Future<void> _confirmDisconnect(ConnectController c) async {
     final waiting = widget.book.answersAwaited;
-    final yes = await showDialog<bool>(
+    final cancellable = c.cancellable;
+    final choice = await showDialog<_Disconnect>(
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Disconnect wallet?'),
         content: Text(
-          waiting
+          cancellable.isNotEmpty
+              ? 'A payment from Splitz is still waiting on this wallet. Cancel '
+                    'it first and disconnect once your wallet has answered. If '
+                    'you disconnect now, Splitz never learns whether it was '
+                    'paid, and pairing again does not bring the answer back: '
+                    'you check the wallet yourself for what it sent.'
+              : waiting
               ? 'A payment from Splitz is still waiting on this wallet. After '
                     'disconnecting, its answer never reaches Splitz, and '
                     'pairing again does not bring it back: you check the '
@@ -241,18 +269,33 @@ class _HomeState extends State<Home> {
         ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Cancel'),
+            onPressed: () => Navigator.of(context).pop(),
+            child: Text(cancellable.isEmpty ? 'Cancel' : 'Keep connected'),
           ),
           TextButton(
             key: const Key('disconnectYes'),
-            onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Disconnect'),
+            onPressed: () => Navigator.of(context).pop(_Disconnect.now),
+            child: Text(cancellable.isEmpty ? 'Disconnect' : 'Disconnect anyway'),
           ),
+          if (cancellable.isNotEmpty)
+            TextButton(
+              key: const Key('disconnectCancelFirst'),
+              onPressed: () => Navigator.of(context).pop(_Disconnect.cancelFirst),
+              child: const Text('Cancel the payment first'),
+            ),
         ],
       ),
     );
-    if (yes == true) await c.disconnect();
+    switch (choice) {
+      case _Disconnect.now:
+        await c.disconnect();
+      case _Disconnect.cancelFirst:
+        for (final id in cancellable) {
+          await c.cancelRequest(id);
+        }
+      case null:
+        break;
+    }
   }
 
   /// A pairing of §2.2: the offer went to the wallet on this phone, and
@@ -532,7 +575,9 @@ class WalletCard extends StatelessWidget {
               ),
               Expanded(
                 child: Text(
-                  w != null
+                  w != null && controller.awaitingWallet
+                      ? 'Waiting for ${w.walletName} to confirm the connection'
+                      : w != null
                       // zeconnect's key agreement is X-Wing: X25519 + ML-KEM-768.
                       ? 'Post-quantum session | ${w.walletName} connected'
                       : controller.phase == Phase.unpaired
@@ -572,6 +617,12 @@ class WalletCard extends StatelessWidget {
                 ),
             ],
           ),
+          if (w != null && controller.awaitingWallet)
+            Text(
+              walletUnconfirmedWords,
+              key: const Key('walletUnconfirmed'),
+              style: text.bodySmall?.copyWith(color: _soft),
+            ),
           if (w != null)
             Wrap(
               spacing: 8,
@@ -900,7 +951,7 @@ class _DirectPayPanelState extends State<DirectPayPanel> {
           ),
         FilledButton(
           key: const Key('request'),
-          onPressed: _submit,
+          onPressed: widget.controller.requestRefusal == null ? _submit : null,
           child: const Text('Request payment from wallet'),
         ),
       ],
@@ -925,7 +976,10 @@ class RequestTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final r = request;
     final scheme = Theme.of(context).colorScheme;
-    final (word, icon, bad) = requestStatusWord(r.state);
+    final (said, icon, bad) = requestStatusWord(r.state);
+    final word = r.state == RequestPhase.waiting && controller.cancelling(r.id)
+        ? 'Cancelling'
+        : said;
     final total = r.totalZat;
     final muted = TextStyle(color: scheme.onSurfaceVariant, fontSize: 12);
     return InkWell(
@@ -991,11 +1045,16 @@ class RequestTile extends StatelessWidget {
 };
 
 /// The full status sentence of a request sent to [c]'s wallet, shown in the
-/// request's details and beside a pending settle-up.
-String requestStatusSentence(RequestPhase p, ConnectController c) => switch (p) {
+/// request's details and beside a pending settle-up. [id], when known, says
+/// whether a waiting one was cancelled or is past its end ([pendingWords]).
+String requestStatusSentence(
+  RequestPhase p,
+  ConnectController c, {
+  Uint8List? id,
+}) => switch (p) {
   RequestPhase.sending => 'Sending to wallet…',
   RequestPhase.sendFailed => 'Not sent — could not reach the mailbox.',
-  RequestPhase.waiting => waitingWords(c),
+  RequestPhase.waiting => pendingWords(c, id),
   RequestPhase.broadcast => 'Sent by the wallet.',
   RequestPhase.declined => 'Declined in the wallet.',
   RequestPhase.notBuilt => 'The wallet did not build it. Nothing was sent.',
@@ -1061,7 +1120,7 @@ class RequestDetails extends StatelessWidget {
               ),
             const SizedBox(height: 8),
             Text(
-              requestStatusSentence(r.state, controller),
+              requestStatusSentence(r.state, controller, id: r.id),
               key: Key('detail-${r.state.name}'),
             ),
             if (r.state == RequestPhase.waiting ||
@@ -1069,6 +1128,7 @@ class RequestDetails extends StatelessWidget {
               const SizedBox(height: 8),
               OpenWalletButton(controller: controller),
             ],
+            CancelRequestButton(controller: controller, id: r.id),
             if (r.reason.isNotEmpty) ...[
               const SizedBox(height: 8),
               Text(r.reason, key: const Key('reason')),

@@ -166,15 +166,46 @@ void main() {
 
     /// Starts pairing and hands it to [signed]; the wallet reads the offer
     /// the platform was given and completes the handshake.
-    Future<TestWallet> handOver(ConnectController c, {bool declares = true}) async {
+    Future<TestWallet> handOver(ConnectController c,
+        {bool declares = true, bool lifecycle = false}) async {
       await c.startPairing();
       final calls = platform();
       expect(await c.handOffTo(signed), HandoffResult.opened);
       final offer = calls.lastWhere((m) => m.method == 'openAndroid').arguments['offer'] as String;
-      final w = TestWallet(multi: true, now: () => now, name: 'Linked', handoffReturn: declares);
+      final w = TestWallet(
+          multi: true, now: () => now, name: 'Linked', handoffReturn: declares,
+          queries: lifecycle, lifecycle: lifecycle);
       await w.pair(offer, () => c.poll());
       return w;
     }
+
+    test('the return shows the wallet confirmed (§6.7): a payment goes at once, after a '
+        'restart too; a pairing by codes that follows waits for the wallet', () async {
+      const pay = PaymentSpec(address: orchardUa2, amountZat: 5, label: null);
+      final store = MemorySessionStore();
+      final c = controller(store);
+      final w = await handOver(c, lifecycle: true);
+      await c.takeReturn(ReturnText(w.approve().retText));
+      expect((c.phase, c.awaitingWallet), (Phase.paired, false));
+      c.dispose();
+      final c2 = controller(store);
+      addTearDown(c2.dispose);
+      await c2.open();
+      expect(c2.awaitingWallet, isFalse);
+      expect(await c2.requestPayment(const [pay]), isNull);
+      expect((await w.nextRequest()).payments.single.amountZat, 5);
+
+      await c2.disconnect();
+      await c2.startPairing();
+      final byCode = TestWallet(multi: true, now: () => now, queries: true, lifecycle: true);
+      await byCode.pair(c2.offerText!, () => c2.poll());
+      await c2.confirmCodes();
+      expect((c2.phase, c2.awaitingWallet), (Phase.paired, true));
+      expect(await c2.requestPayment(const [pay]), walletUnconfirmedWords);
+      await byCode.confirm();
+      await c2.poll();
+      expect(await c2.requestPayment(const [pay]), isNull);
+    });
 
     test('the wallet\'s return confirms the pairing; no code is confirmed; the session works',
         () async {

@@ -45,7 +45,7 @@ void main() {
           zat: 42,
           asset: 'eip155:8453/erc20:0x833589fcd6edb6e08f4c7c32d4f71b54bda02913',
           recipient: '0xabc',
-          label: 'x',
+          label: 'x', expires: 0
         ),
       ).totalZat,
       42,
@@ -88,7 +88,7 @@ void main() {
         zat: 100000,
         asset: 'near:mainnet/nep141:17208628f84f5d6ad33f0da3bbbeb27ffcb398eac501a31bd6ad2011e36133a1',
         recipient: 'alice%5Fbob.near',
-        label: 'Bo',
+        label: 'Bo', expires: 0
       ),
     )..state = RequestPhase.waiting;
     await show(t, r);

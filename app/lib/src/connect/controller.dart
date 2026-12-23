@@ -11,6 +11,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:splitz_core/splitz_core.dart' show isPayableAddress;
 import 'package:splitz_host/splitz_host.dart' show shortForm;
 
+import '../bills/prices.dart' show LivePrices;
 import '../ffi/zeconnect_ffi.dart';
 import 'mailbox.dart';
 import 'wallet_handoff.dart';
@@ -25,6 +26,18 @@ class StoredFrame {
   final Uint8List? request;
 }
 
+/// What this app keeps of a request to a wallet that declared `lifecycle`
+/// (CONNECT §6.7), saved with the session until the request is answered.
+class RequestTerms {
+  const RequestTerms(this.expires, {this.cancelled = false});
+
+  /// The end time sent with the request, unix seconds.
+  final int expires;
+
+  /// Whether the person cancelled it: a RequestWithdraw is sealed.
+  final bool cancelled;
+}
+
 /// Everything that must survive the app being killed, saved as one record.
 /// A frame leaves the inbox in the same write that stores the session which
 /// consumed it, and enters the outbox in the same write that stores the
@@ -36,9 +49,14 @@ class StoredSession {
       this.sessionId,
       this.app,
       this.ret,
+      this.returned = false,
+      Map<String, RequestTerms>? terms,
+      Set<String>? paidAnyway,
       List<Uint8List>? deletes})
       : inbox = inbox ?? [],
         outbox = outbox ?? [],
+        terms = terms ?? {},
+        paidAnyway = paidAnyway ?? {},
         deletes = deletes ?? [];
   final Uint8List session;
   final List<StoredFrame> inbox;
@@ -62,12 +80,27 @@ class StoredSession {
   /// ([ConnectController.takeReturn]).
   final String? ret;
 
+  /// Whether this session's pairing was completed by the wallet's return
+  /// (CONNECT §2.2), which shows that the person confirmed it there (§6.7).
+  /// The session itself records only frames of the wallet's.
+  final bool returned;
+
+  /// [RequestTerms] of each request not yet answered, by request id in hex.
+  final Map<String, RequestTerms> terms;
+
+  /// Requests the person cancelled and the wallet had paid, in hex, until
+  /// the person is told.
+  final Set<String> paidAnyway;
+
   /// Mailbox ids whose frames are stored here (in [inbox] or already
   /// consumed) and still to be deleted from the directory (CONNECT §3).
   final List<Uint8List> deletes;
 
   static const _version = 3;
   static final _sessionIdShape = RegExp(r'^[0-9a-f]{32}$');
+
+  /// A request id in hex has the shape of a pairing name: 16 bytes.
+  static bool _requestId(Object? v) => v is String && _sessionIdShape.hasMatch(v);
 
   String encode() => jsonEncode({
         'v': _version,
@@ -77,6 +110,13 @@ class StoredSession {
         if (sessionId != null) 'sid': sessionId,
         if (app != null) 'app': app,
         if (ret != null) 'ret': ret,
+        if (returned) 'returned': true,
+        if (terms.isNotEmpty)
+          'terms': {
+            for (final e in terms.entries)
+              e.key: {'expires': e.value.expires, if (e.value.cancelled) 'cancelled': true},
+          },
+        if (paidAnyway.isNotEmpty) 'paidAnyway': [...paidAnyway],
         'deletes': [for (final id in deletes) base64Encode(id)],
       });
 
@@ -115,6 +155,21 @@ class StoredSession {
     if (ret != null && (ret is! String || !isReturnText(ret))) {
       throw const FormatException('stored return');
     }
+    final returned = m['returned'] ?? false;
+    if (returned is! bool) throw const FormatException('stored returned');
+    final terms = m['terms'] ?? const {};
+    if (terms is! Map ||
+        !terms.entries.every((e) =>
+            _requestId(e.key) &&
+            e.value is Map &&
+            e.value['expires'] is int &&
+            e.value['cancelled'] is bool?)) {
+      throw const FormatException('stored request terms');
+    }
+    final paid = m['paidAnyway'] ?? const [];
+    if (paid is! List || !paid.every(_requestId)) {
+      throw const FormatException('stored cancelled requests');
+    }
     final del = m['deletes'];
     if (m['v'] == _version && del is! List) {
       throw const FormatException('stored deletes');
@@ -125,6 +180,13 @@ class StoredSession {
         sessionId: sid as String?,
         app: app as String?,
         ret: ret as String?,
+        returned: returned,
+        terms: {
+          for (final e in terms.entries)
+            e.key as String: RequestTerms(e.value['expires'] as int,
+                cancelled: (e.value['cancelled'] as bool?) ?? false),
+        },
+        paidAnyway: {...paid.cast<String>()},
         deletes: [
           for (final d in (del as List?) ?? const []) base64Decode(d as String),
         ]);
@@ -305,7 +367,22 @@ const walletNotWokenWords = 'The wallet could not be opened to approve. Connect 
 const handoffExpiredWords =
     'The wallet was not approved in time. Connect again.';
 
-/// Words for a refusal, shown to the person.
+/// Refuses a payment request until the person has confirmed the pairing on the
+/// wallet (CONNECT §6.7).
+const walletUnconfirmedWords =
+    'Your wallet has not confirmed the connection yet. Open it and approve '
+    'Splitz first.';
+
+/// Shown once the wallet has disconnected while Splitz still reads what it
+/// sent before (CONNECT §5.4). Nothing is sent to it from then on.
+const walletLeavingWords =
+    'The wallet disconnected. Splitz is reading its last answers.';
+
+/// Shown when a request the person cancelled had already been paid.
+const paidAnywayWords =
+    'Your wallet had already sent this payment when the cancel reached it, '
+    'so it was not cancelled. Do not pay it again.';
+
 /// Shown when a release build refuses a wallet on the regtest network.
 const regtestRefusedWords =
     'This wallet is on a test network (regtest). Pair a wallet on Zcash '
@@ -318,6 +395,7 @@ const notPayableWords =
     'Only a Unified Address with an Orchard receiver can be paid. '
     'Sapling addresses cannot be paid since NU8.';
 
+/// Words for a refusal, shown to the person.
 String describeConnectError(Object e) => switch (e) {
       ConnectErrorExceptionNotShielded() => notPayableWords,
       ConnectErrorExceptionWrongNetwork() =>
@@ -345,6 +423,9 @@ String describeConnectError(Object e) => switch (e) {
       ConnectErrorExceptionSwapsUnsupported() =>
         'This wallet does not pay people in other currencies.',
       ConnectErrorExceptionSwap(:final detail) => 'Swap refused: $detail.',
+      ConnectErrorExceptionLifecycleUnsupported() =>
+        'This wallet does not take a cancelled request back.',
+      ConnectErrorExceptionMemo(:final detail) => 'Note refused: $detail.',
       ConnectErrorExceptionAccessUnsupported() =>
         'This wallet does not give apps an address.',
       ConnectErrorExceptionAccess(:final detail) => 'Access refused: $detail.',
@@ -497,6 +578,51 @@ class ConnectController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// [StoredSession.returned] of the paired session.
+  bool _returned = false;
+
+  /// [StoredSession.terms].
+  final Map<String, RequestTerms> _terms = {};
+
+  /// Requests the person cancelled and the wallet had paid
+  /// ([paidAnywayWords]), in hex, until [dismissPaidAnyway]. Outlives the
+  /// pairing in this run.
+  final Set<String> paidAnyway = {};
+
+  Future<void> dismissPaidAnyway() async {
+    paidAnyway.clear();
+    notifyListeners();
+    if (_session == null) return;
+    try {
+      await _persist();
+    } on Exception {
+      // Still saved: the person is told again on the next start.
+    }
+  }
+
+  /// Whether the paired wallet declared `lifecycle` (CONNECT §6.7): it
+  /// confirms the pairing, takes an end time with each request, and takes a
+  /// request back.
+  bool get _lifecycle => phase == Phase.paired && (wallet?.lifecycle ?? false);
+
+  /// Whether the person has yet to confirm the pairing on the wallet: no
+  /// payment request is sent until then (CONNECT §6.7). Always false for a
+  /// wallet without `lifecycle`, which does not say.
+  bool get awaitingWallet {
+    final s = _session;
+    return s != null && _lifecycle && !_returned && !s.info().walletConfirmed;
+  }
+
+  /// The wallet's Revoke, read with frames sent before it still unread
+  /// (CONNECT §5.4). It stays in [_inbox], ahead of the frames read after
+  /// it, until those are acted on.
+  StoredFrame? _revoke;
+
+  /// True from the first read of such a Revoke until the session is deleted:
+  /// nothing more is sent, and no request starts.
+  bool _leaving = false;
+  bool get walletLeaving => _leaving;
+
   /// Seconds left to approve a pairing of §2.2 in the wallet; null when none
   /// is being handed over.
   int? get handoffSecondsLeft {
@@ -528,7 +654,7 @@ class ConnectController extends ChangeNotifier {
   /// Whether the paired wallet declared `queries` (CONNECT §6.1): only then
   /// does the app send a status query.
   bool get answersQueries =>
-      phase == Phase.paired && _session != null && (wallet?.queries ?? false);
+      phase == Phase.paired && _session != null && !_leaving && (wallet?.queries ?? false);
 
   AppPairing? _pairing;
   Session? _session;
@@ -603,6 +729,9 @@ class ConnectController extends ChangeNotifier {
           sessionId = st.sessionId;
           walletApp = st.app;
           _completedReturn = st.ret;
+          _returned = st.returned;
+          _terms.addAll(st.terms);
+          paidAnyway.addAll(st.paidAnyway);
           wallet = info.wallet;
           phase = Phase.paired;
           _inbox.addAll(st.inbox);
@@ -738,6 +867,9 @@ class ConnectController extends ChangeNotifier {
             sessionId: sessionId,
             app: walletApp,
             ret: _completedReturn,
+            returned: _returned,
+            terms: Map.of(_terms),
+            paidAnyway: Set.of(paidAnyway),
             deletes: List.of(_deletes)));
     if (s != null) _durable.addAll(outbox);
   }
@@ -937,7 +1069,7 @@ class ConnectController extends ChangeNotifier {
     final completed = _completedReturn;
     _completedReturn = returnTextOf(r);
     try {
-      await _confirmSession();
+      await _confirmSession(returned: true);
     } on Object catch (e) {
       _completedReturn = completed;
       error = 'Could not save the connection: $e';
@@ -1059,7 +1191,8 @@ class ConnectController extends ChangeNotifier {
     await _confirmSession();
   }
 
-  Future<void> _confirmSession() async {
+  /// [returned]: by the wallet's return, not by comparing codes.
+  Future<void> _confirmSession({bool returned = false}) async {
     final s = _unconfirmed;
     if (s == null || _confirming) return;
     final sid = newSessionId();
@@ -1069,7 +1202,11 @@ class ConnectController extends ChangeNotifier {
     notifyListeners();
     try {
       await _write(StoredSession(s.toBytes().bytes,
-          sessionId: sid, app: app, ret: _completedReturn));
+          sessionId: sid,
+          app: app,
+          ret: _completedReturn,
+          returned: returned,
+          paidAnyway: Set.of(paidAnyway)));
     } finally {
       _confirming = false;
     }
@@ -1078,6 +1215,7 @@ class ConnectController extends ChangeNotifier {
     _offerHandedTo = null;
     _endHandoff();
     _session = s;
+    _returned = returned;
     _unconfirmed = null;
     phase = Phase.paired;
     notifyListeners();
@@ -1122,6 +1260,11 @@ class ConnectController extends ChangeNotifier {
     _outbox.clear();
     _durable.clear();
     _deletes.clear();
+    _returned = false;
+    _terms.clear();
+    _askedEnded.clear();
+    _revoke = null;
+    _leaving = false;
     phase = Phase.unpaired;
     notifyListeners();
   }
@@ -1143,6 +1286,29 @@ class ConnectController extends ChangeNotifier {
     }
   }
 
+  /// How long after it is sealed a payment request may still be approved
+  /// (CONNECT §6.7 `expires`). Its amount follows the bill's own rate, which
+  /// no other price changes and which cannot be reset while the request is
+  /// out, so it stays right; a day bounds how long a forgotten request can
+  /// still be paid.
+  static const requestLifetime = Duration(hours: 24);
+
+  /// The same for a swap payment, whose ZEC is quoted against the market:
+  /// as long as a live price stands for the market here.
+  static const swapLifetime = LivePrices.liveFor;
+
+  /// `expires` for a request sealed now: 0 to a wallet without `lifecycle`,
+  /// which takes no end time.
+  int _expiresAfter(Duration lifetime) => _lifecycle ? _clock() + lifetime.inSeconds : 0;
+
+  /// Why no payment request may be sealed now, in words, or null: the wallet
+  /// is gone ([walletLeaving]), or has not confirmed ([awaitingWallet]).
+  String? get requestRefusal => _leaving
+      ? walletLeavingWords
+      : awaitingWallet
+      ? walletUnconfirmedWords
+      : null;
+
   /// Sends one request paying every payee in one transaction. A refusal by
   /// the core (unshielded address, undeclared multi-recipient, more payments
   /// than the wallet's `max_payments`, amount) leaves nothing sent and comes
@@ -1158,6 +1324,7 @@ class ConnectController extends ChangeNotifier {
   }) async {
     final s = _session;
     if (s == null) return 'No wallet is paired.';
+    if (requestRefusal case final why?) return why;
     // One payee who cannot be paid refuses the whole request before anything
     // is sealed, and is named when there are several.
     for (final (i, p) in payments.indexed) {
@@ -1170,8 +1337,9 @@ class ConnectController extends ChangeNotifier {
     }
     final before = s.toBytes().bytes;
     final RequestSent sent;
+    final expires = _expiresAfter(requestLifetime);
     try {
-      sent = s.requestPayment(payments);
+      sent = s.requestPayment(payments, expires);
     } on ConnectErrorException catch (e) {
       return describeConnectError(e);
     }
@@ -1180,6 +1348,7 @@ class ConnectController extends ChangeNotifier {
     final f = StoredFrame(sent.outgoing.id, sent.outgoing.frame,
         request: sent.requestId);
     _outbox.add(f);
+    if (expires != 0) _terms[hexOf(sent.requestId)] = RequestTerms(expires);
     final withdrawn = await _kept(s, before, f, onSealed);
     if (withdrawn != null) return withdrawn;
     final r = TrackedRequest(sent.requestId, payments)
@@ -1196,23 +1365,35 @@ class ConnectController extends ChangeNotifier {
   /// (SWAP §2): exactly `zat` sent, the recipient paid in `asset` on
   /// `chain`. Only to a wallet that declared `swaps`; the core refuses it
   /// otherwise. As [requestPayment]: [onSealed] has the request id before
-  /// its frame can be sent, and a refusal comes back as words.
+  /// its frame can be sent, and a refusal comes back as words. `expires` is
+  /// set here ([swapLifetime]), and `owed` is left out to a wallet without
+  /// `lifecycle`, which takes neither.
   Future<String?> requestSwapPayment(
     SwapPaymentSpec swap, {
     FutureOr<void> Function(Uint8List requestId)? onSealed,
   }) async {
     final s = _session;
     if (s == null) return 'No wallet is paired.';
+    if (requestRefusal case final why?) return why;
     final before = s.toBytes().bytes;
     final RequestSent sent;
+    final expires = _expiresAfter(swapLifetime);
     try {
-      sent = s.requestSwapPayment(swap);
+      sent = s.requestSwapPayment(SwapPaymentSpec(
+        zat: swap.zat,
+        asset: swap.asset,
+        recipient: swap.recipient,
+        label: swap.label,
+        expires: expires,
+        owed: _lifecycle ? swap.owed : '',
+      ));
     } on ConnectErrorException catch (e) {
       return describeConnectError(e);
     }
     final f = StoredFrame(sent.outgoing.id, sent.outgoing.frame,
         request: sent.requestId);
     _outbox.add(f);
+    if (expires != 0) _terms[hexOf(sent.requestId)] = RequestTerms(expires);
     // The caller ties the request to what it pays before any frame leaves.
     final withdrawn = await _kept(s, before, f, onSealed);
     if (withdrawn != null) return withdrawn;
@@ -1256,6 +1437,7 @@ class ConnectController extends ChangeNotifier {
           _saves == saves) {
         _session = Session.fromBytes(SessionBytes(bytes: before));
         _outbox.remove(f);
+        _terms.remove(hexOf(f.request!));
         return 'Could not save the request, so it was not sent: $e';
       }
       error = 'Could not save the request: $e';
@@ -1270,6 +1452,122 @@ class ConnectController extends ChangeNotifier {
   bool get takesSwaps => phase == Phase.paired && (wallet?.swaps ?? false);
 
   Future<void> retry(TrackedRequest r) => _send(r);
+
+  /// Whether the person cancelled [requestId] and the wallet has not
+  /// answered it: it is neither paid nor unpaid until then (CONNECT §6.7).
+  bool cancelling(Uint8List requestId) => _terms[hexOf(requestId)]?.cancelled ?? false;
+
+  /// Whether [requestId]'s end time has passed by this device's clock. The
+  /// wallet's clock decides, and it may have begun to sign before: the
+  /// request stays pending until the wallet's answer (CONNECT §6.7).
+  bool pastEnd(Uint8List requestId) {
+    final t = _terms[hexOf(requestId)];
+    return t != null && _clock() > t.expires;
+  }
+
+  /// Whether [requestId] can be cancelled: it is unanswered, the person has
+  /// not cancelled it, and the wallet declared `lifecycle` (CONNECT §6.7).
+  bool canCancel(Uint8List requestId) {
+    final r = _tracked(requestId);
+    return _lifecycle &&
+        !_leaving &&
+        r != null &&
+        _open.contains(r.state) &&
+        _pending(requestId) &&
+        !cancelling(requestId);
+  }
+
+  static const _open = {
+    RequestPhase.sending,
+    RequestPhase.sendFailed,
+    RequestPhase.waiting,
+  };
+
+  /// Questions the wallet has not answered (CONNECT §6.4).
+  int get pendingQueries => _session?.info().pendingQueries.length ?? 0;
+
+  bool _pending(Uint8List requestId) =>
+      _session?.info().pendingRequests.any((id) => listEquals(id, requestId)) ?? false;
+
+  /// The requests [canCancel] admits.
+  List<Uint8List> get cancellable => [
+        for (final r in requests)
+          if (canCancel(r.id)) r.id,
+      ];
+
+  /// Takes back [requestId] (CONNECT §6.7): a RequestWithdraw, saved in the
+  /// same write as the mark that the person cancelled it, and behind it a
+  /// question what became of the request, since a wallet that never received
+  /// it sends no answer to the withdrawal alone. Nothing is recorded as
+  /// unpaid here: the request ends by the wallet's answer, which can be that
+  /// it was paid ([paidAnyway]). Returns words for a refusal, or null once
+  /// both are queued.
+  Future<String?> cancelRequest(Uint8List requestId) async {
+    if (_leaving) return walletLeavingWords;
+    if (!canCancel(requestId)) return 'This request can no longer be cancelled.';
+    final why = _askEnded(requestId, withdraw: true);
+    if (why != null) return why;
+    notifyListeners();
+    await _flushOutbox();
+    notifyListeners();
+    return null;
+  }
+
+  /// Requests whose end was asked about in this run ([_askEnded]).
+  final Set<String> _askedEnded = {};
+
+  /// Seals and queues the question what became of [requestId], after its
+  /// withdrawal when [withdraw]. An unknown answer (§6.4 state 6) makes the
+  /// wallet refuse the request if it arrives later, so this is asked only
+  /// about one that was cancelled or is past its end.
+  String? _askEnded(Uint8List requestId, {required bool withdraw}) {
+    final s = _session!;
+    final key = hexOf(requestId);
+    final id = RequestId(requestId: requestId);
+    _askedEnded.add(key);
+    try {
+      if (withdraw) {
+        final w = s.withdrawRequest(id);
+        _outbox.add(StoredFrame(w.id, w.frame));
+        _terms[key] = RequestTerms(_terms[key]!.expires, cancelled: true);
+      }
+      final q = s.queryRequestStatus(id).outgoing;
+      _outbox.add(StoredFrame(q.id, q.frame));
+    } on ConnectErrorException catch (e) {
+      return describeConnectError(e);
+    }
+    return null;
+  }
+
+  /// Asks once in each run about every open request that was cancelled or is
+  /// past its end: the withdrawal or its answer can be lost at the directory
+  /// (CONNECT §3), and such a request otherwise stays open for good.
+  void _askAboutEnded() {
+    for (final e in _terms.entries.toList()) {
+      final r = requests.where((r) => hexOf(r.id) == e.key).firstOrNull;
+      if (r == null ||
+          _askedEnded.contains(e.key) ||
+          !(e.value.cancelled || pastEnd(r.id)) ||
+          !_open.contains(r.state) ||
+          _unsent(r.id) != null ||
+          !_pending(r.id)) {
+        continue;
+      }
+      _askEnded(r.id, withdraw: e.value.cancelled);
+    }
+  }
+
+  /// Forgets the terms of [requestId] once the wallet's answer ended it; one
+  /// that was cancelled and paid is told ([paidAnyway]). Called after the
+  /// answer's handler, which reads [cancelling].
+  void _settle(Uint8List requestId) {
+    final r = _tracked(requestId);
+    if (r == null || _open.contains(r.state) || r.state == RequestPhase.builtUnsent) return;
+    final t = _terms.remove(hexOf(requestId));
+    if (t != null && t.cancelled && r.state == RequestPhase.broadcast) {
+      paidAnyway.add(hexOf(requestId));
+    }
+  }
 
   /// Asks the wallet what its record says became of [requestId] (CONNECT
   /// §6.4). Only to a wallet that declared `queries`; the core refuses it
@@ -1327,6 +1625,7 @@ class ConnectController extends ChangeNotifier {
     final s = _session;
     if (s == null || phase != Phase.paired) return 'No wallet is paired.';
     if (!givesAddress) return describeConnectError(const ConnectErrorExceptionAccessUnsupported());
+    if (_leaving) return walletLeavingWords;
     final Outgoing out;
     try {
       out = (s.info().granted & accessAddressBit) != 0
@@ -1346,6 +1645,7 @@ class ConnectController extends ChangeNotifier {
   Future<String?> _query(QuerySent Function(Session s) seal) async {
     final s = _session;
     if (s == null || phase != Phase.paired) return 'No wallet is paired.';
+    if (_leaving) return walletLeavingWords;
     if (!answersQueries) return describeConnectError(const ConnectErrorExceptionQueriesUnsupported());
     final QuerySent q;
     try {
@@ -1469,9 +1769,10 @@ class ConnectController extends ChangeNotifier {
   /// Sends the outbox in order, stopping at the first frame the mailbox does
   /// not take. Frames no completed save holds are saved first; when that
   /// save fails nothing is sent. Nothing is saved or sent while a request is
-  /// being kept ([_keeping]); its own send flushes after.
+  /// being kept ([_keeping]); its own send flushes after. Nothing is sent to
+  /// a wallet that disconnected ([walletLeaving]).
   Future<void> _flushOutbox() async {
-    if (_session == null || _keeping.isNotEmpty) return;
+    if (_session == null || _leaving || _keeping.isNotEmpty) return;
     _retime(); // a frame that fails to send is tried again after [pollEvery]
     if (_outbox.any((f) => !_durable.contains(f))) {
       try {
@@ -1586,20 +1887,24 @@ class ConnectController extends ChangeNotifier {
     final s = _session;
     if (s == null) return;
     await _flushDeletes();
-    while (_inbox.isNotEmpty) {
-      if (!await _consume(s, _inbox.first, restored: true)) return;
+    for (;;) {
+      final f = _inbox.where((f) => !identical(f, _revoke)).firstOrNull;
+      if (f == null) break;
+      if (await _consume(s, f, restored: true) == _Took.stop) return;
     }
+    if (_revoke != null) return _readBehindRevoke(s);
     final now = _clock();
     final window = _pollWindow();
     final stored = <String>{}, seen = <String>{};
     for (var first = true;; first = false) {
       final found = await _fetchAll(s,
           _roundIds(s, first ? window : nextPollWindow, first: first, stored: stored, seen: seen));
+      if (_session == s && !_disposed && _revoke != null) return _readBehindRevoke(s);
       if (found == null) return;
       // Only a poll that read every id counts; one that failed or was cut
       // short leaves the next poll as wide.
       if (first && window == widePollWindow) _lastWidePoll = now;
-      if (!found) break;
+      if (!found.any) break;
       await _flushOutbox();
       if (_session != s || _disposed) return;
     }
@@ -1616,17 +1921,49 @@ class ConnectController extends ChangeNotifier {
       } else if (!listEquals(before, s.toBytes().bytes)) {
         await _persist();
       }
+      _askAboutEnded();
     }
     if (_session == s) await _flushOutbox();
     notifyListeners();
   }
 
-  /// Reads [ids] and hands each frame found to [s], in order. Whether one was
-  /// found, or null when [s] ended, a handler kept its frame, or this
-  /// controller was disposed.
-  Future<bool?> _fetchAll(Session s, List<Uint8List> ids) async {
+  /// Ids of the current epoch read behind a Revoke: MAX_SKIP + 1, all the
+  /// session can open (CONNECT §5.2, §5.4).
+  static const int behindWindow = 65;
+
+  /// Reads what the wallet sent before the Revoke held in [_revoke], acts on
+  /// it, then deletes the session (CONNECT §5.4): the next [behindWindow] ids
+  /// of the current epoch and those of stored keys, again after each round in
+  /// which a frame opened. A round that cannot be finished (the mailbox is
+  /// out of reach, an answer cannot be kept, the app stops) leaves the
+  /// Revoke in the saved inbox, and the next poll starts over.
+  Future<void> _readBehindRevoke(Session s) async {
+    final gone = _revoke!;
+    for (;;) {
+      final p = s.pollIds(behindWindow);
+      final r = await _fetchAll(s, [
+        for (final id in [...p.stored, ...p.current])
+          if (!listEquals(id, gone.id)) id,
+      ]);
+      if (r == null) return;
+      if (!r.opened) break;
+    }
+    s.acceptRevoke();
+    await _walletGone();
+  }
+
+  Future<void> _walletGone() async {
+    _reset();
+    await _persist();
+    _fail(const ConnectErrorExceptionRevoked());
+  }
+
+  /// Reads [ids] and hands each frame found to [s], in order. Whether any was
+  /// found and any opened, or null when [s] ended, a handler kept its frame, a
+  /// Revoke must wait for others ([_revoke]), or this controller was disposed.
+  Future<({bool any, bool opened})?> _fetchAll(Session s, List<Uint8List> ids) async {
     final fetch = _Fetches(_mailbox, ids, getsInFlight, () => _session == s && !_disposed);
-    var found = false;
+    var found = false, opened = false;
     try {
       for (var i = 0; i < ids.length; i++) {
         final id = ids[i];
@@ -1640,12 +1977,19 @@ class ConnectController extends ChangeNotifier {
         await _persist();
         await _flushDeletes();
         if (_session != s) return null;
-        if (!await _consume(s, f, restored: false)) return null;
+        switch (await _consume(s, f, restored: false)) {
+          case _Took.opened:
+            opened = true;
+          case _Took.refused:
+            break;
+          case _Took.stop:
+            return null;
+        }
       }
     } finally {
       fetch.stop();
     }
-    return _session == s && !_disposed ? found : null;
+    return _session == s && !_disposed ? (any: found, opened: opened) : null;
   }
 
   /// The ids one round of a poll reads, of each live epoch: one epoch, or two
@@ -1659,21 +2003,21 @@ class ConnectController extends ChangeNotifier {
   /// frame is lost. No id is read a third time, so what a directory answers
   /// cannot keep a poll going.
   ///
-  /// [stored] and [seen] hold what earlier rounds met, and are added to.
+  /// The previous epoch comes first: a rekey opened in the current one ends
+  /// it. [stored] and [seen] hold what earlier rounds met, and are added to.
   static List<Uint8List> _roundIds(Session s, int window,
       {required bool first, required Set<String> stored, required Set<String> seen}) {
-    final skipped = {for (final id in s.pollIds(0).ids) hexOf(id)};
-    final ids = <Uint8List>[];
-    for (final id in s.pollIds(window).ids) {
-      final key = hexOf(id);
-      if (skipped.contains(key)) {
-        final passedNow = stored.add(key);
-        if (first ? window > nextPollWindow : passedNow) ids.add(id);
-      } else if (seen.add(key)) {
-        ids.add(id);
-      }
+    final p = s.pollIds(window);
+    bool passed(Uint8List id) {
+      final now = stored.add(hexOf(id));
+      return first ? window > nextPollWindow : now;
     }
-    return ids;
+
+    return [
+      ...p.previous.where((id) => seen.add(hexOf(id))),
+      ...p.stored.where(passed),
+      ...p.current.where((id) => seen.add(hexOf(id))),
+    ];
   }
 
   /// The ids a poll reads first. A regular one reads the next id of each
@@ -1739,10 +2083,11 @@ class ConnectController extends ChangeNotifier {
   /// Hands one inbox frame to the session and saves the result, with the
   /// frame removed and any reply queued, in one write. A frame the session
   /// refuses is dropped: a refused frame leaves the session unchanged, and
-  /// a frame already consumed no longer decrypts. Returns false when the
-  /// session ended, or when a handler failed and the frame was kept for the
-  /// next poll.
-  Future<bool> _consume(Session s, StoredFrame f, {required bool restored}) async {
+  /// a frame already consumed no longer decrypts. [_Took.stop] when the
+  /// session ended, when a handler failed and the frame was kept for the next
+  /// poll, and for a Revoke that must wait for frames sent before it, which
+  /// stays in the inbox as [_revoke].
+  Future<_Took> _consume(Session s, StoredFrame f, {required bool restored}) async {
     Event? ev;
     final before = s.toBytes().bytes;
     try {
@@ -1754,7 +2099,24 @@ class ConnectController extends ChangeNotifier {
     } on ConnectErrorException catch (e) {
       error = describeConnectError(e);
     }
+    if (ev is EventRevokeBehind) {
+      _revoke = f;
+      _leaving = true;
+      _noteActive();
+      notifyListeners();
+      return restored ? _Took.opened : _Took.stop;
+    }
     _inbox.remove(f);
+    if (ev is EventRevoked && _inbox.isNotEmpty) {
+      // The current epoch misses nothing, and an answer that could not be kept
+      // (one of the previous epoch) is still saved here: it is acted on
+      // before the session is deleted.
+      _session = Session.fromBytes(SessionBytes(bytes: before));
+      _leaving = true;
+      _inbox.add(f);
+      await _persist();
+      return _Took.stop;
+    }
     final after = s.toBytes().bytes;
     // A frame that opened advanced the session, whatever its body.
     if (!listEquals(before, after)) _noteActive();
@@ -1773,17 +2135,19 @@ class ConnectController extends ChangeNotifier {
         return false;
       }
       _session = Session.fromBytes(SessionBytes(bytes: before));
-      _inbox.insert(0, f);
+      // A Revoke that waits is read again first: the session made here does
+      // not know of it, and a rekey read before it would drop its epoch.
+      final gone = _revoke;
+      _revoke = null;
+      _inbox.insert(gone == null ? 0 : _inbox.indexOf(gone) + 1, f);
       notifyListeners();
       return true;
     }
 
     switch (ev) {
       case EventRevoked():
-        _reset();
-        await _persist();
-        _fail(const ConnectErrorExceptionRevoked());
-        return false;
+        await _walletGone();
+        return _Took.stop;
       case EventRekeyed(:final reply?):
         _outbox.add(StoredFrame(reply.id, reply.frame));
       case EventPaymentResult(:final result):
@@ -1793,11 +2157,12 @@ class ConnectController extends ChangeNotifier {
           try {
             await handler(result);
           } on Object catch (e) {
-            if (undo(e)) return false;
+            if (undo(e)) return _Took.stop;
           }
         }
         final key = hexOf(result.requestId);
         _outbox.removeWhere((x) => x.request != null && hexOf(x.request!) == key);
+        _settle(result.requestId);
       case EventSwapPaymentResult(:final result):
         _applySwapResult(result);
         final handler = onSwapResult;
@@ -1805,11 +2170,12 @@ class ConnectController extends ChangeNotifier {
           try {
             await handler(result);
           } on Object catch (e) {
-            if (undo(e)) return false;
+            if (undo(e)) return _Took.stop;
           }
         }
         final key = hexOf(result.requestId);
         _outbox.removeWhere((x) => x.request != null && hexOf(x.request!) == key);
+        _settle(result.requestId);
       case EventRequestStatus(:final answer):
         _applyRequestStatus(answer);
         final handler = onRequestStatus;
@@ -1818,23 +2184,29 @@ class ConnectController extends ChangeNotifier {
           try {
             await handler(answer, sid);
           } on Object catch (e) {
-            if (undo(e)) return false;
+            if (undo(e)) return _Took.stop;
           }
         }
+        _settle(answer.requestId);
       case EventTxStatus(:final answer):
+        final landed = _cancelledIn(answer);
         final handler = onTxStatus;
         final sid = sessionId;
         if (handler != null && sid != null) {
           try {
             await handler(answer, sid);
           } on Object catch (e) {
-            if (undo(e)) return false;
+            if (undo(e)) return _Took.stop;
           }
+        }
+        for (final id in landed) {
+          _terms.remove(id);
+          paidAnyway.add(id);
         }
       case EventAccessGrant(:final grant):
         // A grant that holds `address` while one is wanted: ask for it now,
         // sealed in this same step. One without it answers the ask.
-        if (addressAsked && walletAddress == null) {
+        if (addressAsked && walletAddress == null && !_leaving) {
           if ((grant.granted & accessAddressBit) != 0) {
             try {
               final q = s.queryAddress();
@@ -1865,12 +2237,29 @@ class ConnectController extends ChangeNotifier {
       case EventTxStatusQuery():
       case EventPaymentRequest():
       case EventSwapPaymentRequest():
+      case EventRequestWithdrawn():
+      case EventPairingConfirmed(): // [awaitingWallet] reads it from the session
+      case EventRevokeBehind(): // returned above
       case EventIgnored():
       case null:
         break;
     }
     await _persist();
-    return true;
+    return listEquals(before, after) ? _Took.refused : _Took.opened;
+  }
+
+  /// The cancelled requests, in hex, whose named transaction [a] shows mined.
+  List<String> _cancelledIn(TxStatusAnswer a) {
+    final mined = {
+      for (final e in a.entries)
+        if (e.state == TxState.mined) hexOf(e.txid),
+    };
+    return [
+      for (final r in requests)
+        if (cancelling(r.id))
+          if (r.txid ?? namedTxid?.call(r.id) case final txid? when mined.contains(hexOf(txid)))
+            hexOf(r.id),
+    ];
   }
 
   void _applySwapResult(SwapPaymentResult res) => _applyResult(PaymentResult(
@@ -1922,10 +2311,12 @@ class ConnectController extends ChangeNotifier {
 
   /// A request this pairing tracks takes the state the wallet's record
   /// gives it (CONNECT §6.4, [_take]). Requests from an earlier pairing are
-  /// not tracked here, so none of them is changed.
+  /// not tracked here, so none of them is changed. Waiting (state 7) says
+  /// what was so when it was sealed and moves nothing: an open request goes
+  /// on waiting, and one with a result or a transaction keeps it (§6.7).
   void _applyRequestStatus(RequestStatusAnswer a) {
     final r = _tracked(a.requestId);
-    if (r == null) return;
+    if (r == null || a.state == RequestState.waiting) return;
     _take(
       r,
       switch (a.state) {
@@ -1935,6 +2326,7 @@ class ConnectController extends ChangeNotifier {
         RequestState.builtUnsent => RequestPhase.builtUnsent,
         RequestState.expired => RequestPhase.expired,
         RequestState.unknown => RequestPhase.neverReceived,
+        RequestState.waiting => r.state,
       },
       _named(a.txid),
     );
@@ -1958,6 +2350,18 @@ class ConnectController extends ChangeNotifier {
     _mailbox.close();
     super.dispose();
   }
+}
+
+/// What became of a frame handed to the session ([ConnectController._consume]).
+enum _Took {
+  /// It opened and was acted on.
+  opened,
+
+  /// It did not open, or was refused; the session is unchanged.
+  refused,
+
+  /// This poll goes no further.
+  stop,
 }
 
 /// GETs of [ids], at most [inFlight] out at once, started in id order;

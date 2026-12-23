@@ -82,6 +82,8 @@ class NoController implements ConnectController {
 
 class _TakesSwaps extends NoController {
   @override
+  String? get requestRefusal => null;
+  @override
   bool get takesSwaps => true;
 }
 

@@ -300,7 +300,7 @@ void main() {
     for (final asset in usdcAssetByChain.values) {
       expect(
           await c.requestSwapPayment(
-              SwapPaymentSpec(zat: 1000, asset: asset, recipient: 'r1', label: ''), onSealed: (_) async {}),
+              SwapPaymentSpec(zat: 1000, asset: asset, recipient: 'r1', label: '', expires: 0), onSealed: (_) async {}),
           isNull,
           reason: asset);
       final got = await w.nextSwapRequest();
@@ -357,7 +357,7 @@ void main() {
       throw Exception('handler failed');
     };
     final why = await c.requestSwapPayment(
-      const SwapPaymentSpec(zat: 1000, asset: 'eip155:8453/erc20:0x833589fcd6edb6e08f4c7c32d4f71b54bda02913', recipient: '0x1111111111111111111111111111111111111111', label: 'Bob'),
+      const SwapPaymentSpec(zat: 1000, asset: 'eip155:8453/erc20:0x833589fcd6edb6e08f4c7c32d4f71b54bda02913', recipient: '0x1111111111111111111111111111111111111111', label: 'Bob', expires: 0),
       onSealed: (_) => c.poll(),
     );
     expect(thrown, 1, reason: 'the answer reached the handler while the swap was kept');
@@ -370,7 +370,7 @@ void main() {
       'is left sending, nothing held', () async {
     final (c, book, id, w) = await paired();
     final why = await c.requestSwapPayment(
-      const SwapPaymentSpec(zat: 1000, asset: 'eip155:8453/erc20:0x833589fcd6edb6e08f4c7c32d4f71b54bda02913', recipient: '0x1111111111111111111111111111111111111111', label: 'Bob'),
+      const SwapPaymentSpec(zat: 1000, asset: 'eip155:8453/erc20:0x833589fcd6edb6e08f4c7c32d4f71b54bda02913', recipient: '0x1111111111111111111111111111111111111111', label: 'Bob', expires: 0),
       onSealed: (_) => c.disconnect(),
     );
     expect(why, 'The wallet was disconnected before the request was sent.');

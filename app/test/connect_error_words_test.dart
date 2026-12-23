@@ -32,6 +32,8 @@ final every = <ConnectErrorException>[
   const ConnectErrorExceptionSwap(detail: 'd'),
   const ConnectErrorExceptionAccessUnsupported(),
   const ConnectErrorExceptionAccess(detail: 'd'),
+  const ConnectErrorExceptionLifecycleUnsupported(),
+  const ConnectErrorExceptionMemo(detail: 'd'),
 ];
 
 void main() {

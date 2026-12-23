@@ -15,6 +15,7 @@ import 'package:splitz_core/splitz_core.dart' show PaymentRecord;
 import 'package:splitz_host/splitz_host.dart' show displayText, shortForm;
 
 import '../src/bills/bill_book.dart';
+import '../src/bills/wallet_quote.dart';
 import '../src/connect/controller.dart';
 import '../src/settle_form.dart' show shortReference, zecText;
 import 'chrome.dart';
@@ -158,6 +159,11 @@ class Note extends StatelessWidget {
     ),
   );
 }
+
+/// Says that the wallet's swap delivers less than was owed ([WalletQuote]).
+String quoteWords(WalletQuote q) =>
+    'Your wallet\'s quote delivers ${q.quoted} of the ${q.owed} USDC owed, '
+    '${q.shortBy} less.';
 
 class SettleScreen extends StatefulWidget {
   const SettleScreen({
@@ -417,7 +423,12 @@ class _SettleScreenState extends State<SettleScreen> with BillActions {
                     message: requestStatusSentence(
                       book.waitingPhase(v.id, widget.controller),
                       widget.controller,
+                      id: book.requestOf(v.id),
                     ),
+                  ),
+                  CancelRequestButton(
+                    controller: widget.controller,
+                    id: book.requestOf(v.id),
                   ),
                 ],
                 SendStatus.interrupted => _interrupted(v),
@@ -474,7 +485,11 @@ class _SettleScreenState extends State<SettleScreen> with BillActions {
                             }}'
                             '${v.bill.confirmedPayments.contains(p.id) ? '' : ', unconfirmed'}',
                         titleKey: Key('payment$i'),
-                        below: _ownPayment(v, i, p),
+                        below: [
+                          if (book.quoteFor(p.id) case final q?)
+                            Note(quoteWords(q), textKey: Key('swapShort$i')),
+                          ..._ownPayment(v, i, p),
+                        ],
                       ),
                   ],
                 ),
@@ -492,8 +507,11 @@ class _SettleScreenState extends State<SettleScreen> with BillActions {
     if (status != SendStatus.none) return null;
     if (!paired && v.toPay.isEmpty && v.swapsToPay.isEmpty) return null;
     if (paired && v.toPay.isEmpty) return null;
+    final refused = paired ? widget.controller.requestRefusal : null;
     return BottomActions(
-      notice: paired
+      notice: refused != null
+          ? NoticeCard(textKey: const Key('walletNotReady'), message: refused)
+          : paired
           ? null
           : const NoticeCard(
               textKey: Key('connectToSettle'),
@@ -506,7 +524,7 @@ class _SettleScreenState extends State<SettleScreen> with BillActions {
           key: const Key('settleUp'),
           onPressed: !paired
               ? _connect
-              : v.closed || v.iCreated
+              : refused == null && (v.closed || v.iCreated)
               ? () => _settle(v)
               : null,
           child: Text(
@@ -756,14 +774,18 @@ class _SettleScreenState extends State<SettleScreen> with BillActions {
       _ when book.swapSendClearable(v.id) =>
         'Waiting for your wallet to answer the swap'
             '${s.code == null ? '' : ' (code ${s.code})'}.',
-      _ => waitingWords(
+      _ => pendingWords(
         widget.controller,
+        book.requestOf(v.id),
         'the swap${s.code == null ? '' : ' (code ${s.code})'}',
       ),
     };
     return [
       NoticeCard(textKey: const Key('swapHeld'), message: heard ?? words),
+      if (s != null && s.quote.shortBy != null)
+        Note(quoteWords(s.quote), textKey: const Key('swapHeldShort')),
       if (s?.requestId != null) OpenWalletButton(controller: widget.controller),
+      CancelRequestButton(controller: widget.controller, id: book.requestOf(v.id)),
       Row(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
@@ -1165,7 +1187,7 @@ class _SwapSheetState extends State<SwapSheet> {
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-    listenable: widget.book,
+    listenable: Listenable.merge([widget.book, ?widget.controller]),
     builder: (context, _) => _sheet(context),
   );
 
@@ -1174,6 +1196,7 @@ class _SwapSheetState extends State<SwapSheet> {
     final v = widget.bill;
     final theme = Theme.of(context);
     final chain = chainName(d.payout.chain!);
+    final refused = widget.controller?.requestRefusal;
     final wallet = (widget.controller?.takesSwaps ?? false)
         ? widget.controller!.wallet!.walletName
         : null;
@@ -1213,9 +1236,11 @@ class _SwapSheetState extends State<SwapSheet> {
                   'is public on its own chain.',
                   textKey: Key('swapWalletPublic'),
                 ),
+                if (refused != null)
+                  NoticeCard(textKey: const Key('swapNotReady'), message: refused),
                 FilledButton(
                   key: const Key('swapWithWallet'),
-                  onPressed: _busy ? null : _walletSwap,
+                  onPressed: _busy || refused != null ? null : _walletSwap,
                   child: Text(
                     v.closed || !v.iCreated
                         ? 'Send with $wallet'

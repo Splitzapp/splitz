@@ -21,6 +21,7 @@ import '../ffi/zeconnect_ffi.dart';
 import '../settle_form.dart' show zecText;
 import 'direct_pays.dart';
 import 'prices.dart';
+import 'wallet_quote.dart';
 import 'sealed_storage.dart';
 import 'usdc_assets.dart';
 
@@ -540,6 +541,8 @@ class SwapSend {
     this.depositAddress,
     this.depositMemo,
     this.reference,
+    this.owed = '',
+    this.quoted = '',
   });
 
   final String billId;
@@ -576,6 +579,12 @@ class SwapSend {
   final String? depositMemo;
   final String? reference;
 
+  /// What the debt comes to in [asset], and what the wallet's quote delivers
+  /// of it (SWAP §2): decimals in whole units, empty when not known.
+  final String owed;
+  final String quoted;
+  WalletQuote get quote => WalletQuote(owed, quoted);
+
   /// The id a swap payment record is written under: the provider's
   /// reference, or the deposit address when that is its id (SWAP §2).
   String? get paymentReference {
@@ -585,33 +594,62 @@ class SwapSend {
     return d == null || d.isEmpty ? null : d;
   }
 
-  SwapSend sealed(String requestId, String? session, String? code) => SwapSend(
+  SwapSend _with({
+    String? requestId,
+    String? session,
+    String? code,
+    WalletAnswer? answer,
+    String? txid,
+    String? provider,
+    String? depositAddress,
+    String? depositMemo,
+    String? reference,
+    String? quoted,
+  }) => SwapSend(
     billId: billId, to: to, minor: minor, zatoshi: zatoshi, rate: rate,
-    asset: asset, chain: chain, recipient: recipient, at: at,
-    requestId: requestId, session: session, code: code,
+    asset: asset, chain: chain, recipient: recipient, at: at, owed: owed,
+    requestId: requestId ?? this.requestId,
+    session: session ?? this.session,
+    code: code ?? this.code,
+    answer: answer ?? this.answer,
+    txid: txid ?? this.txid,
+    provider: provider ?? this.provider,
+    depositAddress: depositAddress ?? this.depositAddress,
+    depositMemo: depositMemo ?? this.depositMemo,
+    reference: reference ?? this.reference,
+    quoted: quoted ?? this.quoted,
   );
 
-  SwapSend answered(SwapPaymentResult r) => SwapSend(
-    billId: billId, to: to, minor: minor, zatoshi: zatoshi, rate: rate,
-    asset: asset, chain: chain, recipient: recipient, at: at,
-    requestId: requestId, session: session, code: code,
+  SwapSend sealed(String requestId, String? session, String? code) =>
+      _with(requestId: requestId, session: session, code: code);
+
+  /// This send with what a SwapPaymentResult says of its deposit.
+  SwapSend answered(SwapPaymentResult r) => _with(
     answer: WalletAnswer.builtUnsent,
-    txid: r.txid.any((b) => b != 0) ? hexOf(r.txid) : txid,
+    txid: r.txid.any((b) => b != 0) ? hexOf(r.txid) : null,
+  ).detailed(SwapDetails(
     provider: r.provider,
     depositAddress: r.depositAddress,
     depositMemo: r.depositMemo,
     reference: r.reference,
-  );
+    quoted: r.quoted,
+  ));
 
-  /// This send with [txid], the transaction a status answer named for it.
-  SwapSend named(String txid) => SwapSend(
-    billId: billId, to: to, minor: minor, zatoshi: zatoshi, rate: rate,
-    asset: asset, chain: chain, recipient: recipient, at: at,
-    requestId: requestId, session: session, code: code,
-    answer: answer, txid: txid, provider: provider,
-    depositAddress: depositAddress, depositMemo: depositMemo,
-    reference: reference,
-  );
+  /// This send with [txid], the transaction a status answer named for it,
+  /// and [answer] when it says one was built and not sent.
+  SwapSend named(String? txid, {WalletAnswer? answer}) => _with(txid: txid, answer: answer);
+
+  /// This send with the swap [d] names. The first received are kept: a
+  /// wallet never answers with others (SWAP §2).
+  SwapSend detailed(SwapDetails? d) => d == null || (depositAddress ?? '').isNotEmpty
+      ? this
+      : _with(
+          provider: d.provider,
+          depositAddress: d.depositAddress,
+          depositMemo: d.depositMemo,
+          reference: d.reference,
+          quoted: d.quoted,
+        );
 
   String encode() => jsonEncode({
     'billId': billId,
@@ -632,6 +670,8 @@ class SwapSend {
     if (depositAddress != null) 'depositAddress': depositAddress,
     if (depositMemo != null) 'depositMemo': depositMemo,
     if (reference != null) 'reference': reference,
+    if (owed.isNotEmpty) 'owed': owed,
+    if (quoted.isNotEmpty) 'quoted': quoted,
   });
 
   /// Null for anything this version did not write.
@@ -668,6 +708,8 @@ class SwapSend {
         depositAddress: opt('depositAddress'),
         depositMemo: opt('depositMemo'),
         reference: opt('reference'),
+        owed: opt('owed') ?? '',
+        quoted: opt('quoted') ?? '',
       );
     } on Object {
       return null;
@@ -1143,6 +1185,17 @@ class BillBook extends ChangeNotifier {
   final Map<String, SwapSend?> _swapSends = {};
   static const _swapSendPrefix = 'zeconnect_swap/';
 
+  /// What the wallet's quote delivers for each swap payment this device
+  /// recorded, when less than was owed, by payment id, as stored under
+  /// [_quotePrefix].
+  final Map<String, WalletQuote> _quotes = {};
+  static const _quotePrefix = 'swap_quote/';
+  String _quoteKey(String paymentId) => '$_quotePrefix${Uri.encodeComponent(paymentId)}';
+
+  /// The wallet's quote for the recorded swap payment [paymentId], when it
+  /// delivers less than was owed; else null.
+  WalletQuote? quoteFor(String paymentId) => _quotes[paymentId];
+
   String _swapSendKey(String billId) =>
       '$_swapSendPrefix${Uri.encodeComponent(billId)}';
 
@@ -1399,6 +1452,15 @@ class BillBook extends ChangeNotifier {
       // One that will not read still holds the bill: the wallet may have
       // paid it. A person clears it ([clearSwapSend]).
       _swapSends[billId] = send;
+    }
+    for (final key in await _storage.keys(_quotePrefix)) {
+      try {
+        final raw = await _storage.read(key);
+        final q = raw == null ? null : WalletQuote.decode(raw);
+        if (q != null) _quotes[Uri.decodeComponent(key.substring(_quotePrefix.length))] = q;
+      } on BillStorageUnreadable {
+        // The payment is listed without its quote.
+      }
     }
     for (final key in await _storage.keys(_sentPrefix)) {
       try {
@@ -2323,6 +2385,8 @@ class BillBook extends ChangeNotifier {
     if (!connect.takesSwaps) {
       return 'The connected wallet does not pay people in other currencies.';
     }
+    // Asked before the bill is closed, as every refusal is.
+    if (connect.requestRefusal case final why?) return why;
     try {
       return await _guard(() => _holdingSend(billId, () async {
         if (await _pullFirst(billId)) await refresh();
@@ -2359,6 +2423,7 @@ class BillBook extends ChangeNotifier {
           chain: payout.chain!,
           recipient: payout.address!,
           at: _instantNow(),
+          owed: usdcOwed(u.minorUnits, folded.bill.currency),
         );
         await _keepSwapSend(send);
         final session = connect.sessionId;
@@ -2368,6 +2433,8 @@ class BillBook extends ChangeNotifier {
             asset: asset,
             recipient: caipEscaped(send.recipient),
             label: payeeLabel(folded.bill, to, creatorId: folded.creatorId) ?? '',
+            expires: 0, // [ConnectController.requestSwapPayment] sets it
+            owed: send.owed,
           ),
           onSealed: (id) =>
               _keepSwapSend(send.sealed(hexOf(id), session, connect.requestCodeOf(id))),
@@ -2459,6 +2526,13 @@ class BillBook extends ChangeNotifier {
       _heard.remove(send.billId);
       await _dropSwapSend(send.billId);
       return;
+    }
+    // Before the record: once that is written, this answer is not read again.
+    final quote = send.quote;
+    if (quote.shortBy != null) {
+      final key = splitz.authoredId(me, id);
+      await _storage.write(_quoteKey(key), quote.encode());
+      _quotes[key] = quote;
     }
     await _write(send.billId, [
       await _signed(
@@ -2583,6 +2657,7 @@ class BillBook extends ChangeNotifier {
     SplitRun? continuing,
   ) async {
     if (connect.phase != Phase.paired) return 'Pair a wallet first.';
+    if (connect.requestRefusal case final why?) return why;
     if (await _sends.of(billId) != null) {
       return 'An earlier send from this bill is not resolved yet.';
     }
@@ -2795,7 +2870,8 @@ class BillBook extends ChangeNotifier {
             link,
             note,
             hexOf(result.txid),
-            next: true,
+            // A person who cancelled this request asked for no further one.
+            next: !(_connect?.cancelling(result.requestId) ?? false),
           );
         } else {
           await _dropLink(billId, link);
@@ -2939,7 +3015,8 @@ class BillBook extends ChangeNotifier {
   /// - expired: "expired … it can no longer land" (SPEC §14.3); cleared,
   ///   as `namedSendRefusal` answers for an expired transaction;
   /// - built, not sent: kept, with the txid when given, and that
-  ///   transaction is asked about ([onTxStatus] decides).
+  ///   transaction is asked about ([onTxStatus] decides);
+  /// - waiting: nothing changes.
   Future<void> onRequestStatus(
     RequestStatusAnswer answer,
     String sessionId,
@@ -2987,18 +3064,21 @@ class BillBook extends ChangeNotifier {
         _heard[billId] =
             'The wallet says it built this payment and has not sent it.';
         await _askBuilt(kept);
+      case RequestState.waiting:
+        return; // not decided: the note stands (CONNECT §6.7)
     }
     await refresh();
   }
 
   /// A request status answer (CONNECT §6.4) for a held swap send, read only
   /// over the pairing it went out over. Broadcast or mined records it when
-  /// the wallet already named its deposit; without the deposit there is no
+  /// this answer or an earlier one names its deposit (SWAP §2: a wallet with
+  /// `lifecycle` repeats what its result said); without the deposit there is no
   /// reference to record, so it stays held for a person. Declined, not
   /// built and unknown clear it, unless the wallet named its transaction
   /// before (CONNECT §6.4): it is then held until the person, having checked
   /// their wallet, clears it ([swapSendClearable]). Expired clears it; built,
-  /// not sent keeps it.
+  /// not sent keeps it, and waiting changes nothing.
   Future<void> _onSwapStatus(
     String billId,
     SwapSend send,
@@ -3006,12 +3086,17 @@ class BillBook extends ChangeNotifier {
     String sessionId,
   ) async {
     if (send.session == null || send.session != sessionId) return;
-    final named = _nonZero(answer.txid) ? send.named(hexOf(answer.txid)) : send;
+    final named = send
+        .named(
+          _nonZero(answer.txid) ? hexOf(answer.txid) : null,
+          answer: answer.state == RequestState.builtUnsent ? WalletAnswer.builtUnsent : null,
+        )
+        .detailed(answer.swap);
     switch (answer.state) {
       case RequestState.broadcast:
       case RequestState.mined:
-        if (send.paymentReference != null && send.depositAddress != null) {
-          await _recordSwapSend(send);
+        if (named.paymentReference != null && named.depositAddress != null) {
+          await _recordSwapSend(named);
         } else {
           await _keepSwapSend(named);
           _swapLost.add(send.requestId!);
@@ -3036,6 +3121,8 @@ class BillBook extends ChangeNotifier {
         _swapLost.remove(send.requestId);
         _heard[billId] = 'The wallet says it built this swap\'s deposit and '
             'has not sent it.';
+      case RequestState.waiting:
+        return;
     }
     await refresh();
   }
@@ -3843,6 +3930,7 @@ class BillBook extends ChangeNotifier {
     await _write(billId, [
       await _signed(billId, splitz.voidEntry(host: _host, targetId: target)),
     ]);
+    if (_quotes.remove(paymentId) != null) await _storage.delete(_quoteKey(paymentId));
     await refresh();
   });
 
@@ -3904,6 +3992,17 @@ class BillBook extends ChangeNotifier {
   bool get answersAwaited =>
       {for (final v in bills) v.id, ..._swapSends.keys}.any(sendOut) ||
       directPays.any(_open);
+
+  /// The request [billId]'s send went out as, a settle-up's or a swap's, or
+  /// null when none is out or none is known.
+  Uint8List? requestOf(String billId) {
+    final note = view(billId)?.pending;
+    final link = _links[billId];
+    final id = note != null && link != null && link.names(note)
+        ? link.requestId
+        : _swapSends[billId]?.requestId;
+    return id == null ? null : bytesOfHex(id);
+  }
 
   /// Where [billId]'s settle-up stands, given what [connect] tracks.
   SendStatus statusOf(String billId, ConnectController connect) {

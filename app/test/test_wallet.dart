@@ -18,7 +18,12 @@ class TestWallet {
     this.name = 'Test Wallet',
     this.handoffReturn = false,
     this.access = false,
+    this.lifecycle = false,
   });
+
+  /// Declares `lifecycle` (CONNECT §6.7), which needs [queries]: confirms the
+  /// pairing ([confirm]), and takes end times and withdrawals.
+  final bool lifecycle;
 
   /// Declares `access` (ACCESS §1): takes AccessRequest and the messages
   /// of the modules it grants.
@@ -74,6 +79,7 @@ class TestWallet {
         swaps: swaps,
         handoffReturn: handoffReturn,
         access: access,
+        lifecycle: lifecycle,
       ),
     );
     final scanned = p.offer();
@@ -95,6 +101,23 @@ class TestWallet {
       await Future<void>.delayed(const Duration(milliseconds: 50));
     }
     throw StateError('no message 2');
+  }
+
+  /// The person confirms the pairing on the wallet (CONNECT §6.7).
+  Future<void> confirm() async {
+    final out = session!.confirmPairing();
+    await _mailbox.put(out.id, out.frame);
+  }
+
+  /// Seals and never stores [seal]'s frame, as one the directory lost, or
+  /// gives it to store later.
+  Outgoing sealed(Outgoing Function(Session s) seal) => seal(session!);
+  Future<void> store(Outgoing out) => _mailbox.put(out.id, out.frame);
+
+  Future<EventRequestWithdrawn> nextWithdrawal() async {
+    final ev = await nextEvent();
+    if (ev is! EventRequestWithdrawn) throw StateError('expected a withdrawal, got $ev');
+    return ev;
   }
 
   Future<Event> nextEvent() async {
@@ -228,6 +251,8 @@ class TestWallet {
     String depositMemo = '',
     String reference = '',
     String reason = '',
+    String quoted = '',
+    bool deliver = true,
   }) async {
     final out = session!.sendSwapResult(SwapPaymentResult(
       requestId: requestId,
@@ -238,8 +263,9 @@ class TestWallet {
       depositMemo: depositMemo,
       reference: reference,
       reason: reason,
+      quoted: quoted,
     ));
-    await _mailbox.put(out.id, out.frame);
+    if (deliver) await _mailbox.put(out.id, out.frame);
   }
 
   Future<EventRequestStatusQuery> nextRequestStatusQuery() async {
@@ -291,6 +317,7 @@ class TestWallet {
     RequestState state, {
     Uint8List? txid,
     int height = 0,
+    SwapDetails? swap,
   }) async {
     final out = session!.answerRequestStatus(RequestStatusAnswer(
       queryId: q.queryId,
@@ -298,6 +325,7 @@ class TestWallet {
       state: state,
       txid: txid ?? Uint8List(32),
       height: height,
+      swap: swap,
     ));
     await _mailbox.put(out.id, out.frame);
   }

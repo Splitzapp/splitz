@@ -400,7 +400,9 @@ void main() {
     client.putsDown = false;
     final c2 = controller(store.inner, client);
     await c2.open();
-    expect(await w.nextEvent(), isA<EventRevoked>());
+    // Behind the request that was never sent: the wallet looks for it, finds
+    // nothing and ends the session (CONNECT §5.4).
+    expect(await w.nextEvent(), isA<EventRevokeBehind>());
     expect(await store.inner.load(), isNull);
   });
 
