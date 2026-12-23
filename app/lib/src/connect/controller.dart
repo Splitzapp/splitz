@@ -1326,14 +1326,22 @@ class ConnectController extends ChangeNotifier {
   /// Stores one outbox frame at the mailbox and drops it from the outbox.
   /// A 409 counts as stored: ids are never reused, so it is an earlier
   /// attempt of this same frame having landed. Returns false when the
-  /// mailbox could not be reached; the frame stays queued.
+  /// mailbox could not be reached; the frame stays queued. A frame whose id
+  /// other bytes hold ([MailboxException.idTaken]) is dropped, so the frames
+  /// after it are sent. Its request reads as waiting, not as unsent: the
+  /// mailbox may have handed the wallet an earlier copy, and only the
+  /// wallet's record says what became of it (CONNECT §6.4).
   Future<bool> _put(StoredFrame f) async {
     final r = f.request == null ? null : _tracked(f.request!);
     try {
       await _mailbox.put(f.id, f.frame);
-    } on MailboxException {
-      if (r != null) r.state = RequestPhase.sendFailed;
-      return false;
+    } on MailboxException catch (e) {
+      if (!e.idTaken) {
+        if (r != null) r.state = RequestPhase.sendFailed;
+        return false;
+      }
+      error = 'A message to the wallet could not be delivered. If a request '
+          'stays unanswered, check the wallet before paying again.';
     }
     if (r != null &&
         (r.state == RequestPhase.sending || r.state == RequestPhase.sendFailed)) {
@@ -1395,7 +1403,12 @@ class ConnectController extends ChangeNotifier {
   Future<void> _sendRevoke(List<StoredFrame> frames) async {
     try {
       for (final f in frames) {
-        await _mailbox.put(f.id, f.frame);
+        try {
+          await _mailbox.put(f.id, f.frame);
+        } on MailboxException catch (e) {
+          // Never storable: there is nothing to keep the record for.
+          if (!e.idTaken) rethrow;
+        }
       }
     } on Object {
       _revokeLeft = frames;

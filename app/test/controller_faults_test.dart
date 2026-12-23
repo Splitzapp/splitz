@@ -10,6 +10,7 @@ import 'package:splitz_app/src/connect/mailbox.dart';
 import 'package:splitz_app/src/connect/native.dart';
 import 'package:splitz_app/src/ffi/zeconnect_ffi.dart';
 
+import 'fixtures.dart' show orchardUa2;
 import 'test_wallet.dart';
 import 'fault_mailbox.dart';
 import 'local_mailbox.dart';
@@ -196,5 +197,91 @@ void main() {
     await c.poll();
     expect((await store.load())!.inbox, isEmpty);
     expect(c.phase, Phase.paired);
+  });
+
+  group('a frame whose id other bytes hold', () {
+    Future<(ConnectController, TestWallet, MemorySessionStore, FaultMailbox)> paired() async {
+      final store = MemorySessionStore();
+      final client = FaultMailbox(server.route);
+      final c = controller(store, client: client);
+      await c.startPairing();
+      final w = TestWallet(multi: true, now: () => now);
+      await w.pair(c.offerText!, () => c.poll());
+      await c.confirmCodes();
+      expect(c.phase, Phase.paired);
+      return (c, w, store, client);
+    }
+
+    /// Puts another sender's bytes at the id this app's next frame goes to.
+    Future<void> takeNext(TestWallet w) =>
+        Mailbox(server.route).put(w.session!.pollIds(4).ids.first, Uint8List(frameLen));
+
+    const pay = [PaymentSpec(address: orchardUa2, amountZat: 7, label: null)];
+
+    test('is dropped, reads as waiting, and the next request is sent', () async {
+      final (c, w, store, client) = await paired();
+      await takeNext(w);
+      expect(await c.requestPayment(pay), isNull);
+      expect(client.puts.last.status, 409);
+      expect(c.requests.first.state, RequestPhase.waiting,
+          reason: 'not "never received": the mailbox may have handed over an earlier copy');
+      expect(c.error, contains('check the wallet before paying again'));
+      expect((await store.load())!.outbox, isEmpty);
+
+      final before = client.puts.length;
+      expect(await c.requestPayment(pay), isNull);
+      expect(client.puts.length, before + 1, reason: 'the refused frame is not sent again');
+      expect(client.puts.last.status, 201);
+      final id = w.session!.pollIds(4).ids[1];
+      final ev = w.session!.receive(Fetched(id: id, frame: (await Mailbox(server.route).get(id))!));
+      expect((ev as EventPaymentRequest).requestId, c.requests.first.id);
+      c.dispose();
+    });
+
+    test('a mailbox out of reach still keeps the frame, to be sent later', () async {
+      final (c, w, store, client) = await paired();
+      client.putsDown = true;
+      expect(await c.requestPayment(pay), isNull);
+      expect(c.requests.first.state, RequestPhase.sendFailed);
+      expect((await store.load())!.outbox, hasLength(1));
+      client.putsDown = false;
+      await c.retry(c.requests.first);
+      expect(c.requests.first.state, RequestPhase.waiting);
+      expect(await w.nextEvent(), isA<EventPaymentRequest>());
+      c.dispose();
+    });
+
+    test('an earlier attempt of the same frame counts as sent', () async {
+      final (c, w, _, client) = await paired();
+      client.putsDown = true;
+      await c.requestPayment(pay);
+      final f = (await c.store.load())!.outbox.single;
+      await Mailbox(server.route).put(f.id, f.frame);
+      client.putsDown = false;
+      c.error = null;
+      await c.retry(c.requests.first);
+      expect(client.puts.last.status, 409);
+      expect(c.requests.first.state, RequestPhase.waiting);
+      expect(c.error, isNull);
+      expect(await w.nextEvent(), isA<EventPaymentRequest>());
+      c.dispose();
+    });
+
+    test('a Revoke: the record is deleted; out of reach, it is kept', () async {
+      final (c, w, store, _) = await paired();
+      await takeNext(w);
+      await c.disconnect();
+      expect(store.encoded, isNull);
+      c.dispose();
+
+      final (d, _, kept, down) = await paired();
+      down.putsDown = true;
+      await d.disconnect();
+      expect((await kept.load())!.outbox, hasLength(1));
+      down.putsDown = false;
+      await d.startPairing();
+      expect(down.puts.any((p) => p.status == 201), isTrue);
+      d.dispose();
+    });
   });
 }
