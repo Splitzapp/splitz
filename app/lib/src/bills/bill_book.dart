@@ -594,6 +594,20 @@ class SwapSend {
     return d == null || d.isEmpty ? null : d;
   }
 
+  /// The provider and deposit address of a wallet that ended the pairing in
+  /// doubt about a swap and cannot name its deposit (SWAP §2).
+  static const unnamed = 'unknown';
+
+  /// Whether the wallet answered so: a deposit may have been sent, and
+  /// nothing can say which.
+  bool get depositUnnamed => provider == unnamed && depositAddress == unnamed;
+
+  /// What a built-not-sent answer means for the person.
+  String get builtWords => depositUnnamed
+      ? 'Your wallet cannot say whether it sent this swap. It may have. '
+            'Check your wallet before paying this again.'
+      : 'The wallet says it built this swap\'s deposit and has not sent it.';
+
   SwapSend _with({
     String? requestId,
     String? session,
@@ -2502,9 +2516,9 @@ class BillBook extends ChangeNotifier {
       case ResultStatus.notBuilt:
         await _dropSwapSend(billId);
       case ResultStatus.builtUnsent:
-        await _keepSwapSend(send.answered(result));
-        _heard[billId] = 'The wallet says it built this swap\'s deposit and '
-            'has not sent it.';
+        final kept = send.answered(result);
+        await _keepSwapSend(kept);
+        _heard[billId] = kept.builtWords;
     }
     await refresh();
   }
@@ -3119,8 +3133,7 @@ class BillBook extends ChangeNotifier {
       case RequestState.builtUnsent:
         await _keepSwapSend(named);
         _swapLost.remove(send.requestId);
-        _heard[billId] = 'The wallet says it built this swap\'s deposit and '
-            'has not sent it.';
+        _heard[billId] = named.builtWords;
       case RequestState.waiting:
         return;
     }

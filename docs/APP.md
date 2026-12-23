@@ -899,7 +899,9 @@ in ZEC or cash instead, and offers nothing else. With one it offers
    send already recorded under its id is cleared without another. Declined
    and not built clear it, so the debt stays owed, unless the wallet named
    its transaction before (step 4). Built, not sent keeps it with the
-   deposit the wallet named. When the wallet's `quoted` is less than `owed`,
+   deposit the wallet named. A wallet that ends the pairing in doubt names
+   its provider and deposit `unknown` (SWAP §2): the screen says the swap may
+   have been sent, and the person clears it after checking the wallet. When the wallet's `quoted` is less than `owed`,
    the payment and a held swap say so: "Your wallet's quote delivers 9.98 of
    the 10.00 USDC owed, 0.02 less." (`WalletQuote.shortBy`, on the decimal
    digits). It is this device's note, stored before the record is written and

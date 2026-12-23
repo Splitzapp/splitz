@@ -768,6 +768,8 @@ class _SettleScreenState extends State<SettleScreen> with BillActions {
         'A swap from this bill was being sent to '
             'your wallet when the app stopped. Check your wallet before paying '
             'this again.',
+      SwapSend(answer: WalletAnswer.builtUnsent, depositUnnamed: true) =>
+        s.builtWords,
       SwapSend(answer: WalletAnswer.builtUnsent) =>
         'Your wallet built the '
             'deposit for this swap and has not sent it. It may still go.',

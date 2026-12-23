@@ -45,8 +45,10 @@ void main() {
     bool queries = false,
     Network walletNetwork = Network.main,
     MemorySessionStore? store,
+    InMemoryBillStorage? storage,
+    InMemorySecretStore? secrets,
   }) async {
-    final (book, id) = await annOwesBob();
+    final (book, id) = await annOwesBob(storage: storage, secrets: secrets);
     final c = ConnectController(
       route: server.route,
       store: store ?? MemorySessionStore(),
@@ -554,6 +556,50 @@ void main() {
     expect(book.swapSendHeld(id), isTrue);
     c.dispose();
   });
+
+  for (final (what, provider, address, unnamed) in [
+    ('both unknown', 'unknown', 'unknown', true),
+    ('a named deposit', 'near-intents', deposit, false),
+    ('only the provider unknown', 'unknown', deposit, false),
+    ('only the deposit unknown', 'near-intents', 'unknown', false),
+  ]) {
+    testWidgets('built, not sent with $what: the screen says '
+        '${unnamed ? 'it may have been sent' : 'it was not sent'}, now and '
+        'after a restart', (t) async {
+      tall(t);
+      final storage = InMemoryBillStorage();
+      final secrets = InMemorySecretStore();
+      final (c, book, id, w) = (await t.runAsync(
+          () => paired(storage: storage, secrets: secrets)))!;
+      await t.runAsync(() async {
+        await book.swapThroughWallet(billId: id, to: 'bob', connect: c);
+        final req = await w.nextSwapRequest();
+        await w.answerSwap(req.requestId, ResultStatus.builtUnsent,
+            provider: provider, depositAddress: address, reason: 'disconnected');
+        await answered(c);
+      });
+      final s = book.swapSendOf(id)!;
+      expect(s.depositUnnamed, unnamed);
+      expect(book.view(id)!.payments, isEmpty);
+      final again = BillBook(
+          storage: storage, secrets: secrets, network: Network.main);
+      await t.runAsync(again.load);
+      expect(again.heardFor(id), isNull);
+      for (final b in [book, again]) {
+        await t.pumpWidget(MaterialApp(
+            home: SettleScreen(
+                key: ObjectKey(b), book: b, controller: c, billId: id)));
+        await settle(t);
+        final said = textOf(t, const Key('swapHeld'));
+        expect(said, contains(unnamed ? 'It may have.' : 'has not sent it'));
+        expect(said.contains('has not sent it'), !unnamed);
+      }
+      await t.runAsync(c.disconnect);
+      expect(book.swapSendClearable(id), isTrue);
+      expect(book.swapSendHeld(id), isTrue);
+      await t.runAsync(() async => c.dispose());
+    });
+  }
 
   test('a waiting swap whose pairing is gone may be cleared: no answer can '
       'come', () async {
