@@ -6,6 +6,14 @@ import 'package:flutter/material.dart';
 import '../src/connect/controller.dart';
 import '../src/connect/wallet_handoff.dart';
 
+/// What the person does while [what] waits for the paired wallet. The wallet
+/// is told of a request only when it next reads the mailbox (CONNECT §3), so
+/// it has to be opened: by name when this device can open it, otherwise as
+/// the person's own, which may be on another device.
+String waitingWords(ConnectController c, [String what = 'it']) =>
+    'Open ${c.openableWallet?.name ?? 'your wallet'} to approve $what. '
+    'Splitz is waiting for its answer.';
+
 /// Brings the paired wallet to the front, where its approval screen shows
 /// what is waiting ([ConnectController.openWallet]). Shown only when the
 /// wallet is on this device and this platform can open it

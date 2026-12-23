@@ -43,15 +43,24 @@ class MainActivity : FlutterActivity() {
         if (!io.flutter.BuildConfig.DEBUG) {
             window.setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE)
         }
+        // Not on a recreation or from Recents, which hand over an intent
+        // already dealt with.
+        if (savedInstanceState == null && intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0) {
+            launchReturn = intent.takeIf { it.action == ReturnActivity.RETURN_ACTION }
+                ?.getStringExtra(ReturnActivity.RETURN_EXTRA)
+                ?.takeIf { ReturnActivity.RETURN_TEXT.matches(it) }
+        }
         super.onCreate(savedInstanceState)
     }
+
+    /** The return text (§2.2) that started this activity, until Dart takes it (`launchReturn`). */
+    private var launchReturn: String? = null
 
     private var handoffChannel: MethodChannel? = null
 
     /**
      * A return forwarded by [ReturnActivity] while this app runs. One that
-     * starts the app instead is dropped: the pairing it answers lived in
-     * memory only.
+     * starts the app instead is kept for Dart ([launchReturn]).
      */
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
@@ -99,6 +108,10 @@ class MainActivity : FlutterActivity() {
                     "endHandoff" -> {
                         endHandoff()
                         result.success(null)
+                    }
+                    "launchReturn" -> {
+                        result.success(launchReturn)
+                        launchReturn = null
                     }
                     "launchAndroid" -> {
                         val pkg = call.argument<String>("package")

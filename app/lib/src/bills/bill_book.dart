@@ -3917,15 +3917,29 @@ class BillBook extends ChangeNotifier {
     }
     if (!connect.opened) return SendStatus.waiting;
     if (!ours) return SendStatus.interrupted;
-    final tracked = connect.requests
-        .where((r) => hexOf(r.id) == link.requestId)
-        .firstOrNull;
-    return switch (tracked?.state) {
+    return switch (_trackedFor(link, connect)?.state) {
       RequestPhase.sending ||
       RequestPhase.sendFailed ||
       RequestPhase.waiting => SendStatus.waiting,
       _ => SendStatus.interrupted,
     };
+  }
+
+  TrackedRequest? _trackedFor(SendLink link, ConnectController connect) =>
+      connect.requests.where((r) => hexOf(r.id) == link.requestId).firstOrNull;
+
+  /// Where the request of a [SendStatus.waiting] settle-up stands: waiting
+  /// once it is at the mailbox, before that sending or not sent.
+  RequestPhase waitingPhase(String billId, ConnectController connect) {
+    final note = view(billId)?.pending;
+    final link = _links[billId];
+    if (note != null && link != null && link.names(note)) {
+      final r = _trackedFor(link, connect);
+      if (r != null) return r.state;
+    }
+    // Before the saved pairing is read nothing is tracked yet; after that, an
+    // untracked request is one still being sealed.
+    return connect.opened ? RequestPhase.sending : RequestPhase.waiting;
   }
 
   /// For an interrupted or built-not-sent send the wallet shows as sent: records it

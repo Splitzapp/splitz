@@ -7,6 +7,7 @@ import 'dart:io' show HttpOverrides;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:splitz_app/src/bills/bill_book.dart';
 import 'package:splitz_app/src/connect/controller.dart';
 import 'package:splitz_app/src/connect/mailbox.dart';
 import 'package:splitz_app/src/connect/native.dart';
@@ -14,7 +15,9 @@ import 'package:splitz_app/src/connect/wallet_handoff.dart';
 import 'package:splitz_app/src/ffi/zeconnect_ffi.dart' hide wakeText;
 import 'package:splitz_app/src/ffi/zeconnect_ffi.dart' as ffi show wakeText, handoffWakeLink;
 import 'package:splitz_app/ui/home.dart';
+import 'package:splitz_host/splitz_host.dart' show InMemoryBillStorage, InMemorySecretStore;
 
+import 'counting_pairing.dart';
 import 'fixtures.dart';
 import 'local_mailbox.dart';
 import 'test_wallet.dart';
@@ -33,8 +36,10 @@ const signed = WalletEntry(
 const channel = MethodChannel(WalletHandoff.channelName);
 
 /// Answers the handoff channel: `canReturn` with [canReturn], `openAndroid`
-/// with [open], `wakeAndroid` with [wake]. Records each call.
-List<MethodCall> platform({bool canReturn = true, String open = 'opened', String? wake = 'opened'}) {
+/// with [open], `wakeAndroid` with [wake], `launchReturn` with [launch].
+/// Records each call.
+List<MethodCall> platform(
+    {bool canReturn = true, String open = 'opened', String? wake = 'opened', String? launch}) {
   final calls = <MethodCall>[];
   TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(channel,
       (call) async {
@@ -43,6 +48,7 @@ List<MethodCall> platform({bool canReturn = true, String open = 'opened', String
       'canReturn' => canReturn,
       'openAndroid' => open,
       'wakeAndroid' => wake,
+      'launchReturn' => launch,
       _ => null,
     };
   });
@@ -544,23 +550,149 @@ void main() {
       await c.disconnect();
     });
 
-    test('a return while nothing awaits one changes nothing', () async {
+    test('a return while nothing awaits one changes no pairing, and the person is told', () async {
       final c = controller(MemorySessionStore());
+      Future<void> told(WalletReturn r, Phase phase) async {
+        expect(c.unaskedApproval, isFalse);
+        await c.takeReturn(r);
+        expect(c.phase, phase);
+        expect(c.unaskedApproval, isTrue, reason: '$phase');
+        c.dismissUnasked();
+      }
+
       final r = ReturnText('zeconnect1r:${'A' * 43}');
-      await c.takeReturn(r); // unpaired
-      expect(c.phase, Phase.unpaired);
+      await told(r, Phase.unpaired);
+      await told(ReturnLinkOpened('$returnLink#${r.text}'), Phase.unpaired);
       await c.startPairing();
-      await c.takeReturn(r); // offering
-      expect(c.phase, Phase.offering);
+      await told(r, Phase.offering);
       final w = TestWallet(multi: true, now: () => now);
       await w.pair(c.offerText!, () => c.poll());
-      await c.takeReturn(r); // confirming by code
-      expect(c.phase, Phase.confirming);
+      await told(r, Phase.confirming); // by code
       await c.confirmCodes();
-      await c.takeReturn(r); // paired
-      expect(c.phase, Phase.paired);
+      await told(r, Phase.paired);
       expect(c.error, isNull);
+      // a link of this app that carries no return says nothing of a wallet
+      await c.takeReturn(const ReturnLinkOpened('$returnLink#x'));
+      expect(c.unaskedApproval, isFalse);
       await c.disconnect();
+    });
+
+    test('a repeat of the return that completed this pairing says nothing, also after a restart; '
+        'a forged one after it is told', () async {
+      final store = MemorySessionStore();
+      final c = controller(store);
+      final w = await handOver(c);
+      final own = w.approve();
+      // both deliveries of one return, the second before the first is saved
+      await Future.wait([
+        c.takeReturn(ReturnText(own.retText)),
+        c.takeReturn(ReturnText(own.retText)),
+      ]);
+      expect(c.phase, Phase.paired);
+      expect(c.unaskedApproval, isFalse);
+      await c.takeReturn(ReturnLinkOpened(own.link));
+      expect(c.unaskedApproval, isFalse);
+      // a later save keeps it
+      await c.requestPayment([const PaymentSpec(address: orchardUa2, amountZat: 5, label: null)]);
+      c.dispose();
+
+      final forged = ReturnText('zeconnect1r:${'A' * 43}');
+      for (final early in [false, true]) {
+        final again = controller(store);
+        if (!early) await again.restore(); // early: before the saved pairing is read
+        await again.takeReturn(ReturnText(own.retText));
+        expect(again.unaskedApproval, isFalse, reason: 'early: $early');
+        await again.takeReturn(forged);
+        expect(again.unaskedApproval, isTrue);
+        expect(again.phase, Phase.paired, reason: 'the pairing held is untouched');
+        again.dispose();
+      }
+
+      final last = controller(store);
+      await last.restore();
+      await last.disconnect();
+      await last.takeReturn(ReturnText(own.retText));
+      expect(last.unaskedApproval, isFalse, reason: 'the same run, after a disconnect');
+    });
+
+    test('a return whose pairing could not be saved is not taken for a completed one', () async {
+      final store = _FailSaveStore();
+      final c = controller(store);
+      final w = await handOver(c);
+      store.fail = true;
+      await c.takeReturn(ReturnText(w.approve().retText));
+      expect(c.phase, Phase.confirming);
+      store.fail = false;
+      now += handoffApproveSeconds + 1;
+      await c.poll();
+      expect(c.phase, Phase.unpaired);
+      await c.takeReturn(ReturnText(w.approve().retText));
+      expect(c.unaskedApproval, isTrue);
+    });
+
+    test('the return that started the app is asked for once the pairing is read', () async {
+      final store = MemorySessionStore();
+      final c = controller(store);
+      final own = (await handOver(c)).approve().retText;
+      await c.takeReturn(ReturnText(own));
+      c.dispose();
+      for (final (launched, told) in [
+        (null, false),
+        (own, false),
+        ('zeconnect1r:${'A' * 43}', true),
+        (wakeText, false),
+        ('zeconnect1r:short', false),
+      ]) {
+        final again = controller(store);
+        platform(launch: launched);
+        await again.restore();
+        await again.takeLaunchReturn();
+        expect(again.unaskedApproval, told, reason: '$launched');
+        expect(again.phase, Phase.paired);
+        again.dispose();
+      }
+      final ios = WalletHandoff(platform: HandoffPlatform.ios, registry: const [signed]);
+      platform(launch: '$returnLink#$own');
+      expect(returnTextOf((await ios.launchReturn())!), own);
+      platform(launch: '$returnLink#$wakeText');
+      expect(await ios.launchReturn(), isNull);
+      platform(launch: 'https://other.example/zeconnect/return#$own');
+      expect(await ios.launchReturn(), isNull);
+    });
+
+    test('a stored return that is not one is refused; a record without it reads', () {
+      final bytes = Uint8List.fromList([1, 2, 3]);
+      final ret = 'zeconnect1r:${'b' * 43}';
+      final kept = StoredSession(bytes, ret: ret).encode();
+      expect(StoredSession.decode(kept).ret, ret);
+      expect(StoredSession.decode(StoredSession(bytes).encode()).ret, isNull);
+      expect(() => StoredSession.decode(kept.replaceFirst(ret, 'x')), throwsFormatException);
+    });
+
+    testWidgets('the person is told over any screen, until they have read it', (t) async {
+      final c = CountingPairing();
+      final book = BillBook(storage: InMemoryBillStorage(), secrets: InMemorySecretStore());
+      await t.runAsync(book.load);
+      await t.pumpWidget(MaterialApp(
+          home: Home(
+              controller: c,
+              book: book,
+              handoff: WalletHandoff(platform: HandoffPlatform.none))));
+      Navigator.of(t.element(find.byType(Home))).push(
+          MaterialPageRoute<void>(builder: (_) => const Scaffold(body: Text('another screen'))));
+      await t.pumpAndSettle();
+      expect(find.byKey(const Key('unaskedApproval')), findsNothing);
+      await c.takeReturn(ReturnText('zeconnect1r:${'A' * 43}'));
+      await t.pumpAndSettle();
+      expect(find.text(unaskedApprovalWords), findsOneWidget);
+      expect(find.text('another screen'), findsOneWidget);
+      await t.tapAt(const Offset(5, 5)); // beside it
+      await t.pumpAndSettle();
+      expect(find.text(unaskedApprovalWords), findsOneWidget);
+      await t.tap(find.byKey(const Key('unaskedOk')));
+      await t.pumpAndSettle();
+      expect(find.text(unaskedApprovalWords), findsNothing);
+      expect(c.unaskedApproval, isFalse);
     });
 
     test('a second hand-off while one is in progress is refused', () async {

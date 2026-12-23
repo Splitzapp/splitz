@@ -40,6 +40,10 @@ enum WalletHandoff {
   static func register(messenger: FlutterBinaryMessenger) -> FlutterMethodChannel {
     let channel = FlutterMethodChannel(name: "app.splitz/wallet_handoff", binaryMessenger: messenger)
     channel.setMethodCallHandler { call, result in
+      if call.method == "launchReturn" {
+        result(ReturnLinks.takeLaunchLink())
+        return
+      }
       guard call.method == "openLink" else {
         result(FlutterMethodNotImplemented)
         return
@@ -63,8 +67,9 @@ enum WalletHandoff {
 /// a wallet on this phone opens the return link of CONNECT §2.2 to wake this
 /// app or to hand back its answer. The link is passed to Dart whole, as
 /// `returnLink`, which decides what it is; any other link is not this app's.
-/// Only a running app is told: a pairing does not outlive the process, so a
-/// link that launches the app has nothing to return to.
+/// A link that launches the app is kept until Dart asks for it
+/// (`launchReturn`): no pairing outlives the process, and the person is told
+/// of an approval this app is not waiting for.
 final class ReturnLinks: NSObject, FlutterSceneLifeCycleDelegate {
   static let host = "splitz.fyi"
   static let path = "/zeconnect/return"
@@ -75,12 +80,35 @@ final class ReturnLinks: NSObject, FlutterSceneLifeCycleDelegate {
     self.channel = channel
   }
 
-  func scene(_ scene: UIScene, continue userActivity: NSUserActivity) -> Bool {
+  private static var launchLink: String?
+
+  static func takeLaunchLink() -> String? {
+    defer { launchLink = nil }
+    return launchLink
+  }
+
+  /// The return link in [userActivity], or nil when it is any other.
+  private static func link(in userActivity: NSUserActivity) -> String? {
     guard userActivity.activityType == NSUserActivityTypeBrowsingWeb,
       let url = userActivity.webpageURL,
-      url.scheme == "https", url.host == ReturnLinks.host, url.path == ReturnLinks.path
+      url.scheme == "https", url.host == host, url.path == path
+    else { return nil }
+    return url.absoluteString
+  }
+
+  func scene(
+    _ scene: UIScene, willConnectTo session: UISceneSession,
+    options connectionOptions: UIScene.ConnectionOptions?
+  ) -> Bool {
+    guard let link = connectionOptions?.userActivities.lazy.compactMap(ReturnLinks.link(in:)).first
     else { return false }
-    channel.invokeMethod("returnLink", arguments: url.absoluteString)
+    ReturnLinks.launchLink = link
+    return true
+  }
+
+  func scene(_ scene: UIScene, continue userActivity: NSUserActivity) -> Bool {
+    guard let link = ReturnLinks.link(in: userActivity) else { return false }
+    channel.invokeMethod("returnLink", arguments: link)
     return true
   }
 }

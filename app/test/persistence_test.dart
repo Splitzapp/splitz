@@ -542,7 +542,8 @@ void main() {
 
     test('disposed during the last GET of a poll: the outbox is not sent', () async {
       final (c, _, _, client) = await paired();
-      await c.poll(); // the run's wide poll; the next reads the short window
+      await c.poll(); // the run's wide poll
+      now += ConnectController.shortPollEvery; // the next reads the short window
       client.putsDown = true;
       await c.requestPayment([const PaymentSpec(address: orchardUa2, amountZat: 9, label: null)]);
       client.putsDown = false;
@@ -713,14 +714,14 @@ void main() {
       c2.dispose();
     });
 
-    test('a wide poll that reads every id makes the next poll short', () async {
+    test('a wide poll that reads every id makes the next poll read one', () async {
       final (c, _, store, _) = await paired();
       c.dispose();
       final client = FaultMailbox(server.route);
       final c2 = controller(store.inner, client);
       await c2.restore();
       expect(await getsIn(c2, client), greaterThan(ConnectController.shortPollWindow));
-      expect(await getsIn(c2, client), ConnectController.shortPollWindow);
+      expect(await getsIn(c2, client), ConnectController.nextPollWindow);
       c2.dispose();
     });
 

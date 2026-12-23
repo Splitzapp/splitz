@@ -18,6 +18,7 @@ import '../src/bills/bill_book.dart';
 import '../src/connect/controller.dart';
 import '../src/settle_form.dart' show shortReference, zecText;
 import 'chrome.dart';
+import 'home.dart' show requestStatusSentence;
 import 'open_wallet.dart';
 import 'payouts.dart';
 
@@ -411,9 +412,12 @@ class _SettleScreenState extends State<SettleScreen> with BillActions {
               ],
               ...switch (status) {
                 SendStatus.waiting => [
-                  const NoticeCard(
-                    textKey: Key('settleWaiting'),
-                    message: 'Waiting for the wallet to approve.',
+                  NoticeCard(
+                    textKey: const Key('settleWaiting'),
+                    message: requestStatusSentence(
+                      book.waitingPhase(v.id, widget.controller),
+                      widget.controller,
+                    ),
                   ),
                 ],
                 SendStatus.interrupted => _interrupted(v),
@@ -749,9 +753,13 @@ class _SettleScreenState extends State<SettleScreen> with BillActions {
       SwapSend(answer: WalletAnswer.builtUnsent) =>
         'Your wallet built the '
             'deposit for this swap and has not sent it. It may still go.',
-      _ =>
+      _ when book.swapSendClearable(v.id) =>
         'Waiting for your wallet to answer the swap'
             '${s.code == null ? '' : ' (code ${s.code})'}.',
+      _ => waitingWords(
+        widget.controller,
+        'the swap${s.code == null ? '' : ' (code ${s.code})'}',
+      ),
     };
     return [
       NoticeCard(textKey: const Key('swapHeld'), message: heard ?? words),

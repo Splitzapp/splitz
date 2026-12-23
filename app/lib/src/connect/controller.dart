@@ -35,6 +35,7 @@ class StoredSession {
       List<StoredFrame>? outbox,
       this.sessionId,
       this.app,
+      this.ret,
       List<Uint8List>? deletes})
       : inbox = inbox ?? [],
         outbox = outbox ?? [],
@@ -55,6 +56,12 @@ class StoredSession {
   /// may be on another device.
   final String? app;
 
+  /// The return text (CONNECT §2.2) that completed this app's last pairing
+  /// of §2.2, or null. The OS may deliver one twice, also after a restart;
+  /// only an exact repeat of this one is no news to the person
+  /// ([ConnectController.takeReturn]).
+  final String? ret;
+
   /// Mailbox ids whose frames are stored here (in [inbox] or already
   /// consumed) and still to be deleted from the directory (CONNECT §3).
   final List<Uint8List> deletes;
@@ -69,6 +76,7 @@ class StoredSession {
         'outbox': [for (final f in outbox) _frame(f)],
         if (sessionId != null) 'sid': sessionId,
         if (app != null) 'app': app,
+        if (ret != null) 'ret': ret,
         'deletes': [for (final id in deletes) base64Encode(id)],
       });
 
@@ -103,6 +111,10 @@ class StoredSession {
     if (app != null && (app is! String || app.isEmpty || app.length > 64)) {
       throw const FormatException('stored wallet app');
     }
+    final ret = m['ret'];
+    if (ret != null && (ret is! String || !isReturnText(ret))) {
+      throw const FormatException('stored return');
+    }
     final del = m['deletes'];
     if (m['v'] == _version && del is! List) {
       throw const FormatException('stored deletes');
@@ -112,6 +124,7 @@ class StoredSession {
         outbox: frames('outbox'),
         sessionId: sid as String?,
         app: app as String?,
+        ret: ret as String?,
         deletes: [
           for (final d in (del as List?) ?? const []) base64Decode(d as String),
         ]);
@@ -274,7 +287,16 @@ const handoffApproveSeconds = 120;
 
 /// Shown when a wallet's return does not match this pairing (§2.2).
 const otherAppApprovedWords =
-    'The wallet approved a different app, not this one. Connect again.';
+    'The wallet approved a different app, not this one. Remove that '
+    'connection in the wallet, then connect again.';
+
+/// Shown when a wallet's return arrives that answers no pairing of this app
+/// (§2.2): another app handed the wallet an offer under this app's name, or
+/// the pairing it answers had ended here.
+const unaskedApprovalWords =
+    'A wallet approved a connection that Splitz did not ask for, or had '
+    'stopped waiting for. Another app may have used Splitz\'s name. Open '
+    'that wallet and remove the connection you just approved.';
 
 /// Shown when the wallet could not be brought back for its approval (§2.2).
 const walletNotWokenWords = 'The wallet could not be opened to approve. Connect again.';
@@ -378,6 +400,9 @@ class ConnectController extends ChangeNotifier {
   final WalletHandoff handoff;
   final Mailbox _mailbox;
   final int Function() _clock;
+
+  /// Time between polls while an answer is likely ([pollInterval]); every
+  /// [idlePollEvery] otherwise.
   final Duration pollEvery;
 
   Phase phase = Phase.unpaired;
@@ -460,6 +485,18 @@ class ConnectController extends ChangeNotifier {
   /// The pairing of §2.2 after message 1, kept to check the wallet's return.
   AppPairing? _returning;
 
+  /// [StoredSession.ret].
+  String? _completedReturn;
+
+  /// Set when a wallet approved a pairing this app is not waiting for, until
+  /// [dismissUnasked]: the person is shown [unaskedApprovalWords].
+  bool unaskedApproval = false;
+
+  void dismissUnasked() {
+    unaskedApproval = false;
+    notifyListeners();
+  }
+
   /// Seconds left to approve a pairing of §2.2 in the wallet; null when none
   /// is being handed over.
   int? get handoffSecondsLeft {
@@ -502,6 +539,17 @@ class ConnectController extends ChangeNotifier {
   /// Clock time of the last poll over every id the session can still open,
   /// null until this run's first session poll.
   int? _lastWidePoll;
+
+  /// Clock time of the last poll over at least [shortPollWindow] ids of each
+  /// live epoch.
+  int? _lastShortPoll;
+
+  /// Clock time a session frame was last sent or received, or the app was
+  /// opened or came to the front.
+  int? _lastActive;
+
+  /// The interval [_timer] runs at.
+  Duration? _timerEvery;
 
   /// Frames fetched that the stored session has not yet consumed.
   final List<StoredFrame> _inbox = [];
@@ -554,6 +602,7 @@ class ConnectController extends ChangeNotifier {
           _session = s;
           sessionId = st.sessionId;
           walletApp = st.app;
+          _completedReturn = st.ret;
           wallet = info.wallet;
           phase = Phase.paired;
           _inbox.addAll(st.inbox);
@@ -610,14 +659,56 @@ class ConnectController extends ChangeNotifier {
         sessionId = newSessionId();
         await _persist();
       }
+      _noteActive();
       await poll();
       _startTimer();
     }
   }
 
+  /// The app came to the front: polls now, and every [pollEvery] for the
+  /// next [activeFor] seconds.
+  Future<void> cameToFront() {
+    _noteActive();
+    return poll();
+  }
+
   void _startTimer() {
     _timer?.cancel();
-    _timer = Timer.periodic(pollEvery, (_) => poll());
+    final every = _timerEvery = pollInterval;
+    _timer = Timer.periodic(every, (_) {
+      _retime();
+      poll();
+    });
+  }
+
+  /// Restarts a running timer whose interval is no longer [pollInterval].
+  void _retime() {
+    if (_timer?.isActive != true || _timerEvery == pollInterval) return;
+    _startTimer();
+  }
+
+  /// Time between polls now. Every GET costs 9511 bytes whether or not a
+  /// frame is there, so a paired app polls every [pollEvery] only while a
+  /// frame waits to be sent or an answer is likely, for [activeFor] seconds
+  /// after [_lastActive], and every [idlePollEvery] otherwise (CONNECT §5.2).
+  /// A pairing always polls every [pollEvery].
+  Duration get pollInterval {
+    if (phase != Phase.paired || _outbox.isNotEmpty || _within(_lastActive, activeFor)) {
+      return pollEvery;
+    }
+    return pollEvery > idlePollEvery ? pollEvery : idlePollEvery;
+  }
+
+  void _noteActive() {
+    _lastActive = _clock();
+    _retime();
+  }
+
+  /// Whether fewer than [seconds] have passed since the clock time [at]; a
+  /// clock set back counts as the interval passed.
+  bool _within(int? at, int seconds) {
+    final now = _clock();
+    return at != null && now >= at && now - at < seconds;
   }
 
   void _fail(Object e) {
@@ -646,6 +737,7 @@ class ConnectController extends ChangeNotifier {
             outbox: outbox,
             sessionId: sessionId,
             app: walletApp,
+            ret: _completedReturn,
             deletes: List.of(_deletes)));
     if (s != null) _durable.addAll(outbox);
   }
@@ -796,12 +888,29 @@ class ConnectController extends ChangeNotifier {
     await poll();
   }
 
-  /// A wallet's return (§2.2). Taken only while a pairing of §2.2 awaits
-  /// it; a return that does not match this pairing ends it, and the person
-  /// is told the wallet approved a different app.
+  /// The return that started this app, if one did ([takeReturn]): a pairing
+  /// lives in memory, so it answers none in progress. Called once the saved
+  /// pairing is read ([restore]).
+  Future<void> takeLaunchReturn() async {
+    final r = await handoff.launchReturn();
+    if (r != null) await takeReturn(r);
+  }
+
+  /// A wallet's return (§2.2). While a pairing of §2.2 awaits one, a return
+  /// that does not match it ends it, and the person is told the wallet
+  /// approved a different app. Any other time a wallet approved a pairing
+  /// this app is not waiting for, and the person is told that
+  /// ([unaskedApproval]), unless the return repeats the one that completed
+  /// this app's own pairing.
   Future<void> takeReturn(WalletReturn r) async {
     final p = _returning;
     if (!awaitingReturn || p == null || _unconfirmed == null || _confirming) {
+      final ret = returnTextOf(r);
+      await restore(); // [_completedReturn] is saved with the pairing
+      if (ret != null && ret != _completedReturn) {
+        unaskedApproval = true;
+        notifyListeners();
+      }
       return;
     }
     if (_clock() > (offerExpiry ?? 0)) {
@@ -825,9 +934,12 @@ class ConnectController extends ChangeNotifier {
     }
     // Called from the platform, unawaited: a failed save is shown, and the
     // pairing waits on until the offer's expiry ends it.
+    final completed = _completedReturn;
+    _completedReturn = returnTextOf(r);
     try {
       await _confirmSession();
     } on Object catch (e) {
+      _completedReturn = completed;
       error = 'Could not save the connection: $e';
       notifyListeners();
     }
@@ -956,7 +1068,8 @@ class ConnectController extends ChangeNotifier {
     _confirming = true;
     notifyListeners();
     try {
-      await _write(StoredSession(s.toBytes().bytes, sessionId: sid, app: app));
+      await _write(StoredSession(s.toBytes().bytes,
+          sessionId: sid, app: app, ret: _completedReturn));
     } finally {
       _confirming = false;
     }
@@ -968,6 +1081,7 @@ class ConnectController extends ChangeNotifier {
     _unconfirmed = null;
     phase = Phase.paired;
     notifyListeners();
+    _noteActive();
     _startTimer();
   }
 
@@ -1347,6 +1461,7 @@ class ConnectController extends ChangeNotifier {
         (r.state == RequestPhase.sending || r.state == RequestPhase.sendFailed)) {
       r.state = RequestPhase.waiting;
     }
+    _noteActive();
     if (_outbox.remove(f) && _session != null) await _persist();
     return true;
   }
@@ -1357,6 +1472,7 @@ class ConnectController extends ChangeNotifier {
   /// being kept ([_keeping]); its own send flushes after.
   Future<void> _flushOutbox() async {
     if (_session == null || _keeping.isNotEmpty) return;
+    _retime(); // a frame that fails to send is tried again after [pollEvery]
     if (_outbox.any((f) => !_durable.contains(f))) {
       try {
         await _persist();
@@ -1462,6 +1578,10 @@ class ConnectController extends ChangeNotifier {
   /// inbox, with its id on the delete list, before it is deleted at the
   /// directory and before the session sees it (CONNECT §3) — then the
   /// outbox (with any replies just queued) is sent.
+  ///
+  /// While a round of GETs brings a frame, another follows ([_roundIds]),
+  /// once what the frame made this app send (a rekey accept, an address
+  /// query) is sent.
   Future<void> _pollSession() async {
     final s = _session;
     if (s == null) return;
@@ -1470,30 +1590,20 @@ class ConnectController extends ChangeNotifier {
       if (!await _consume(s, _inbox.first, restored: true)) return;
     }
     final now = _clock();
-    final window = _pollWindow(now);
-    final ids = s.pollIds(window).ids;
-    final fetch = _Fetches(_mailbox, ids, getsInFlight, () => _session == s && !_disposed);
-    try {
-      for (var i = 0; i < ids.length; i++) {
-        final id = ids[i];
-        if (_session != s || _disposed) return;
-        final frame = await fetch.answer(i);
-        if (frame == null || _session != s) continue;
-        final f = StoredFrame(id, frame);
-        _inbox.add(f);
-        _deletes.add(id);
-        await _persist();
-        await _flushDeletes();
-        if (_session != s) return;
-        if (!await _consume(s, f, restored: false)) return;
-      }
-    } finally {
-      fetch.stop();
+    final window = _pollWindow();
+    final stored = <String>{}, seen = <String>{};
+    for (var first = true;; first = false) {
+      final found = await _fetchAll(s,
+          _roundIds(s, first ? window : nextPollWindow, first: first, stored: stored, seen: seen));
+      if (found == null) return;
+      // Only a poll that read every id counts; one that failed or was cut
+      // short leaves the next poll as wide.
+      if (first && window == widePollWindow) _lastWidePoll = now;
+      if (!found) break;
+      await _flushOutbox();
+      if (_session != s || _disposed) return;
     }
-    if (_disposed) return;
-    // Only a wide poll that read every id counts; one that failed or was
-    // cut short leaves the next poll wide.
-    if (window == widePollWindow && _session == s) _lastWidePoll = now;
+    if (window != nextPollWindow) _lastShortPoll = now;
     if (_session == s) {
       // The first ask stamps when the epoch (or a resent offer) started; it
       // is saved, so a relaunch before the next save does not restart the
@@ -1511,21 +1621,92 @@ class ConnectController extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// The ids a poll reads: the next [shortPollWindow], or once per run and
-  /// every [widePollEvery] seconds after, every id the session can still
-  /// open (`poll_ids` caps the window at MAX_SKIP + 1, core/src/session.rs).
-  /// A frame lost at the directory (a restart of its store, or retention,
-  /// CONNECT §3) leaves the next id empty; four lost in a row put every later
-  /// frame past a short poll, and only the wide one reaches them.
-  int _pollWindow(int now) {
-    final last = _lastWidePoll;
-    // A clock set back counts as the interval passed.
-    if (last != null && now >= last && now - last < widePollEvery) return shortPollWindow;
-    return widePollWindow;
+  /// Reads [ids] and hands each frame found to [s], in order. Whether one was
+  /// found, or null when [s] ended, a handler kept its frame, or this
+  /// controller was disposed.
+  Future<bool?> _fetchAll(Session s, List<Uint8List> ids) async {
+    final fetch = _Fetches(_mailbox, ids, getsInFlight, () => _session == s && !_disposed);
+    var found = false;
+    try {
+      for (var i = 0; i < ids.length; i++) {
+        final id = ids[i];
+        if (_session != s || _disposed) return null;
+        final frame = await fetch.answer(i);
+        if (frame == null || _session != s) continue;
+        found = true;
+        final f = StoredFrame(id, frame);
+        _inbox.add(f);
+        _deletes.add(id);
+        await _persist();
+        await _flushDeletes();
+        if (_session != s) return null;
+        if (!await _consume(s, f, restored: false)) return null;
+      }
+    } finally {
+      fetch.stop();
+    }
+    return _session == s && !_disposed ? found : null;
   }
 
-  /// Ids a regular poll reads.
+  /// The ids one round of a poll reads, of each live epoch: one epoch, or two
+  /// while the one before the last rekey is kept (CONNECT §5.3).
+  ///
+  /// The [first] round reads the next [window] ids, and with a window above
+  /// [nextPollWindow] the ids of stored keys, those a later frame passed over
+  /// (§5.2). A later round reads the next id when this poll has not read it
+  /// yet, and once each id a frame of this poll passed over: frames are
+  /// stored in the order they are sent, so by then it holds its frame, or the
+  /// frame is lost. No id is read a third time, so what a directory answers
+  /// cannot keep a poll going.
+  ///
+  /// [stored] and [seen] hold what earlier rounds met, and are added to.
+  static List<Uint8List> _roundIds(Session s, int window,
+      {required bool first, required Set<String> stored, required Set<String> seen}) {
+    final skipped = {for (final id in s.pollIds(0).ids) hexOf(id)};
+    final ids = <Uint8List>[];
+    for (final id in s.pollIds(window).ids) {
+      final key = hexOf(id);
+      if (skipped.contains(key)) {
+        final passedNow = stored.add(key);
+        if (first ? window > nextPollWindow : passedNow) ids.add(id);
+      } else if (seen.add(key)) {
+        ids.add(id);
+      }
+    }
+    return ids;
+  }
+
+  /// The ids a poll reads first. A regular one reads the next id of each
+  /// live epoch. Every [shortPollEvery] seconds one reads the next
+  /// [shortPollWindow] and the skipped ids. Once per run, and every
+  /// [widePollEvery] seconds after, one reads every id the session can still
+  /// open (`poll_ids` caps the window at MAX_SKIP + 1, core/src/session.rs).
+  /// A frame lost at the directory (a restart of its store, or retention,
+  /// CONNECT §3) leaves the next id empty, so a regular poll reads no later
+  /// frame; the short poll passes up to three lost in a row, and only the
+  /// wide one passes more.
+  int _pollWindow() {
+    if (!_within(_lastWidePoll, widePollEvery)) return widePollWindow;
+    if (!_within(_lastShortPoll, shortPollEvery)) return shortPollWindow;
+    return nextPollWindow;
+  }
+
+  /// Ids of each live epoch a regular poll reads.
+  static const int nextPollWindow = 1;
+
+  /// Ids of each live epoch read once every [shortPollEvery] seconds.
   static const int shortPollWindow = 4;
+
+  /// Seconds between polls of [shortPollWindow] ids.
+  static const int shortPollEvery = 60;
+
+  /// Time between polls of a paired session with nothing to send and no
+  /// recent frame.
+  static const Duration idlePollEvery = Duration(seconds: 5);
+
+  /// Seconds after a frame was sent or received, or the app was opened or
+  /// came to the front, in which a paired session polls every [pollEvery].
+  static const int activeFor = 120;
 
   /// A window above `poll_ids`'s cap, so the session returns all it can open.
   static const int widePollWindow = 1 << 16;
@@ -1575,6 +1756,8 @@ class ConnectController extends ChangeNotifier {
     }
     _inbox.remove(f);
     final after = s.toBytes().bytes;
+    // A frame that opened advanced the session, whatever its body.
+    if (!listEquals(before, after)) _noteActive();
     final saves = _saves;
     /// A handler that failed: the answer is not consumed. When nothing was
     /// sealed while the handler ran, the session goes back to its state

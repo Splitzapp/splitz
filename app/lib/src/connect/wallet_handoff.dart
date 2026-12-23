@@ -192,6 +192,16 @@ final class ReturnLinkOpened extends WalletReturn {
   final String url;
 }
 
+/// The return text [r] carries, or null when its link carries none.
+String? returnTextOf(WalletReturn r) {
+  final text = switch (r) {
+    ReturnText(:final text) => text,
+    ReturnLinkOpened(:final url) =>
+      url.startsWith('$returnLink#') ? url.substring(returnLink.length + 1) : '',
+  };
+  return isReturnText(text) ? text : null;
+}
+
 /// Hands an offer to a wallet through the platform.
 class WalletHandoff {
   WalletHandoff({
@@ -253,6 +263,23 @@ class WalletHandoff {
     };
     if (r != null) onReturn?.call(r);
     return null;
+  }
+
+  /// The return (§2.2) whose intent or link started this app, given once by
+  /// the platform; null when none did. A wake that started the app is none.
+  Future<WalletReturn?> launchReturn() async {
+    if (platform == HandoffPlatform.none) return null;
+    final String? got;
+    try {
+      got = await _channel.invokeMethod<String>('launchReturn');
+    } on PlatformException {
+      return null;
+    } on MissingPluginException {
+      return null;
+    }
+    if (got == null) return null;
+    final r = platform == HandoffPlatform.ios ? ReturnLinkOpened(got) : ReturnText(got);
+    return returnTextOf(r) == null ? null : r;
   }
 
   /// The `return_link` to send in a pairing handed to a wallet on this

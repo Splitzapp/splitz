@@ -293,6 +293,7 @@ Future<void> start(ConnectController controller, BillBook book) async {
   // The saved pairing is read before Tor is up, so the screens show the
   // paired wallet rather than the unpaired ones while Tor starts.
   await controller.restore();
+  await controller.takeLaunchReturn();
   // A cold Tor bootstrap outlasts callRetrying's per-call limit, so the
   // first request waits here until Tor is ready.
   final r = route;
@@ -308,10 +309,11 @@ Future<void> start(ConnectController controller, BillBook book) async {
 /// Pushes the bills when the app is hidden (SPEC §15.5), and reads the
 /// mailbox as soon as it is shown again: the wallet answered while this app
 /// was behind it, and the settle screen should not wait for the next tick.
+/// Polls then stay frequent for a while ([ConnectController.cameToFront]).
 AppLifecycleListener watchLifecycle(ConnectController controller, BillBook book) =>
     AppLifecycleListener(
       onHide: () => unawaited(book.pushAll()),
-      onResume: () => unawaited(controller.poll()),
+      onResume: () => unawaited(controller.cameToFront()),
     );
 
 Future<void> main() async {

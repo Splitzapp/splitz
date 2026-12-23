@@ -47,10 +47,45 @@ class _HomeState extends State<Home> {
   BillBook get book => widget.book;
   WalletHandoff get handoff => widget.handoff;
 
+  /// True while the dialog of [_unasked] is up.
+  bool _unaskedShown = false;
+
+  @override
+  void initState() {
+    super.initState();
+    controller.addListener(_unasked);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _unasked());
+  }
+
   @override
   void dispose() {
+    controller.removeListener(_unasked);
     _scroll.dispose();
     super.dispose();
+  }
+
+  /// Says over any screen, until the person has read it, that a wallet
+  /// approved a pairing this app is not waiting for (CONNECT §2.2).
+  Future<void> _unasked() async {
+    if (!mounted || !controller.unaskedApproval || _unaskedShown) return;
+    _unaskedShown = true;
+    await showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (c) => AlertDialog(
+        title: const Text('Connection not asked for'),
+        content: const Text(unaskedApprovalWords, key: Key('unaskedApproval')),
+        actions: [
+          TextButton(
+            key: const Key('unaskedOk'),
+            onPressed: () => Navigator.pop(c),
+            child: const Text('OK'),
+          ),
+        ],
+      ),
+    );
+    _unaskedShown = false;
+    controller.dismissUnasked();
   }
 
   @override
@@ -955,11 +990,12 @@ class RequestTile extends StatelessWidget {
   RequestPhase.builtUnsent => ('Check wallet', Icons.warning_amber, true),
 };
 
-/// The full status sentence, shown in a request's details.
-String requestStatusSentence(RequestPhase p) => switch (p) {
+/// The full status sentence of a request sent to [c]'s wallet, shown in the
+/// request's details and beside a pending settle-up.
+String requestStatusSentence(RequestPhase p, ConnectController c) => switch (p) {
   RequestPhase.sending => 'Sending to wallet…',
   RequestPhase.sendFailed => 'Not sent — could not reach the mailbox.',
-  RequestPhase.waiting => 'Waiting for the wallet to approve.',
+  RequestPhase.waiting => waitingWords(c),
   RequestPhase.broadcast => 'Sent by the wallet.',
   RequestPhase.declined => 'Declined in the wallet.',
   RequestPhase.notBuilt => 'The wallet did not build it. Nothing was sent.',
@@ -1025,7 +1061,7 @@ class RequestDetails extends StatelessWidget {
               ),
             const SizedBox(height: 8),
             Text(
-              requestStatusSentence(r.state),
+              requestStatusSentence(r.state, controller),
               key: Key('detail-${r.state.name}'),
             ),
             if (r.state == RequestPhase.waiting ||

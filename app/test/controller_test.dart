@@ -198,7 +198,7 @@ void main() {
   test('after four lost frames, a running app reaches the fifth within 30 minutes', () async {
     final (c, _, id) = await fifthAnswerOnly();
     await c.poll();
-    expect(stateOf(c, id), RequestPhase.waiting, reason: 'four ids past the next: not on a short poll');
+    expect(stateOf(c, id), RequestPhase.waiting, reason: 'four ids past the next');
     now += 1799;
     await c.poll();
     expect(stateOf(c, id), RequestPhase.waiting);
@@ -223,7 +223,8 @@ void main() {
       await w.answer(reqs[i].requestId, ResultStatus.broadcast,
           txid: Uint8List.fromList(List.filled(32, i + 1)));
     }
-    client.arm(2); // the short window's four GETs start first: the third on fail
+    now += ConnectController.shortPollEvery; // the poll of four ids
+    client.arm(2); // its four GETs start first: the third on fail
     await c.poll();
     expect([for (final r in reqs) stateOf(c, r.requestId)], [
       RequestPhase.broadcast,

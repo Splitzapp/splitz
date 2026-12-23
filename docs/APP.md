@@ -146,6 +146,27 @@ for the wallet in a debug build only (`chooseOfferRoute`). The app's
 `Mailbox` fetches the key configuration once from the directory and uses
 it only when its hash is the route's.
 
+**Polling the mailbox** (CONNECT §5.2). Every GET costs 9511 bytes whether
+or not a frame is there, so a paired app reads as little and as seldom as an
+answer allows (`ConnectController.pollInterval`, `_pollWindow`):
+
+- When: every 2 s (`pollEvery`) while pairing, while a frame waits to be
+  sent, and for 120 s (`activeFor`) after a frame was sent or received, after
+  a pairing was confirmed, after the app opened and after it came to the
+  front (`cameToFront`); every 5 s (`idlePollEvery`) otherwise. A frame to send never waits for a poll.
+- What (`_roundIds`): the next id of each live epoch (`nextPollWindow`), and
+  after a frame the one that follows, until an id is empty. An empty id a
+  frame passed over is read once more in the same poll, since its frame may
+  have been stored just after it was read. What a frame makes the app send
+  goes out before the next id is read. Every 60 s (`shortPollEvery`) the next
+  4 ids (`shortPollWindow`) and the skipped ones, which passes up to three
+  frames lost in a row at the directory. On the first poll of a run and every 1800 s (`widePollEvery`),
+  every id the session can open.
+
+An idle hour with one live epoch is 660 polls of one id, 58 of four and 2 of
+65: 1022 GETs, 9.7 MB; twice that while the epoch before the last rekey is
+kept. Tests: `test/poll_cadence_test.dart`.
+
 Tor is Arti (arti-client 0.48.0) in `splitz_native` (app/native), the one
 native library of the app: it re-exports zeconnect's binding
 (`uniffi_reexport_scaffolding!`) and adds `tor_start`, `tor_status` and
@@ -181,7 +202,15 @@ front, reads message 1, stores message 2 and wakes the wallet
 (`WalletHandoff.wake`: the PAIR intent to the same package and
 certificates, or the wallet's link, carrying `zeconnect1w`). A wallet that
 cannot be woken ends the pairing (`walletNotWokenWords`). A wake carries
-nothing and is never taken as a return. Only such a wallet is sent the
+nothing and is never taken as a return. A return that arrives while no
+pairing of §2.2 awaits one means a wallet approved a pairing this app did
+not ask for, or had stopped waiting for: a dialog over any screen says so
+and asks the person to remove it in that wallet (`unaskedApproval`). A
+return that starts the app is asked for once the saved pairing is read
+(`takeLaunchReturn`). The OS may deliver a return twice, so the text that
+completed the last such pairing is kept with the session
+(`StoredSession.ret`), and an exact repeat of it says nothing; after a
+disconnect it is known only until the app stops. Only such a wallet is sent the
 return link; any other is handed the offer shown and codes are compared.
 On iOS the return link is `https://splitz.fyi/zeconnect/return`, a
 Universal Link the app claims (`applinks:splitz.fyi`) under the association
@@ -553,6 +582,16 @@ code key; the core refuses (`ConnectErrorExceptionState`) and no code is
 kept. Requests still go.
 
 ### 6.3 Opening the wallet
+
+A wallet is not told that a request waits: it learns of one when it next
+reads the mailbox (CONNECT §3 forbids a push per message). So while a
+request waits, the bill screen and the request's details on the home screen
+say "Open your wallet to approve it. Splitz is waiting for its answer."
+(`waitingWords`), naming the wallet when this device can open it; a held
+swap says the same of "the swap". Until the request is at the mailbox the
+bill screen says "Sending to wallet…", or "Not sent — could not reach the
+mailbox." (`BillBook.waitingPhase`), and does not ask for the wallet to be
+opened.
 
 While a request or a swap waits on the paired wallet, the bill screen
 (beside the pending send and beside a held swap that has a request id) and
