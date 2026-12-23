@@ -99,6 +99,13 @@ if [ -z "$jna" ]; then
       "$jna_sha256" "jna-$jna_version.jar")"
 fi
 
+# Maven Central publishes SHA-1 8ac9e16d933b6fb43bc7f576336b8f4d7eb5ba12 for it.
+junit_path="junit/junit/4.13.2/junit-4.13.2.jar"
+junit_sha256="8e495b634469d64fb8acfa3495a065cbacc8a0fff55ce1e31007be4c16dc57d3"
+junit="$(fetch "https://repo1.maven.org/maven2/$junit_path" "$junit_sha256" "junit-4.13.2.jar")" ||
+  junit="$(fetch "https://maven-central.storage-download.googleapis.com/maven2/$junit_path" \
+    "$junit_sha256" "junit-4.13.2.jar")"
+
 (cd "$root/rust" && "${CARGO:-cargo}" build --quiet -p splitz-ffi)
 # shellcheck source=../package/source.sh
 . "$root/tools/package/source.sh"
@@ -118,6 +125,16 @@ fi
   "$work/kt/uniffi/splitz_ffi/splitz_ffi.kt" "$root/tools/package/relay/SplitzRelay.kt" \
   "$root/tools/ffi/kotlin/Consumer.kt" "$root/tools/ffi/kotlin/Doc.kt" \
   -d "$work/classes"
+
+# The AAR's two tests, which run only under Gradle (aar-consumer.sh) and on a
+# device (aar-device.sh), compile against this binding: a call the binding no
+# longer has fails here.
+"$kotlinc" -nowarn -classpath "$jna:$junit:$work/classes" \
+  "$root/tools/ffi/kotlin/AndroidTestNames.kt" "$root/tools/ffi/kotlin/AndroidTestRunner.kt" \
+  "$root/tools/ffi/aar/src/androidTest/kotlin/BillDeviceTest.kt" -d "$work/device-test"
+"$kotlinc" -nowarn -classpath "$jna:$junit:$work/classes" \
+  "$root/tools/ffi/aar/src/test/kotlin/BillTest.kt" -d "$work/aar-test"
+echo "compiled BillDeviceTest.kt and BillTest.kt against the binding"
 
 # shellcheck source=relay.sh
 . "$root/tools/ffi/relay.sh"
