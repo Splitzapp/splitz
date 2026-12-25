@@ -131,14 +131,11 @@ creditor of a bill and a USDC debt was paid through the wallet's swap.
 
 - Splitz never holds spending keys. Your wallet builds, signs and sends
   every payment.
-- No released wallet supports zeconnect yet. Until one does, Splitz cannot
-  send a payment; cash can still be recorded.
 - The post-quantum protection covers the session between Splitz and your
   wallet. Payments on chain use Zcash's own cryptography.
 - Most of the code and documentation here was written with AI tools (Claude
   Code). The maintainer directs the work and is responsible for all of it.
-- This code has not had an external audit. Don't use it with money you
-  can't afford to lose.
+- This code has not had an external audit.
 - A USDC swap deposit goes to a transparent address, so its amount and
   timing are public on chain.
 - The bill relay sees encrypted entries and when they arrive, not what is
