@@ -256,6 +256,11 @@ void main() {
       );
       expect(await w.tryEvent(), isNull, reason: 'no third request');
       expect(book.stoppedFor(id), isNull);
+      expect(
+        book.unpaidFor(id),
+        'Declined in the wallet. The wallet says: “no” The rest of this '
+        'settle-up was not sent. What you owe is unchanged.',
+      );
       expect(await storage.keys('zeconnect_split/'), isEmpty);
 
       // Settling again pays the rest, two then one.

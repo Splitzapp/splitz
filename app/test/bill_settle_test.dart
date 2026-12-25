@@ -257,8 +257,67 @@ void main() {
     expect(v.payments, isEmpty);
     expect(v.toPay.length, 2);
     expect(book.statusOf(id, c), SendStatus.none);
+    expect(
+      book.unpaidFor(id),
+      'The wallet did not build it. Nothing was sent. The wallet says: '
+      '“no funds” What you owe is unchanged.',
+    );
     expect(await book.settleUp(id, c), isNull);
-    expect((await w.nextRequest()).payments.length, 2);
+    expect(book.unpaidFor(id), isNull, reason: 'a new payment is under way');
+    final again = await w.nextRequest();
+    expect(again.payments.length, 2);
+    await w.answer(again.requestId, ResultStatus.broadcast, txid: txid);
+    await until(c, () => book.view(id)!.pending == null);
+    expect(book.unpaidFor(id), isNull);
+  });
+
+  test('an unpaid answer is told for its own bill only, without a reason the '
+      'wallet did not give, and with its text made safe to show', () async {
+    final (c, book, w) = await paired();
+    final id = await annOwesTwo(book);
+    final other = await annOwesTwo(book);
+    expect(await book.settleUp(id, c), isNull);
+    var req = await w.nextRequest();
+    await w.answer(req.requestId, ResultStatus.declined);
+    await until(c, () => book.view(id)!.pending == null);
+    expect(book.unpaidFor(id), 'Declined in the wallet. What you owe is unchanged.');
+    expect(book.unpaidFor(other), isNull);
+
+    expect(await book.settleUp(id, c), isNull);
+    req = await w.nextRequest();
+    PaymentResult said(String reason) => PaymentResult(
+      requestId: req.requestId,
+      status: ResultStatus.notBuilt,
+      txid: Uint8List(32),
+      reason: reason,
+    );
+    await book.onResult(said('no\u202Efunds'));
+    expect(book.unpaidFor(id), contains('The wallet says: “'));
+    expect(book.unpaidFor(id), isNot(contains('\u202E')));
+    // The same answer read again, after a new payment was started, says
+    // nothing about the new one.
+    expect(await book.settleUp(id, c), isNull);
+    await book.onResult(said('late'));
+    expect(book.unpaidFor(id), isNull);
+  });
+
+  test('a cash payment to somebody else clears the words: what is owed changed', () async {
+    final (c, book, w) = await paired();
+    final id = await annOwesTwo(book);
+    await book.setPayout(
+      billId: id,
+      id: 'cat',
+      payout: const protocol.Payout(type: 'cash'),
+    );
+    expect(await book.settleUp(id, c), isNull);
+    final req = await w.nextRequest();
+    expect(req.payments.length, 1);
+    await w.answer(req.requestId, ResultStatus.declined);
+    await until(c, () => book.view(id)!.pending == null);
+    expect(book.unpaidFor(id), isNotNull);
+    await book.recordCash(billId: id, to: 'cat');
+    expect(book.unpaidFor(id), isNull);
+    expect(book.view(id)!.toPay.length, 1, reason: 'Bob is still owed');
   });
 
   test('a declined answer leaves the debt open and payable again', () async {

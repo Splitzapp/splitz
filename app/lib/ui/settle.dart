@@ -412,6 +412,12 @@ class _SettleScreenState extends State<SettleScreen> with BillActions {
                   message: words,
                   error: true,
                 ),
+              if (book.unpaidFor(v.id) case final words?)
+                NoticeCard(
+                  textKey: const Key('sendUnpaid'),
+                  message: words,
+                  error: true,
+                ),
               if (status != SendStatus.none) ...[
                 ..._pendingRequest(v),
                 OpenWalletButton(controller: widget.controller),

@@ -119,6 +119,16 @@ enum WalletAnswer {
   bool get noteMayGo => this != builtUnsent;
 }
 
+/// What [a] says became of a request from which nothing can land.
+String unpaidWords(WalletAnswer a) => switch (a) {
+  WalletAnswer.declined => 'Declined in the wallet.',
+  WalletAnswer.notBuilt => 'The wallet did not build it. Nothing was sent.',
+  WalletAnswer.unknown => 'The wallet never received it and will not pay it.',
+  WalletAnswer.expired =>
+    'The wallet\'s transaction expired unsent. Nothing was paid.',
+  WalletAnswer.builtUnsent => throw ArgumentError.value(a, 'a', 'may still land'),
+};
+
 /// A payment's label for the wallet's approval screen (CONNECT §6.2 rule 8,
 /// SPEC §8.5): [name] as [displayText] shows it, which removes exactly the
 /// characters rule 8 bars, then cut to at most [maxLabelBytes] bytes of
@@ -1253,6 +1263,10 @@ class BillBook extends ChangeNotifier {
   /// bill id, until the next settle-up from that bill.
   final Map<String, String> _stopped = {};
 
+  /// The answer that ended each bill's last send with nothing paid, in
+  /// words, until the next payment from that bill.
+  final Map<String, String> _unpaid = {};
+
   /// The pairing each transaction this device recorded paying went out over,
   /// by txid, as stored under [_sentPrefix]: only that pairing's wallet can
   /// say the transaction is not in its history (SPEC §14.4).
@@ -2269,6 +2283,7 @@ class BillBook extends ChangeNotifier {
     String? reviewedUri,
   }) {
     _stopped.remove(billId);
+    _unpaid.remove(billId);
     return _settleOnce(billId, connect, reviewedUri, null);
   }
 
@@ -2365,6 +2380,7 @@ class BillBook extends ChangeNotifier {
             ),
           ),
         ]);
+        _unpaid.remove(billId);
         await _refreshAfterRecord();
       }));
 
@@ -2439,6 +2455,7 @@ class BillBook extends ChangeNotifier {
           at: _instantNow(),
           owed: usdcOwed(u.minorUnits, folded.bill.currency),
         );
+        _unpaid.remove(billId);
         await _keepSwapSend(send);
         final session = connect.sessionId;
         final why = await connect.requestSwapPayment(
@@ -2513,8 +2530,11 @@ class BillBook extends ChangeNotifier {
         _swapLost.add(send.requestId!);
         _heard[billId] = contradictedWords;
       case ResultStatus.declined:
+        await _dropSwapSend(billId);
+        _sayUnpaid(billId, WalletAnswer.declined, reason: result.reason);
       case ResultStatus.notBuilt:
         await _dropSwapSend(billId);
+        _sayUnpaid(billId, WalletAnswer.notBuilt, reason: result.reason);
       case ResultStatus.builtUnsent:
         final kept = send.answered(result);
         await _keepSwapSend(kept);
@@ -2636,6 +2656,32 @@ class BillBook extends ChangeNotifier {
   /// of a settle-up paid in several requests, with the reason. Null when
   /// nothing was stopped.
   String? stoppedFor(String billId) => _stopped[billId];
+
+  /// Why the last send from [billId] paid nobody, as the wallet answered.
+  /// Null when it paid, when a payment was started since, or when this
+  /// device owes nothing on the bill any more.
+  String? unpaidFor(String billId) {
+    final v = view(billId);
+    return v != null && v.hasToPay ? _unpaid[billId] : null;
+  }
+
+  /// Keeps [answer] for [unpaidFor]. [reason] is the wallet's own text and
+  /// is shown as such. With [more], later requests of a settle-up paid in
+  /// several were not sent either.
+  void _sayUnpaid(
+    String billId,
+    WalletAnswer answer, {
+    String reason = '',
+    bool more = false,
+  }) {
+    final said = displayText(reason).trim();
+    _unpaid[billId] = [
+      unpaidWords(answer),
+      if (said.isNotEmpty) 'The wallet says: “$said”',
+      if (more) 'The rest of this settle-up was not sent.',
+      'What you owe is unchanged.',
+    ].join(' ');
+  }
 
   Future<String?> _settleOnce(
     String billId,
@@ -2902,6 +2948,7 @@ class BillBook extends ChangeNotifier {
             result.status == ResultStatus.declined
                 ? WalletAnswer.declined
                 : WalletAnswer.notBuilt,
+            reason: result.reason,
           );
         } else {
           await _dropLink(billId, link);
@@ -2975,11 +3022,19 @@ class BillBook extends ChangeNotifier {
     String billId,
     SendLink link,
     PendingSend note,
-    WalletAnswer answer,
-  ) async {
+    WalletAnswer answer, {
+    String reason = '',
+  }) async {
     await _keepLink(billId, link.answered(answer));
     await _sends.resolve(billId, seen: note);
     _heard.remove(billId);
+    final run = _runs[billId];
+    _sayUnpaid(
+      billId,
+      answer,
+      reason: reason,
+      more: run != null && run.at == note.at && run.rest != null,
+    );
     await _dropLink(billId, link);
     await _endRun(billId);
   }
@@ -3130,6 +3185,12 @@ class BillBook extends ChangeNotifier {
       case RequestState.expired:
         await _dropSwapSend(billId);
         _heard.remove(billId);
+        _sayUnpaid(billId, switch (answer.state) {
+          RequestState.declined => WalletAnswer.declined,
+          RequestState.notBuilt => WalletAnswer.notBuilt,
+          RequestState.expired => WalletAnswer.expired,
+          _ => WalletAnswer.unknown,
+        });
       case RequestState.builtUnsent:
         await _keepSwapSend(named);
         _swapLost.remove(send.requestId);

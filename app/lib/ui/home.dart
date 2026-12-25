@@ -1056,12 +1056,10 @@ String requestStatusSentence(
   RequestPhase.sendFailed => 'Not sent — could not reach the mailbox.',
   RequestPhase.waiting => pendingWords(c, id),
   RequestPhase.broadcast => 'Sent by the wallet.',
-  RequestPhase.declined => 'Declined in the wallet.',
-  RequestPhase.notBuilt => 'The wallet did not build it. Nothing was sent.',
-  RequestPhase.expired =>
-    'The wallet\'s transaction expired unsent. Nothing was paid.',
-  RequestPhase.neverReceived =>
-    'The wallet never received it and will not pay it.',
+  RequestPhase.declined => unpaidWords(WalletAnswer.declined),
+  RequestPhase.notBuilt => unpaidWords(WalletAnswer.notBuilt),
+  RequestPhase.expired => unpaidWords(WalletAnswer.expired),
+  RequestPhase.neverReceived => unpaidWords(WalletAnswer.unknown),
   RequestPhase.unanswered =>
     'The wallet was disconnected before it answered. Check the wallet\'s '
         'history before paying again: it may have sent it.',

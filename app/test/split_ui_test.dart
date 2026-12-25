@@ -194,13 +194,32 @@ void main() {
         ),
       );
       await until(t, c, () => book.view(id)!.run?.part == 2);
-      await t.runAsync(() => w.nextRequest());
+      late EventPaymentRequest second;
+      await t.runAsync(() async => second = await w.nextRequest());
       await t.pump();
       expect(
         textOf(t, const Key('splitProgress')),
         'Request 2 of 3: pays ${names[1].join(', ')}.',
       );
       expect(find.textContaining('code'), findsNothing);
+      expect(find.byKey(const Key('sendUnpaid')), findsNothing);
+
+      // Declined: the bill says so, with the wallet's reason, and can be
+      // settled again.
+      await t.runAsync(
+        () => w.answer(second.requestId, ResultStatus.declined, reason: 'not today'),
+      );
+      await until(t, c, () => book.view(id)!.pending == null);
+      await t.pump();
+      expect(
+        textOf(t, const Key('sendUnpaid')),
+        allOf(
+          startsWith('Declined in the wallet.'),
+          contains('“not today”'),
+          contains('The rest of this settle-up was not sent.'),
+        ),
+      );
+      expect(find.byKey(const Key('settleUp')), findsOneWidget);
       c.dispose();
     },
   );

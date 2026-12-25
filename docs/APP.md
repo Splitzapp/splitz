@@ -486,6 +486,11 @@ zeconnect status maps to a SPEC §14.3 outcome:
 | 3 built, not sent | built and not handed to the network; may still land | **kept** | nothing recorded; the txid, when given, is kept on the link (`SendLink.txid`) and shown; screen: "may still go through; check your wallet" |
 | no result, its end time passed or cancelled included (§6.4) | unknown | kept | nothing recorded |
 
+An answer that clears the note with nothing recorded is shown on the settle
+screen with the wallet's reason (`BillBook.unpaidFor`), for a swap as for a
+payment, until the next payment from the bill or until nothing is owed on
+it. It is kept in memory; the request's own row on home is stored.
+
 A send that ends before its request is sealed — refused by the core, or
 stopped by a failed write first — has no frame and cannot reach the wallet,
 so its note is cleared as refused (`BillBook._settleOnce`).

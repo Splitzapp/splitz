@@ -161,8 +161,14 @@ void main() {
       expect(book.swapSendHeld(id), isFalse);
       expect(book.view(id)!.payments, isEmpty);
       expect(book.view(id)!.swapsToPay.single.minor, 1000);
+      expect(
+        book.unpaidFor(id),
+        '${status == ResultStatus.declined ? 'Declined in the wallet.' : 'The wallet did not build it. Nothing was sent.'}'
+        ' The wallet says: “no” What you owe is unchanged.',
+      );
       // honest: it can be sent again
       expect(await book.swapThroughWallet(billId: id, to: 'bob', connect: c), isNull);
+      expect(book.unpaidFor(id), isNull);
       c.dispose();
     });
   }
@@ -510,6 +516,7 @@ void main() {
       await status(request, state);
       expect(book.swapSendHeld(id), isTrue);
       expect(book.heardFor(id), contradictedWords);
+      expect(book.unpaidFor(id), isNull, reason: 'it may still land');
       expect(c.tracked(request)!.state, RequestPhase.builtUnsent);
       expect(await book.swapThroughWallet(billId: id, to: 'bob', connect: c),
           'Wait for the send from this bill to finish.');
@@ -517,6 +524,7 @@ void main() {
           reason: 'the person may clear it, having checked their wallet');
       await status(request, RequestState.expired, txid: named);
       expect(book.swapSendHeld(id), isFalse);
+      expect(book.unpaidFor(id), startsWith(unpaidWords(WalletAnswer.expired)));
       expect(book.view(id)!.swapsToPay.single.minor, 1000);
 
       request = await send();
@@ -524,6 +532,7 @@ void main() {
       expect(book.swapSendHeld(id), isTrue);
       await status(request, state);
       expect(book.swapSendHeld(id), isFalse);
+      expect(book.unpaidFor(id), startsWith(unpaidWords(WalletAnswer.values.byName(state.name))));
       c.dispose();
     });
   }
