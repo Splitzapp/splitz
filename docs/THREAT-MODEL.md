@@ -230,7 +230,7 @@ Boundaries: (B1) offer channel A→W; (B2) device ↔ relay over Tor+TLS;
 - **G5 Mailbox store on restart** [deployment]: the deploy kit keeps held
   frames across a restart under the key in `store.key` (zeconnect
   `032228d`, `Store::open_file`); the deployed servers run zeconnect
-  `fefdd4b`, which includes it. Whoever reads both
+  `3f68837`, which includes it. Whoever reads both
   `store.key` and the store file learns what the running mailbox holds:
   sealed frames, ids and PUT times.
 - **G6 USDC deposit publicity** (APP §9; SWAP §2,
@@ -241,7 +241,7 @@ Boundaries: (B1) offer channel A→W; (B2) device ↔ relay over Tor+TLS;
   own user (zeconnect `f842c0e`; §4.4), and each unit's mount namespace
   also hides the secrets it does not use (`InaccessiblePaths=` in
   `mailbox/deploy/units/*.service`, checked through `/proc/PID/root` by
-  `mailbox/deploy/test.sh`); the deployed servers run zeconnect `fefdd4b`,
+  `mailbox/deploy/test.sh`); the deployed servers run zeconnect `3f68837`,
   which includes it. Root on the host reads all three secrets either way; a
   token with Zone:DNS:Edit lets its holder re-point names and obtain
   certificates for them.
@@ -260,7 +260,7 @@ Boundaries: (B1) offer channel A→W; (B2) device ↔ relay over Tor+TLS;
   `.github/workflows/ci.yml` runs its `ci.sh` lanes on every push to main:
   zeconnect's with 60 s per fuzz target, and weekly 600 s per target plus
   cargo-mutants; splitz's protocol lanes and the app's host tests. The deployed
-  servers run zeconnect `fefdd4b` [deployment].
+  servers run zeconnect `3f68837` [deployment].
 - **G9 Storage flood** (CONNECT §3, §8): the relay's front holds each
   client address to 256 KiB/s of upload and the store holds 1 000 000
   frames [deployment], but a PUT carries neither a credential nor a proof
