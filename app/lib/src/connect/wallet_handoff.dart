@@ -7,6 +7,8 @@ library;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
+import '../build_network.dart';
+
 /// The intent action and extra of CONNECT §2.1.
 const pairAction = 'zeconnect.action.PAIR';
 const offerExtra = 'zeconnect.extra.OFFER';
@@ -98,6 +100,17 @@ const vizor = WalletEntry(
 
 const walletRegistry = <WalletEntry>[vizor];
 
+/// The testnet build's wallet: an unofficial build of Vizor's code with
+/// zeconnect, on testnet only. Its signing certificate is named at build time
+/// ([registryForBuild]); it has no iOS build.
+const testWallet = WalletEntry(
+  name: 'zeconnect test wallet',
+  androidPackage: 'io.github.zeconnect.testwallet',
+  iosLinkPrefix: 'https://splitz.fyi/zeconnect/pair',
+  iosLinkConfirmed: false,
+  takesTurns: true,
+);
+
 /// Zcash wallets listed on the connect screen as unable to connect: none
 /// implements zeconnect.
 const otherWallets = <String>['Zodl', 'Zingo', 'Zkool'];
@@ -110,13 +123,30 @@ const otherWallets = <String>['Zodl', 'Zingo', 'Zkool'];
 /// locally built Vizor claims (its `VIZOR_DEEPLINK_HOST`), so the iOS button
 /// opens `https://<host>/zeconnect/pair` ([devVizorPairPrefix]). A release
 /// build ignores both.
+///
+/// A [testnet] build offers [testWallet] alone, release or not, signed with
+/// `--dart-define=SPLITZ_TEST_WALLET_CERT=<64 lower-case hex digits>`.
 List<WalletEntry> registryForBuild({
   required bool release,
+  bool testnet = false,
+  String testWalletCert = _testWalletCert,
   String devVizorCert = _devVizorCert,
   String devVizorLink = _devVizorLink,
 }) {
+  if (testnet) {
+    return [
+      WalletEntry(
+        name: testWallet.name,
+        androidPackage: testWallet.androidPackage,
+        iosLinkPrefix: testWallet.iosLinkPrefix,
+        iosLinkConfirmed: testWallet.iosLinkConfirmed,
+        androidCertSha256: [if (_sha256Hex.hasMatch(testWalletCert)) testWalletCert],
+        takesTurns: testWallet.takesTurns,
+      ),
+    ];
+  }
   if (release) return walletRegistry;
-  final cert = RegExp(r'^[0-9a-f]{64}$').hasMatch(devVizorCert) ? devVizorCert : null;
+  final cert = _sha256Hex.hasMatch(devVizorCert) ? devVizorCert : null;
   final prefix = devVizorPairPrefix(devVizorLink);
   if (cert == null && prefix == null) return walletRegistry;
   return [
@@ -150,6 +180,9 @@ String? devVizorPairPrefix(String origin) {
 bool iosReturnForBuild({required bool release, String devVizorLink = _devVizorLink}) =>
     iosReturnLinkConfirmed || (!release && devVizorPairPrefix(devVizorLink) != null);
 
+final _sha256Hex = RegExp(r'^[0-9a-f]{64}$');
+
+const _testWalletCert = String.fromEnvironment('SPLITZ_TEST_WALLET_CERT');
 const _devVizorCert = String.fromEnvironment('SPLITZ_DEV_VIZOR_CERT');
 const _devVizorLink = String.fromEnvironment('SPLITZ_DEV_VIZOR_LINK');
 
@@ -223,7 +256,7 @@ class WalletHandoff {
                 TargetPlatform.iOS => HandoffPlatform.ios,
                 _ => HandoffPlatform.none,
               },
-        registry: registryForBuild(release: kReleaseMode),
+        registry: registryForBuild(release: kReleaseMode, testnet: testnetBuild),
         iosReturn: iosReturnForBuild(release: kReleaseMode),
       );
 

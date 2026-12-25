@@ -1,3 +1,4 @@
+import java.util.Base64
 import java.util.Properties
 
 plugins {
@@ -15,6 +16,19 @@ val releaseKeys = Properties().apply {
     if (f.exists()) f.inputStream().use { load(it) }
 }
 
+// SPLITZ_NETWORK as lib/src/build_network.dart reads it: `test` makes the
+// testnet build, which installs beside the mainnet app under its own id and
+// name; unset or `main` is the ordinary one.
+val splitzNetwork = providers.gradleProperty("dart-defines").orNull.orEmpty()
+    .split(",").filter { it.isNotBlank() }
+    .map { String(Base64.getDecoder().decode(it.trim()), Charsets.UTF_8) }
+    .lastOrNull { it.startsWith("SPLITZ_NETWORK=") }
+    ?.substringAfter("=").orEmpty()
+require(splitzNetwork in listOf("", "main", "test")) {
+    "SPLITZ_NETWORK must be main or test."
+}
+val testnetBuild = splitzNetwork == "test"
+
 android {
     namespace = "app.splitz.splitz_app"
     compileSdk = flutter.compileSdkVersion
@@ -31,7 +45,9 @@ android {
 
     defaultConfig {
         // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
-        applicationId = "app.splitz.splitz_app"
+        applicationId =
+            if (testnetBuild) "app.splitz.splitz_app.testnet" else "app.splitz.splitz_app"
+        manifestPlaceholders["appLabel"] = if (testnetBuild) "Splitz Testnet" else "Splitz"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion

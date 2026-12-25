@@ -90,6 +90,25 @@ void main() {
       expect(devVizorPairPrefix('https://link-dev.vizor.cash'), 'https://link-dev.vizor.cash/zeconnect/pair');
     });
 
+    test('a testnet build offers the test wallet alone, with its certificate '
+        'only when well-formed, release or not', () {
+      final d = 'ef' * 32;
+      for (final release in [true, false]) {
+        final r = registryForBuild(
+            release: release, testnet: true, testWalletCert: d, devVizorCert: 'ab' * 32);
+        expect(r.single.androidPackage, 'io.github.zeconnect.testwallet');
+        expect(r.single.name, 'zeconnect test wallet');
+        expect(r.single.androidCertSha256, [d]);
+        expect(r.single.iosLinkConfirmed, isFalse);
+        for (final bad in ['', 'EF' * 32, 'ef' * 31, '${'ef' * 32}0', '$d\n']) {
+          expect(registryForBuild(release: release, testnet: true, testWalletCert: bad).single.androidCertSha256,
+              isEmpty, reason: bad);
+        }
+      }
+      expect(registryForBuild(release: true, testWalletCert: d), same(walletRegistry),
+          reason: 'a mainnet build never offers the test wallet');
+    });
+
     test('a dev Vizor certificate and link host apply together', () {
       final d = 'cd' * 32;
       final dev = registryForBuild(release: false, devVizorCert: d, devVizorLink: 'https://splitz.fyi');

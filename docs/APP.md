@@ -82,6 +82,16 @@ covers the window while the scene is not active (`SceneDelegate`), so the
 app-switcher snapshot shows no bill, amount or address; iOS offers no way to
 refuse a screenshot taken while the app is in front.
 
+**Testnet build.** `SPLITZ_NETWORK=test tool/release.sh apk` makes an Android
+release for trying the app with test coins (`lib/src/build_network.dart`). It
+installs beside the mainnet app, as `app.splitz.splitz_app.testnet` named
+"Splitz Testnet", and marks every screen TESTNET. It pairs only with a wallet
+on testnet, refused otherwise before a code is shown
+(`ConnectController.onlyNetwork`), and offers one wallet on the phone,
+`testWallet` in `wallet_handoff.dart`, signed with the certificate
+`SPLITZ_TEST_WALLET_CERT` names. Everything else is the release build: Tor,
+the native library checks and the servers it is given.
+
 **Release signing.** An Android release build is signed only from
 `android/key.properties` (never committed: storeFile, storePassword,
 keyAlias, keyPassword); without it the build stops rather than sign with the
@@ -418,7 +428,8 @@ The rows are worked out under CONNECT §6.2 rules 1 and 2 for
 Sapling or other-network address, or a Unified Address with no Orchard
 receiver, is reported `bad_address` and
 listed with the people the settle-up cannot carry. `network` is mainnet in
-a release build and testnet in a debug build (`payNetwork` in `main.dart`).
+a release build and testnet in a debug or testnet build (`payNetwork` in
+`build_network.dart`).
 Once a wallet is paired the request is worked out again under its rules
 (§4).
 

@@ -22,7 +22,7 @@
          keys live in the Keystore and do not travel, so restored data would
          be unreadable, and an older session state must never be reused. -->
     <application
-        android:label="Splitz"
+        android:label="${appLabel}"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher"
         android:allowBackup="false"
@@ -90,9 +90,10 @@
             <action android:name="zeconnect.action.PAIR"/>
         </intent>
         <!-- Lets getLaunchIntentForPackage see each wallet in
-             wallet_handoff.dart's walletRegistry, to bring the paired one to
+             wallet_handoff.dart's walletRegistry, and its testWallet, to bring the paired one to
              the front while a request waits (MainActivity.launchWallet). -->
         <package android:name="com.keplr.vizor"/>
+        <package android:name="io.github.zeconnect.testwallet"/>
         <intent>
             <action android:name="android.intent.action.PROCESS_TEXT"/>
             <data android:mimeType="text/plain"/>

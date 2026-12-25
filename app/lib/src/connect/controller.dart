@@ -388,6 +388,11 @@ const regtestRefusedWords =
     'This wallet is on a test network (regtest). Pair a wallet on Zcash '
     'mainnet or testnet.';
 
+/// Shown when a testnet build refuses a wallet on any other network.
+const testnetOnlyWords =
+    'This is the testnet version of Splitz, for test coins only. Pair a '
+    'wallet that is on Zcash testnet.';
+
 /// Shown when a payee's address is not a Unified Address with an Orchard
 /// receiver (§8.6 `payable`): since NU8, ZIP 219 forbids paying Sapling from
 /// any other pool.
@@ -453,6 +458,7 @@ class ConnectController extends ChangeNotifier {
     int Function()? clock,
     this.pollEvery = const Duration(seconds: 2),
     this.allowRegtest = true,
+    this.onlyNetwork,
     WalletHandoff? handoff,
   })  : handoff = handoff ?? WalletHandoff(platform: HandoffPlatform.none),
         offerRoute = offerRoute ?? route,
@@ -474,6 +480,19 @@ class ConnectController extends ChangeNotifier {
   /// passes false: regtest is a development network (CONNECT §6.1), and a
   /// wallet declaring it is refused before any code is shown.
   final bool allowRegtest;
+
+  /// The one network a wallet may be on, or null for any that [allowRegtest]
+  /// admits. A testnet build passes testnet, so it never asks a wallet for
+  /// real money.
+  final Network? onlyNetwork;
+
+  /// Why a wallet on [n] may not pair with this build, or null when it may.
+  String? _networkRefusal(Network n) {
+    if (onlyNetwork != null && n != onlyNetwork) return testnetOnlyWords;
+    if (!allowRegtest && n == Network.regtest) return regtestRefusedWords;
+    return null;
+  }
+
   final SessionStore store;
 
   /// Opens a wallet on this device: hands it an offer ([OpenInWallet]) or
@@ -718,10 +737,9 @@ class ConnectController extends ChangeNotifier {
       if (st != null) {
         final s = Session.fromBytes(SessionBytes(bytes: st.session));
         final info = s.info();
-        if (!info.revoked &&
-            !allowRegtest &&
-            info.wallet.network == Network.regtest) {
-          error = regtestRefusedWords;
+        final refusal = _networkRefusal(info.wallet.network);
+        if (!info.revoked && refusal != null) {
+          error = refusal;
         } else if (info.revoked) {
           _revokeLeft = st.outbox;
         } else {
@@ -1107,10 +1125,11 @@ class ConnectController extends ChangeNotifier {
     // Best effort: the pairing lives in memory, so a failed delete is not
     // retried; the directory drops the frame after its retention.
     unawaited(_mailbox.delete(id).catchError((Object _) {}));
-    if (!allowRegtest && paired.wallet.network == Network.regtest) {
+    final refusal = _networkRefusal(paired.wallet.network);
+    if (refusal != null) {
       // Message 2 is never sent, so the wallet never completes the pairing.
       _reset();
-      error = regtestRefusedWords;
+      error = refusal;
       notifyListeners();
       return;
     }

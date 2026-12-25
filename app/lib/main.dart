@@ -15,6 +15,7 @@ import 'src/bills/keychain_secrets.dart';
 import 'src/bills/left_behind.dart';
 import 'src/bills/prices.dart';
 import 'src/bills/sealed_storage.dart';
+import 'src/build_network.dart';
 import 'src/connect/controller.dart';
 import 'src/connect/mailbox.dart';
 import 'src/connect/native.dart';
@@ -198,6 +199,7 @@ ConnectController buildController() {
   return ConnectController(
     route: mailbox,
     allowRegtest: kDebugMode,
+    onlyNetwork: testnetBuild ? Network.test : null,
     offerRoute: chooseOfferRoute(
       relay: const String.fromEnvironment('SPLITZ_OFFER_RELAY'),
       ohttpRelay: const String.fromEnvironment('SPLITZ_OFFER_OHTTP_RELAY'),
@@ -231,11 +233,6 @@ LivePrices buildPrices() => LivePrices(
   ),
 );
 
-/// The network an address is checked against while no wallet is paired
-/// (BillBook.network): mainnet in a release build, testnet in a debug build.
-Network payNetwork({required bool debug}) =>
-    debug ? Network.test : Network.main;
-
 /// [support]/bills, kept out of device backups ([excludedFromBackup]). The
 /// files are sealed under a this-device-only key, so a backup could not open
 /// them, but their names carry bill ids, transaction ids and swap
@@ -267,7 +264,7 @@ Future<BillBook> buildBillBook({LivePrices? prices}) async {
     storage: SealedBillStorage(FileBillStorage(dir), secrets),
     secrets: secrets,
     prices: prices,
-    network: payNetwork(debug: kDebugMode),
+    network: payNetwork(debug: kDebugMode, testnet: testnetBuild),
     relay: chooseBillRelay(
       defined: const String.fromEnvironment('SPLITZ_BILL_RELAY'),
       client: route,
@@ -328,6 +325,14 @@ Future<void> main() async {
   await start(controller, book);
 }
 
+/// Marks every screen of a testnet build, dialogs included.
+Widget testnetMark(BuildContext context, Widget? child) => Banner(
+      message: 'TESTNET',
+      location: BannerLocation.topEnd,
+      color: const Color(0xFF8A4B00),
+      child: child ?? const SizedBox.shrink(),
+    );
+
 class SplitzApp extends StatelessWidget {
   const SplitzApp({super.key, required this.controller, required this.book});
   final ConnectController controller;
@@ -335,7 +340,8 @@ class SplitzApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => MaterialApp(
-        title: 'Splitz',
+        title: testnetBuild ? 'Splitz Testnet' : 'Splitz',
+        builder: testnetBuild ? testnetMark : null,
         theme: splitzLight(),
         darkTheme: splitzDark(),
         home: Home(

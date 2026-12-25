@@ -58,7 +58,7 @@ void main() {
   tearDownAll(() => server.kill());
 
   ConnectController controller(SessionStore store,
-          {FaultMailbox? client, bool allowRegtest = true}) =>
+          {FaultMailbox? client, bool allowRegtest = true, Network? onlyNetwork}) =>
       ConnectController(
         route: server.route,
         store: store,
@@ -66,6 +66,7 @@ void main() {
         clock: () => now,
         pollEvery: const Duration(hours: 1),
         allowRegtest: allowRegtest,
+        onlyNetwork: onlyNetwork,
       );
 
   /// Plays the wallet up to message 1, so the app's next poll reads it.
@@ -114,6 +115,56 @@ void main() {
       expect(dbg.phase, Phase.paired);
       expect(dbg.error, isNull);
       dbg.dispose();
+    });
+  });
+
+  group('a testnet build', () {
+    for (final network in [Network.main, Network.regtest]) {
+      test('refuses a wallet on ${network.name} before any code, and stores nothing', () async {
+        final store = MemorySessionStore();
+        // allowRegtest true, as in a debug build: onlyNetwork decides alone.
+        final c = controller(store, onlyNetwork: Network.test);
+        await c.startPairing();
+        final w = TestWallet(multi: true, now: () => now, network: network);
+        await expectLater(w.pair(c.offerText!, () => c.poll()), throwsA(anything));
+        expect(c.phase, Phase.unpaired);
+        expect(c.error, testnetOnlyWords);
+        expect(c.confirmationCode, isNull);
+        expect(c.wallet, isNull);
+        expect(store.bytes, isNull);
+        c.dispose();
+      });
+
+      test('does not restore a pairing with a wallet on ${network.name}', () async {
+        final store = MemorySessionStore();
+        final any = controller(store);
+        await any.startPairing();
+        final w = TestWallet(multi: true, now: () => now, network: network);
+        await w.pair(any.offerText!, () => any.poll());
+        await any.confirmCodes();
+        any.dispose();
+        final c = controller(store, allowRegtest: false, onlyNetwork: Network.test);
+        await c.open();
+        expect(c.phase, Phase.unpaired);
+        expect(c.error, testnetOnlyWords);
+        c.dispose();
+      });
+    }
+
+    test('pairs a wallet on testnet and restores the pairing', () async {
+      final store = MemorySessionStore();
+      final c = controller(store, allowRegtest: false, onlyNetwork: Network.test);
+      await c.startPairing();
+      final w = TestWallet(multi: true, now: () => now, network: Network.test);
+      await w.pair(c.offerText!, () => c.poll());
+      await c.confirmCodes();
+      expect(c.phase, Phase.paired);
+      c.dispose();
+      final again = controller(store, allowRegtest: false, onlyNetwork: Network.test);
+      await again.open();
+      expect(again.phase, Phase.paired);
+      expect(again.error, isNull);
+      again.dispose();
     });
   });
 
