@@ -105,6 +105,35 @@ impl SplitsRelay for Shifted {
                 .fetch_from(channel, (from as i64 + s).max(0) as u64),
         }
     }
+    fn fetch_pages(
+        &self,
+        channel: &str,
+        from: u64,
+        take: &mut dyn FnMut(Vec<String>) -> Result<bool>,
+    ) -> Result<()> {
+        self.inner.fetch_pages(channel, from, take)
+    }
+}
+
+/// A relay whose pages leave out the first blob asked for.
+#[derive(Default)]
+struct PagesSkipOne(splitz_host::InMemorySplitsRelay);
+
+impl SplitsRelay for PagesSkipOne {
+    fn push(&self, channel: &str, blobs: &[String]) -> Result<()> {
+        self.0.push(channel, blobs)
+    }
+    fn fetch(&self, channel: &str) -> Result<Vec<String>> {
+        self.0.fetch(channel)
+    }
+    fn fetch_pages(
+        &self,
+        channel: &str,
+        from: u64,
+        take: &mut dyn FnMut(Vec<String>) -> Result<bool>,
+    ) -> Result<()> {
+        self.0.fetch_pages(channel, from + 1, take)
+    }
 }
 
 /// A price source that invents a figure for anything.
@@ -141,6 +170,10 @@ fn each_rule_names_the_implementation_that_breaks_it() {
             "shift {shift:?}"
         );
     }
+    assert_eq!(
+        rules(check_splits_relay(&PagesSkipOne::default(), "a")),
+        ["fetch_pages answers what fetch does, from that index on, in order"]
+    );
     assert_eq!(
         rules(check_zec_prices(&Invents, "USD")),
         [

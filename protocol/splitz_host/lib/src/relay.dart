@@ -37,15 +37,12 @@ abstract interface class SplitsRelay {
   /// those, so a pull reads only what arrived since the last ([SyncCursors]);
   /// one without reads the whole channel and drops the first [from].
   Future<List<String>> fetchFrom(String channel, int from);
-}
 
-/// A [SplitsRelay] that answers a channel in parts, so a reader holds one
-/// part at a time however much the relay answers. [SplitsSync.pull] reads a
-/// relay this way when it can.
-abstract interface class PagedSplitsRelay implements SplitsRelay {
-  /// What [fetchFrom] answers, in order, one page after another. A page is
-  /// fetched once the one before it has been taken; cancelling fetches no
-  /// more.
+  /// What [fetchFrom] answers, in order, one page after another, so a reader
+  /// holds one page at a time however much the relay answers
+  /// ([SplitsSync.pull]). A page is fetched once the one before it has been
+  /// taken; cancelling fetches no more. A relay with no pages of its own
+  /// answers one, [fetch]'s when [from] is 0.
   Stream<List<String>> fetchPages(String channel, int from);
 }
 
@@ -101,6 +98,10 @@ class UnconfiguredSplitsRelay implements SplitsRelay {
   @override
   Future<List<String>> fetchFrom(String channel, int from) async =>
       throw const SplitsRelayException(reason, isTransient: false);
+
+  @override
+  Stream<List<String>> fetchPages(String channel, int from) =>
+      Stream.fromFuture(fetchFrom(channel, from));
 }
 
 /// A relay that keeps blobs in memory.
@@ -123,6 +124,10 @@ class InMemorySplitsRelay implements SplitsRelay {
   @override
   Future<List<String>> fetchFrom(String channel, int from) async =>
       List.unmodifiable((_channels[channel] ?? const <String>{}).skip(from));
+
+  @override
+  Stream<List<String>> fetchPages(String channel, int from) =>
+      Stream.fromFuture(fetchFrom(channel, from));
 
   /// Drops [channel] whole, as a relay expires one nobody pushed to.
   void drop(String channel) => _channels.remove(channel);
@@ -157,7 +162,7 @@ typedef JsonGet = Future<String> Function(Uri url);
 /// same network route as the rest of the wallet. On a build that routes through
 /// Tor it goes over Tor and fails closed while Tor is starting or broken,
 /// instead of being the one path that quietly leaves in the clear.
-class HttpSplitsRelay implements PagedSplitsRelay {
+class HttpSplitsRelay implements SplitsRelay {
   /// [origin] is a scheme, a host and an optional path. A query or a fragment
   /// is refused: the channel is appended to the path, and an origin carrying
   /// either would address something else entirely.

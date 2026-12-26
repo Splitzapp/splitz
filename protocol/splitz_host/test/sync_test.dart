@@ -558,4 +558,8 @@ class _RefusingPush implements SplitsRelay {
   @override
   Future<List<String>> fetchFrom(String channel, int from) =>
       inner.fetchFrom(channel, from);
+
+  @override
+  Stream<List<String>> fetchPages(String channel, int from) =>
+      Stream.fromFuture(from == 0 ? fetch(channel) : fetchFrom(channel, from));
 }

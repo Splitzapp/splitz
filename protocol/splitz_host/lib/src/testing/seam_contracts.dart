@@ -234,6 +234,24 @@ Future<List<SeamFinding>> checkSplitsRelay(
       return null;
     },
   );
+  await _run(
+    out,
+    seam,
+    'fetchPages answers what fetch does, from that index on, in order',
+    () async {
+      final whole = await relay.fetch(channel);
+      for (var from = 0; from <= whole.length + 1; from++) {
+        final want = whole.skip(from).toList();
+        final got = [
+          await for (final page in relay.fetchPages(channel, from)) ...page,
+        ];
+        if (got.join('\n') != want.join('\n')) {
+          return 'from $from answered $got, fetch has $want';
+        }
+      }
+      return null;
+    },
+  );
   return out;
 }
 

@@ -3533,7 +3533,7 @@ Durable storage for this device's bills, **as raw entries**.
 
 ### 15.5 `SplitsRelay`
 
-**Operations.** `push`, `fetch`, `fetchFrom`.
+**Operations.** `push`, `fetch`, `fetchFrom`, `fetchPages`.
 
 A store of opaque blobs grouped into per-bill channels, for the participant who
 left before dessert and cannot be handed a code across the table.
@@ -3554,6 +3554,9 @@ left before dessert and cannot be handed a code across the table.
 - `fetchFrom(channel, n)` answers what `fetch` would, from its `n`th blob
   (0-based) on, and nothing when `n` is past the end; a relay with no index
   of its own reads the whole channel and drops the first `n`.
+- `fetchPages(channel, n)` answers what `fetchFrom` would, one page after
+  another in order, and fetches a page only once the one before it has been
+  taken; a relay with no pages of its own answers one.
 - `fetch` MUST answer with every blob the channel currently holds, across
   every page it is read in (below). The caller
   merges by entry id and §10.2's merge is idempotent, so returning blobs the
@@ -3615,7 +3618,7 @@ day since the channel was last read whole, each mean a read of the whole
 channel. Blobs that opened are not pushed again. With or without cursors, a
 host's sync opens each page before it asks for the next and keeps only the
 blobs that open under the bill's key, each once, with a count of the rest
-(`PagedSplitsRelay` / `fetch_pages`): a relay cannot make one that opens, so
+(`fetchPages` / `fetch_pages`): a relay cannot make one that opens, so
 what it answers beyond the bill's own entries takes one page of memory at
 most, whatever it answers. The cursors live only in memory, so the first sync
 after a start reads every channel whole. The relay clients beside the bindings

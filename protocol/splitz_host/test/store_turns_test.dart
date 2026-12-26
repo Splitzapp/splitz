@@ -41,6 +41,10 @@ class _HeldRelay implements SplitsRelay {
   @override
   Future<List<String>> fetchFrom(String channel, int from) async =>
       (await fetch(channel)).skip(from).toList();
+
+  @override
+  Stream<List<String>> fetchPages(String channel, int from) =>
+      Stream.fromFuture(from == 0 ? fetch(channel) : fetchFrom(channel, from));
 }
 
 void main() {

@@ -172,10 +172,8 @@ class SplitsSync {
     if (base != null) {
       final known = base;
       var first = true;
-      await for (var page in _pages(
-        channel,
-        known.count == 0 ? 0 : known.count - 1,
-      )) {
+      final from = known.count == 0 ? 0 : known.count - 1;
+      await for (var page in _relay.fetchPages(channel, from)) {
         if (first && known.count > 0) {
           if (page.isNotEmpty && page.first == known.last) {
             page = page.sublist(1);
@@ -198,7 +196,7 @@ class SplitsSync {
     }
     if (whole) {
       base = null;
-      await for (final page in _pages(channel, null)) {
+      await for (final page in _relay.fetchPages(channel, 0)) {
         await read.add(page);
       }
     }
@@ -258,19 +256,6 @@ class SplitsSync {
       tooNew: cursor.tooNew,
       channel: read.opened,
     );
-  }
-
-  /// [channel] from its [from]th blob, or whole when null: a page at a time
-  /// from a [PagedSplitsRelay], and as one page from any other.
-  Stream<List<String>> _pages(String channel, int? from) async* {
-    final relay = _relay;
-    if (relay is PagedSplitsRelay) {
-      yield* relay.fetchPages(channel, from ?? 0);
-    } else {
-      yield from == null
-          ? await relay.fetch(channel)
-          : await relay.fetchFrom(channel, from);
-    }
   }
 
   Future<String> _requireKey(String billId) async {

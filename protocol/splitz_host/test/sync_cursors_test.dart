@@ -38,6 +38,10 @@ class Watching implements SplitsRelay {
     read.add(got.length);
     return got;
   }
+
+  @override
+  Stream<List<String>> fetchPages(String channel, int from) =>
+      Stream.fromFuture(from == 0 ? fetch(channel) : fetchFrom(channel, from));
 }
 
 class Device {
@@ -501,4 +505,8 @@ class _WholeOnly implements SplitsRelay {
   @override
   Future<List<String>> fetchFrom(String channel, int from) async =>
       (await inner.fetch(channel)).skip(from).toList();
+
+  @override
+  Stream<List<String>> fetchPages(String channel, int from) =>
+      Stream.fromFuture(from == 0 ? fetch(channel) : fetchFrom(channel, from));
 }

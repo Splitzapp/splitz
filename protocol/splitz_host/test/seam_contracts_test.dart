@@ -46,6 +46,10 @@ class _Duplicates implements SplitsRelay {
   @override
   Future<List<String>> fetchFrom(String channel, int from) async =>
       (await fetch(channel)).skip(from).toList();
+
+  @override
+  Stream<List<String>> fetchPages(String channel, int from) =>
+      Stream.fromFuture(from == 0 ? fetch(channel) : fetchFrom(channel, from));
 }
 
 /// A price source that invents a figure for anything.
@@ -150,6 +154,12 @@ void main() {
       },
     );
 
+    test('a relay whose pages leave a blob out', () async {
+      expect(_rules(await checkSplitsRelay(_PagesSkipOne(), runId: 'a')), [
+        'fetchPages answers what fetch does, from that index on, in order',
+      ]);
+    });
+
     test('a relay that keeps a repeated push', () async {
       expect(_rules(await checkSplitsRelay(_Duplicates(), runId: 'a')), [
         'pushing a blob again changes nothing',
@@ -186,4 +196,15 @@ class _Shifted implements SplitsRelay {
     if (s == null) return inner.fetch(channel);
     return inner.fetchFrom(channel, (from + s).clamp(0, 1 << 20));
   }
+
+  @override
+  Stream<List<String>> fetchPages(String channel, int from) =>
+      inner.fetchPages(channel, from);
+}
+
+/// A relay whose pages leave out the first blob asked for.
+class _PagesSkipOne extends InMemorySplitsRelay {
+  @override
+  Stream<List<String>> fetchPages(String channel, int from) =>
+      super.fetchPages(channel, from + 1);
 }

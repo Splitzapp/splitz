@@ -72,6 +72,10 @@ class CountingRelay implements SplitsRelay {
     order.add('fetchFrom');
     return inner.fetchFrom(channel, from);
   }
+
+  @override
+  Stream<List<String>> fetchPages(String channel, int from) =>
+      Stream.fromFuture(from == 0 ? fetch(channel) : fetchFrom(channel, from));
 }
 
 /// Never consulted: the withdrawal is refused or looked up first.

@@ -232,6 +232,28 @@ pub fn check_splits_relay(relay: &dyn SplitsRelay, run_id: &str) -> Vec<SeamFind
             Ok(None)
         },
     );
+    run(
+        &mut out,
+        SEAM,
+        "fetch_pages answers what fetch does, from that index on, in order",
+        || {
+            let whole = relay.fetch(&channel)?;
+            for from in 0..=whole.len() as u64 + 1 {
+                let mut got = Vec::new();
+                relay.fetch_pages(&channel, from, &mut |page| {
+                    got.extend(page);
+                    Ok(true)
+                })?;
+                let want: Vec<String> = whole.iter().skip(from as usize).cloned().collect();
+                if got != want {
+                    return Ok(Some(format!(
+                        "from {from} answered {got:?}, fetch has {want:?}"
+                    )));
+                }
+            }
+            Ok(None)
+        },
+    );
     out
 }
 
