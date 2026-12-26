@@ -311,7 +311,7 @@ pub fn withholdings(
             continue;
         }
         let held = pending.entry(p.to.as_str()).or_insert(0);
-        *held = checked_add(*held, p.amount, code::AMOUNT_OVERFLOW)?;
+        *held = held.saturating_add(p.amount);
     }
 
     // What was paid to each creditor beyond this payer's own settlement to
@@ -334,9 +334,9 @@ pub fn withholdings(
     // pending. Netting can move a debt already paid onto a creditor no
     // settlement's covers name, and only this bound stops it being asked for
     // again. Negative when later expenses left more pending than is owed.
-    let mut room = checked_sum(own.values().copied(), code::AMOUNT_OVERFLOW)?
-        - checked_sum(pending.values().copied(), code::AMOUNT_OVERFLOW)?;
-    let beyond_paid = checked_sum(beyond.values().copied(), code::AMOUNT_OVERFLOW)?;
+    let mut room =
+        checked_sum(own.values().copied(), code::AMOUNT_OVERFLOW)? - in_flight(pending.values());
+    let beyond_paid = in_flight(beyond.values());
 
     // What every other payer has in flight to each payee, each record written
     // by its own payer, against what the plan still owes that payee. §6 plans
@@ -358,7 +358,7 @@ pub fn withholdings(
             }
         }
         let held = inbound.entry(p.to.as_str()).or_insert(0);
-        *held = checked_add(*held, p.amount, code::AMOUNT_OVERFLOW)?;
+        *held = held.saturating_add(p.amount);
     }
     let mut left: BTreeMap<&str, i64> = credit
         .iter()
@@ -386,7 +386,7 @@ pub fn withholdings(
             awaiting.push(Awaiting {
                 to: s.to.clone(),
                 owed: s.amount,
-                paid: checked_sum(held.values().copied(), code::AMOUNT_OVERFLOW)?,
+                paid: in_flight(held.values()),
                 paid_to: held.keys().map(|t| (*t).to_owned()).collect(),
                 others_paid: 0,
             });
@@ -420,6 +420,14 @@ pub fn withholdings(
         }
     }
     Ok(Withholdings { carried, awaiting })
+}
+
+/// The total of payment amounts, or `i64::MAX` when it is past it (§14.4).
+///
+/// For payment records only, whose amounts are never negative. A total at the
+/// bound covers any debt, so it withholds what the exact total would.
+fn in_flight<'a>(amounts: impl Iterator<Item = &'a i64>) -> i64 {
+    amounts.fold(0, |sum, a| sum.saturating_add(*a))
 }
 
 /// The memo a request carries to every output that takes one (§8.5): the

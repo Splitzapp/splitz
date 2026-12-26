@@ -98,7 +98,9 @@ rather than converted.
 Every amount MUST be representable in a signed 64-bit integer, and so MUST
 every total, sum and intermediate product formed from amounts. An operation
 whose result would exceed that range MUST be refused with `amount_overflow`, or
-with the narrower code §3 and §7 name, and MUST NOT be allowed to wrap.
+with the narrower code §3 and §7 name, and MUST NOT be allowed to wrap. The
+one exception is §14.4's total of unconfirmed payments, which stops at the
+bound.
 
 **One expense MUST carry at most `92233720368` minor units in magnitude**,
 refused with `amount_too_large`. The check comes after the rest of the
@@ -3037,6 +3039,12 @@ paid is still in the plan §6 produces.
   debt reports what others have in flight to the payee (`othersPaid` /
   `others_paid`), and the payee releases it by withdrawing a record of money
   that never came (§10.8).
+- **A total of payment records past 2^63 − 1 counts as 2^63 − 1**, here and
+  nowhere else, rather than being refused with `amount_overflow` (§2.2).
+  §10.3 bounds what one author records between one pair, not what several
+  payers record to one payee, so a refusal would let two records make the
+  bill unreadable for everyone else on it. A total at the bound covers any
+  debt a plan can hold, so it withholds exactly what the larger one would.
 - Where the amount pending is **less** than the debt, the **whole** debt is
   withheld rather than the remainder. Requesting the remainder overpays by the
   pending amount if that payment lands.

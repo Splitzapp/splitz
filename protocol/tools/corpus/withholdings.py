@@ -205,6 +205,27 @@ def cases():
          [settle("cai", "ana", 4500)],
          bill(THREE, payments=[pay("p1", "ben", "ana", 4500)]), "cai")
 
+    # Section 14.4. A total of payment records stops at 2^63 - 1. Two payers'
+    # records sum past it: the debt waits, and nothing refuses the bill.
+    top = 2**63 - 1
+    dee = who("dee", "u1dee")
+    case("other_payers_records_past_the_bound_hold_the_debt",
+         [settle("cai", "ana", 4500)],
+         bill(THREE + [dee], [pay("p1", "ben", "ana", top - 1),
+                              pay("p2", "dee", "ana", top - 1)]), "cai")
+    case("and_one_past_the_bound_by_one",
+         [settle("cai", "ana", 4500)],
+         bill(THREE + [dee], [pay("p1", "ben", "ana", top),
+                              pay("p2", "dee", "ana", 1)]), "cai")
+    case("and_a_debt_to_somebody_else_is_still_carried",
+         [settle("cai", "ana", 4500), settle("cai", "ben", 1000)],
+         bill(THREE + [dee], [pay("p1", "ben", "ana", top),
+                              pay("p2", "dee", "ana", top)]), "cai")
+    case("the_payers_own_records_past_the_bound_hold_what_they_paid",
+         [settle("cai", "ana", 4500), settle("cai", "ben", 1000)],
+         bill(THREE + [dee], [pay("p1", "cai", "ana", top),
+                              pay("p2", "cai", "dee", top)]), "cai")
+
     # Section 8.4 still applies downstream: a carried settlement may name a
     # participant with no address.
     case("a_carried_settlement_may_still_be_unpayable",

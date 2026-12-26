@@ -3044,6 +3044,11 @@ def delta_for(entries, they_have):
     return {"state": "square", "uri": uri, "entryCount": len(missing)}
 
 
+def _in_flight(amounts):
+    """Section 14.4. A total of payment records stops at 2^63 - 1."""
+    return min(sum(amounts), 2**63 - 1)
+
+
 def withholdings(plan, bill, payer, recorded_by=None):
     """Splits `payer`'s settlements into what a request may carry and what
     section 14.4 holds back.
@@ -3063,7 +3068,7 @@ def withholdings(plan, bill, payer, recorded_by=None):
             continue
         if recorded_by is not None and recorded_by.get(p["id"]) != payer:
             continue
-        pending[p["to"]] = _in_range(pending.get(p["to"], 0) + p["amount"])
+        pending[p["to"]] = _in_flight([pending.get(p["to"], 0), p["amount"]])
 
     # What was paid to each creditor beyond this payer's own settlement to
     # them. A payment is that settlement's first; only the rest can be a debt
@@ -3078,7 +3083,7 @@ def withholdings(plan, bill, payer, recorded_by=None):
     # pending. Netting can move a debt already paid onto a creditor no
     # settlement's covers name, and only this bound stops it being asked for
     # again. Negative when later expenses left more pending than is owed.
-    room = _checked_sum(own.values()) - _checked_sum(pending.values())
+    room = _checked_sum(own.values()) - _in_flight(pending.values())
     beyond_to = _by_id(beyond)
 
     # What every other payer has in flight to each payee, each record
@@ -3095,7 +3100,7 @@ def withholdings(plan, bill, payer, recorded_by=None):
             continue
         if recorded_by is not None and recorded_by.get(p["id"]) != p["from"]:
             continue
-        inbound[p["to"]] = _in_range(inbound.get(p["to"], 0) + p["amount"])
+        inbound[p["to"]] = _in_flight([inbound.get(p["to"], 0), p["amount"]])
     left = {t: credit.get(t, 0) - inbound.get(t, 0) for t in credit}
 
     carried, awaiting = [], []
@@ -3115,14 +3120,14 @@ def withholdings(plan, bill, payer, recorded_by=None):
             # netting rerouted the debt: the payment to confirm, or to take
             # back, is theirs.
             awaiting.append({"to": s["to"], "owed": s["amount"],
-                             "paid": _checked_sum([held[t] for t in paid_to]),
+                             "paid": _in_flight([held[t] for t in paid_to]),
                              "paidTo": paid_to, "othersPaid": 0})
         elif s["amount"] > room:
             # Only money paid beyond some settlement can leave too little
             # room: what was paid within one is that settlement's, and it is
             # held above.
             awaiting.append({"to": s["to"], "owed": s["amount"],
-                             "paid": _checked_sum([beyond[t] for t in beyond_to]),
+                             "paid": _in_flight([beyond[t] for t in beyond_to]),
                              "paidTo": beyond_to, "othersPaid": 0})
         elif s["amount"] > left.get(s["to"], 0):
             # Other payers' records to this payee cover what the plan still

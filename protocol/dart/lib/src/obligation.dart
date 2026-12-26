@@ -280,7 +280,7 @@ Withholdings withholdings(
     // A record somebody else wrote is their word, not a payment this payer
     // has in flight.
     if (recordedBy != null && recordedBy[p.id] != payer) continue;
-    pending[p.to] = checkedAdd(pending[p.to] ?? 0, p.amount);
+    pending[p.to] = _inFlight(pending[p.to] ?? 0, p.amount);
   }
 
   // What was paid to each creditor beyond this payer's own settlement to
@@ -299,8 +299,8 @@ Withholdings withholdings(
   // pending. Netting can move a debt already paid onto a creditor no
   // settlement's covers name, and only this bound stops it being asked for
   // again. Negative when later expenses left more pending than is owed.
-  var room =
-      checkedSum([for (final s in mine) s.amount]) - checkedSum(pending.values);
+  var room = checkedSum([for (final s in mine) s.amount]) -
+      pending.values.fold<int>(0, _inFlight);
   final beyondTo = sortedUtf8(beyond.keys);
 
   // What every other payer has in flight to each payee, each record written
@@ -315,7 +315,7 @@ Withholdings withholdings(
   for (final p in bill.payments) {
     if (p.from == payer || bill.confirmedPayments.contains(p.id)) continue;
     if (recordedBy != null && recordedBy[p.id] != p.from) continue;
-    inbound[p.to] = checkedAdd(inbound[p.to] ?? 0, p.amount);
+    inbound[p.to] = _inFlight(inbound[p.to] ?? 0, p.amount);
   }
   final left = <String, int>{
     for (final MapEntry(:key, :value) in credit.entries)
@@ -336,12 +336,12 @@ Withholdings withholdings(
     final paidTo = sortedUtf8(held.keys);
     if (paidTo.isNotEmpty) {
       awaiting.add(Awaiting(s.to, s.amount,
-          checkedSum([for (final t in paidTo) held[t]!]), paidTo));
+          paidTo.map((t) => held[t]!).fold<int>(0, _inFlight), paidTo));
     } else if (s.amount > room) {
       // Only money paid beyond some settlement can leave too little room:
       // what was paid within one is that settlement's, and it is held above.
       awaiting.add(Awaiting(s.to, s.amount,
-          checkedSum([for (final t in beyondTo) beyond[t]!]), beyondTo));
+          beyondTo.map((t) => beyond[t]!).fold<int>(0, _inFlight), beyondTo));
     } else if (s.amount > (left[s.to] ?? 0)) {
       // Other payers' records to this payee cover what the plan still owes
       // them: held until those are confirmed or withdrawn.
@@ -355,6 +355,12 @@ Withholdings withholdings(
   }
   return Withholdings(carried: carried, awaiting: awaiting);
 }
+
+/// [a] + [b], or [maxAmount] when the sum is past it (§14.4).
+///
+/// For payment records only, whose amounts are never negative. A total at the
+/// bound covers any debt, so it withholds what the exact total would.
+int _inFlight(int a, int b) => a > maxAmount - b ? maxAmount : a + b;
 
 /// The memo a request carries to every output that takes one (§8.5): the
 /// UTF-8 bytes of `splitz:` and the bill's id. The payee's wallet reads it

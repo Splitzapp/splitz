@@ -449,9 +449,9 @@ class Standing {
 }
 
 /// [bills] summed per currency, ordered by currency code so the same bills
-/// always read the same way (the bill list's order follows bill ids); sums
-/// are splitz_core `checkedSum`, refused with `amount_overflow` rather than
-/// wrapped.
+/// always read the same way (the bill list's order follows bill ids). A sum
+/// past `maxAmount` reads as `maxAmount`: the balances come from other
+/// people's records, and one bill's figures never hide the other bills.
 List<Standing> standings(List<BillView> bills) {
   final order = <String>[];
   final owed = <String, List<int>>{};
@@ -475,12 +475,16 @@ List<Standing> standings(List<BillView> bills) {
     for (final c in order)
       Standing(
         c,
-        protocol.checkedSum(owed[c]!),
-        protocol.checkedSum(owe[c]!),
+        owed[c]!.fold(0, _bounded),
+        owe[c]!.fold(0, _bounded),
         open[c]!,
       ),
   ];
 }
+
+/// [a] + [b] of two amounts that are not negative, at most `maxAmount`.
+int _bounded(int a, int b) =>
+    a > protocol.maxAmount - b ? protocol.maxAmount : a + b;
 
 /// One debt: [from] pays [to] [minor] units of the bill's currency (names,
 /// not ids).
