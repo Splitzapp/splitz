@@ -20,6 +20,7 @@ import '../src/bills/usdc_assets.dart' show caipShown;
 import 'payouts.dart' show swapAssetName;
 import 'bills.dart';
 import 'chrome.dart';
+import 'consent_button.dart';
 import 'logo.dart';
 import 'open_wallet.dart';
 
@@ -172,6 +173,12 @@ class _HomeState extends State<Home> {
                   ],
                 ),
                 const SizedBox(height: 20),
+                if (c.otherAppApproved)
+                  const NoticeCard(
+                    textKey: Key('otherAppApproved'),
+                    message: otherAppApprovedWords,
+                    error: true,
+                  ),
                 if (c.error != null)
                   NoticeCard(
                     textKey: const Key('error'),
@@ -356,8 +363,8 @@ class _HomeState extends State<Home> {
           const SizedBox(height: 16),
           if (!c.canConfirm)
             const Text('Sending to your wallet…', key: Key('msg2Pending')),
-          FilledButton(
-            key: const Key('codesMatch'),
+          ConsentButton(
+            buttonKey: const Key('codesMatch'),
             onPressed: c.canConfirm ? c.confirmCodes : null,
             child: const Text('The codes match'),
           ),
@@ -380,7 +387,9 @@ const handoffHintDelay = Duration(seconds: 5);
 /// to approve in [wallet], with the seconds left
 /// ([ConnectController.handoffSecondsLeft]), and can cancel. Time spent
 /// behind the wallet does not count: Android keeps Splitz's timers running
-/// there.
+/// there. Once a return for another app has arrived
+/// ([ConnectController.otherAppApproved]) both are shown at once, so an app
+/// that keeps bringing Splitz to the front does not hide them.
 class HandoffWaiting extends StatefulWidget {
   const HandoffWaiting({
     super.key,
@@ -422,7 +431,7 @@ class _HandoffWaitingState extends State<HandoffWaiting> {
 
   @override
   Widget build(BuildContext context) {
-    final hint = _waited >= handoffHintDelay;
+    final hint = _waited >= handoffHintDelay || widget.controller.otherAppApproved;
     final left = widget.controller.handoffSecondsLeft ?? 0;
     final clock = '${left ~/ 60}:${(left % 60).toString().padLeft(2, '0')}';
     return Column(
@@ -802,6 +811,14 @@ class _Welcome extends StatelessWidget {
                 ),
               ],
             ),
+            if (controller.otherAppApproved) ...[
+              const SizedBox(height: 20),
+              const NoticeCard(
+                textKey: Key('otherAppApproved'),
+                message: otherAppApprovedWords,
+                error: true,
+              ),
+            ],
             if (controller.error != null) ...[
               const SizedBox(height: 20),
               NoticeCard(

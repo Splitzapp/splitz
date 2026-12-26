@@ -261,24 +261,147 @@ void main() {
       await c.disconnect();
     });
 
-    test('a return from another pairing, or a forged one, ends it and says so', () async {
+    test('a return from another pairing, or a forged one, confirms nothing and ends nothing: it is '
+        'said once, and the wallet\'s own return still confirms', () async {
       final other = controller(MemorySessionStore());
       final foreign = (await handOver(other)).approve();
+      final forged = ReturnText('zeconnect1r:${'A' * 43}');
       for (final r in <WalletReturn>[
         ReturnText(foreign.retText),
         ReturnLinkOpened(foreign.link),
-        ReturnText('zeconnect1r:${'A' * 43}'),
+        forged,
+        const ReturnLinkOpened('$returnLink#x'),
       ]) {
         final store = MemorySessionStore();
         final c = controller(store);
         final w = await handOver(c);
-        await c.takeReturn(r);
-        expect(c.phase, Phase.unpaired, reason: '$r');
-        expect(c.error, otherAppApprovedWords);
-        expect(store.encoded, isNull);
-        expect(await w.nextEvent(), isA<EventRevoked>(), reason: 'the wallet forgets it');
+        var told = 0;
+        void count() => told++;
+        c.addListener(count);
+        for (var i = 0; i < 20; i++) {
+          await c.takeReturn(i.isEven ? r : forged);
+        }
+        c.removeListener(count);
+        expect(told, 1, reason: '$r: the screen is told once');
+        expect((c.phase, c.awaitingReturn), (Phase.confirming, true), reason: '$r');
+        expect((c.otherAppApproved, c.unaskedApproval), (true, false));
+        expect(store.encoded, isNull, reason: 'nothing is stored on it');
+        expect(await w.tryEvent(), isNull, reason: 'the wallet is not told the pairing ended');
+        await c.takeReturn(ReturnText(w.approve().retText));
+        expect(c.phase, Phase.paired);
+        expect(c.otherAppApproved, isFalse);
+        await c.requestPayment([const PaymentSpec(address: orchardUa2, amountZat: 5, label: null)]);
+        expect(await w.nextEvent(), isA<EventPaymentRequest>());
+        await c.disconnect();
       }
       await other.rejectCodes();
+    });
+
+    test('a forged return before the wallet has answered ends nothing either, and is said the same way', () async {
+      final c = controller(MemorySessionStore());
+      await c.startPairing();
+      final calls = platform();
+      expect(await c.handOffTo(signed), HandoffResult.opened);
+      await c.takeReturn(ReturnText('zeconnect1r:${'A' * 43}'));
+      expect((c.phase, c.otherAppApproved, c.unaskedApproval), (Phase.offering, true, false));
+      final offer = calls.lastWhere((m) => m.method == 'openAndroid').arguments['offer'] as String;
+      final w = TestWallet(multi: true, now: () => now, name: 'Linked', handoffReturn: true);
+      await w.pair(offer, () => c.poll());
+      await c.takeReturn(ReturnText(w.approve().retText));
+      expect((c.phase, c.otherAppApproved), (Phase.paired, false));
+      await c.disconnect();
+    });
+
+    test('after a forged return the pairing ends as before: at the offer\'s end, or by the person', () async {
+      final forged = ReturnText('zeconnect1r:${'A' * 43}');
+      for (final expires in [true, false]) {
+        final store = MemorySessionStore();
+        final c = controller(store);
+        final w = await handOver(c);
+        await c.takeReturn(forged);
+        if (expires) {
+          now += handoffApproveSeconds + 1;
+          await c.poll();
+          expect(c.error, handoffExpiredWords);
+        } else {
+          await c.rejectCodes();
+        }
+        expect(c.phase, Phase.unpaired, reason: 'expires: $expires');
+        expect(await w.nextEvent(), isA<EventRevoked>());
+        await c.takeReturn(ReturnText(w.approve().retText));
+        expect((c.phase, store.encoded), (Phase.unpaired, null), reason: 'its own return comes too late');
+        expect(c.otherAppApproved, isTrue, reason: 'the notice outlives the pairing');
+        c.dismissUnasked();
+        await c.startPairing();
+        expect(c.otherAppApproved, isFalse, reason: 'and not the next one');
+        c.cancelPairing();
+      }
+    });
+
+    testWidgets('a forged return shows a notice and Cancel at once, and one after another covers neither', (t) async {
+      HttpOverrides.global = null;
+      final c = controller(MemorySessionStore());
+      final w = (await t.runAsync(() => handOver(c)))!;
+      final book = BillBook(storage: InMemoryBillStorage(), secrets: InMemorySecretStore());
+      await t.runAsync(book.load);
+      await t.pumpWidget(MaterialApp(home: Home(controller: c, book: book, handoff: c.handoff)));
+      expect(find.byKey(const Key('handoffCancel')), findsNothing);
+      final forged = ReturnText('zeconnect1r:${'A' * 43}');
+      for (var i = 0; i < 5; i++) {
+        await c.takeReturn(forged);
+        // each brings Splitz to the front again
+        for (final s in [
+          AppLifecycleState.inactive,
+          AppLifecycleState.hidden,
+          AppLifecycleState.inactive,
+          AppLifecycleState.resumed,
+        ]) {
+          t.binding.handleAppLifecycleStateChanged(s);
+        }
+        await t.pump();
+        expect(find.text(otherAppApprovedWords), findsOneWidget);
+        expect(find.byType(AlertDialog), findsNothing);
+        expect(find.byKey(const Key('handoffCancel')).hitTestable(), findsOneWidget);
+      }
+      await t.tap(find.byKey(const Key('handoffCancel')));
+      for (var i = 0; i < 100 && c.phase != Phase.unpaired; i++) {
+        await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+        await t.pump();
+      }
+      expect(c.phase, Phase.unpaired);
+      expect(await t.runAsync(w.nextEvent), isA<EventRevoked>());
+      expect(find.byKey(const Key('welcome')), findsOneWidget);
+      await t.scrollUntilVisible(find.text(otherAppApprovedWords), 100);
+      expect(find.text(otherAppApprovedWords), findsOneWidget, reason: 'still said once the pairing is over');
+      await t.pumpWidget(const SizedBox());
+      c.dispose();
+    });
+
+    test('the offer and its secret are forgotten once the pairing is confirmed, by return or by '
+        'code; a save that failed keeps the pairing whole', () async {
+      final byReturn = controller(MemorySessionStore());
+      final w = await handOver(byReturn);
+      expect(byReturn.offerText, startsWith('zeconnect1:'));
+      await byReturn.takeReturn(ReturnText(w.approve().retText));
+      expect((byReturn.phase, byReturn.offerText, byReturn.offerExpiry), (Phase.paired, null, null));
+      await byReturn.disconnect();
+
+      final store = _FailSaveStore()..fail = true;
+      final byCode = controller(store);
+      await byCode.startPairing();
+      final w2 = TestWallet(multi: true, now: () => now);
+      await w2.pair(byCode.offerText!, () => byCode.poll());
+      await expectLater(byCode.confirmCodes(), throwsA(anything));
+      expect(byCode.phase, Phase.confirming);
+      store.fail = false;
+      await byCode.confirmCodes();
+      expect((byCode.phase, byCode.offerText, byCode.offerExpiry), (Phase.paired, null, null));
+      await byCode.poll();
+      expect(byCode.error, isNull);
+      await byCode.disconnect();
+      await byCode.startPairing();
+      expect(byCode.offerText, startsWith('zeconnect1:'), reason: 'a later pairing has its own');
+      byCode.cancelPairing();
     });
 
     test('not approved within the time: poll ends it, and a late return is refused', () async {

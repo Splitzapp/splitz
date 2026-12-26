@@ -680,6 +680,12 @@ class _SettleScreenState extends State<SettleScreen> with BillActions {
               key: Key('confirmConcern$i-$j'),
               style: TextStyle(color: error),
             ),
+          if (book.sharedReferenceWords(v, line) case final words?)
+            Text(
+              words,
+              key: Key('confirmShared$i'),
+              style: TextStyle(color: error),
+            ),
           if (!cash &&
               !swap &&
               !vouching &&
@@ -791,7 +797,7 @@ class _SettleScreenState extends State<SettleScreen> with BillActions {
       SwapSend(answer: WalletAnswer.builtUnsent) =>
         'Your wallet built the '
             'deposit for this swap and has not sent it. It may still go.',
-      _ when book.swapSendClearable(v.id) =>
+      _ when book.pairingUnread(v.id) || book.swapSendClearable(v.id) =>
         'Waiting for your wallet to answer the swap'
             '${s.code == null ? '' : ' (code ${s.code})'}.',
       _ => pendingWords(
@@ -802,6 +808,12 @@ class _SettleScreenState extends State<SettleScreen> with BillActions {
     };
     return [
       NoticeCard(textKey: const Key('swapHeld'), message: heard ?? words),
+      if (book.pairingUnread(v.id))
+        NoticeCard(
+          textKey: const Key('swapHeldUnread'),
+          message: pairingUnreadWords(widget.controller),
+          error: widget.controller.opened,
+        ),
       if (s != null && s.quote.shortBy != null)
         Note(quoteWords(s.quote), textKey: const Key('swapHeldShort')),
       if (s?.requestId != null) OpenWalletButton(controller: widget.controller),

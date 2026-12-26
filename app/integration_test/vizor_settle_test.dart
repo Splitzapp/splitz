@@ -23,7 +23,7 @@ import 'package:splitz_app/src/connect/controller.dart';
 
 import '../test/fake_prices.dart';
 import 'bill_settle_test.dart' show openOwingBill;
-import 'pair_settle_test.dart' show pumpUntil, tapShown, textOf, waitForMailbox;
+import 'pair_settle_test.dart' show pumpUntil, tapShown, tapWhenEnabled, textOf, waitForMailbox;
 
 const coord = String.fromEnvironment('ZC_COORD');
 const payeeA = String.fromEnvironment('ZC_PAYEE_A');
@@ -72,7 +72,7 @@ void main() {
       await t.pump(const Duration(milliseconds: 100));
     }
     expect(find.byKey(const Key('msg2Pending')), findsNothing);
-    await t.tap(find.byKey(const Key('codesMatch')));
+    await tapWhenEnabled(t, find.byKey(const Key('codesMatch')));
     await pumpUntil(t, find.byKey(const Key('walletName')), seconds: 120);
 
     final id = await openOwingBill(t, book, bob: payeeA, cat: payeeB);

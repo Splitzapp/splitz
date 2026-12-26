@@ -347,10 +347,11 @@ const accessAddressBit = 1 << 0;
 /// to be approved there (§2.2); the offer expires with it.
 const handoffApproveSeconds = 120;
 
-/// Shown when a wallet's return does not match this pairing (§2.2).
+/// Shown when a return arrives that does not match the pairing of §2.2 in
+/// progress ([ConnectController.otherAppApproved]).
 const otherAppApprovedWords =
-    'The wallet approved a different app, not this one. Remove that '
-    'connection in the wallet, then connect again.';
+    'An approval arrived for a different app, not for this connection. If '
+    'you just approved another connection, remove it in that wallet.';
 
 /// Shown when a wallet's return arrives that answers no pairing of this app
 /// (§2.2): another app handed the wallet an offer under this app's name, or
@@ -518,6 +519,12 @@ class ConnectController extends ChangeNotifier {
   /// not because no wallet is paired or nothing is pending.
   bool opened = false;
 
+  /// True once it is known which saved pairing this device holds, if any:
+  /// [restore] read the store, or a pairing made in this run took its place.
+  /// While false, a null [sessionId] does not mean that the pairing a request
+  /// went out over is gone.
+  bool pairingKnown = false;
+
   /// Set when [restore] starts; it reads the store once.
   Future<void>? _restoring;
 
@@ -591,6 +598,17 @@ class ConnectController extends ChangeNotifier {
   /// Set when a wallet approved a pairing this app is not waiting for, until
   /// [dismissUnasked]: the person is shown [unaskedApprovalWords].
   bool unaskedApproval = false;
+
+  /// Set when a return arrives that does not match the pairing of §2.2 in
+  /// progress, which goes on; until the next pairing starts or this one is
+  /// confirmed. The person is shown [otherAppApprovedWords].
+  bool otherAppApproved = false;
+
+  void _sayOtherApp() {
+    if (otherAppApproved) return;
+    otherAppApproved = true;
+    notifyListeners();
+  }
 
   void dismissUnasked() {
     unaskedApproval = false;
@@ -742,8 +760,10 @@ class ConnectController extends ChangeNotifier {
           error = refusal;
         } else if (info.revoked) {
           _revokeLeft = st.outbox;
+          pairingKnown = true;
         } else {
           _session = s;
+          pairingKnown = true;
           sessionId = st.sessionId;
           walletApp = st.app;
           _completedReturn = st.ret;
@@ -773,6 +793,8 @@ class ConnectController extends ChangeNotifier {
             }
           }
         }
+      } else {
+        pairingKnown = true;
       }
     } on ConnectErrorException catch (e) {
       error = describeConnectError(e);
@@ -911,6 +933,7 @@ class ConnectController extends ChangeNotifier {
       _revokeLeft = null;
       if (left != null) await _sendRevoke(left);
       error = null;
+      otherAppApproved = false;
       _offerHandedTo = null;
       p = AppPairing.create(offerRoute, appHello, _clock(), 300);
       final m0 = p.msg0();
@@ -1046,9 +1069,10 @@ class ConnectController extends ChangeNotifier {
     if (r != null) await takeReturn(r);
   }
 
-  /// A wallet's return (§2.2). While a pairing of §2.2 awaits one, a return
-  /// that does not match it ends it, and the person is told the wallet
-  /// approved a different app. Any other time a wallet approved a pairing
+  /// A wallet's return (§2.2). It confirms a pairing of §2.2 only when it
+  /// matches that pairing. Any app can send one, so another return changes
+  /// nothing while such a pairing is in progress, and the person is told of
+  /// it ([otherAppApproved]). Any other time a wallet approved a pairing
   /// this app is not waiting for, and the person is told that
   /// ([unaskedApproval]), unless the return repeats the one that completed
   /// this app's own pairing.
@@ -1058,6 +1082,7 @@ class ConnectController extends ChangeNotifier {
       final ret = returnTextOf(r);
       await restore(); // [_completedReturn] is saved with the pairing
       if (ret != null && ret != _completedReturn) {
+        if (phase == Phase.offering && handingOffTo != null) return _sayOtherApp();
         unaskedApproval = true;
         notifyListeners();
       }
@@ -1076,12 +1101,7 @@ class ConnectController extends ChangeNotifier {
     } on ConnectErrorException {
       ok = false;
     }
-    if (!ok) {
-      await rejectCodes();
-      error = otherAppApprovedWords;
-      notifyListeners();
-      return;
-    }
+    if (!ok) return _sayOtherApp();
     // Called from the platform, unawaited: a failed save is shown, and the
     // pairing waits on until the offer's expiry ends it.
     final completed = _completedReturn;
@@ -1229,10 +1249,15 @@ class ConnectController extends ChangeNotifier {
     } finally {
       _confirming = false;
     }
+    pairingKnown = true;
     sessionId = sid;
     walletApp = app;
     _offerHandedTo = null;
     _endHandoff();
+    // The offer carries the pairing's secret (CONNECT §2).
+    offerText = null;
+    offerExpiry = null;
+    otherAppApproved = false;
     _session = s;
     _returned = returned;
     _unconfirmed = null;

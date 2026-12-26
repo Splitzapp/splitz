@@ -178,6 +178,16 @@ enum PaidHow {
   String get method => name;
 }
 
+/// Why a held swap cannot be cleared or asked about before [c] has read the
+/// saved pairing ([ConnectController.pairingKnown]).
+String pairingUnreadWords(ConnectController? c) => c == null || !c.opened
+    ? 'Splitz has not read its saved wallet connection yet, so it cannot say '
+          'whether your wallet can still answer for this swap.'
+    : 'Splitz could not open its saved wallet connection, so your wallet may '
+          'still send this swap. Close Splitz and open it again. If that does '
+          'not help, connect your wallet again: this swap can then be cleared '
+          'here.';
+
 /// Ties a payment request to the send note it carries (§14.3): the
 /// zeconnect request id, and the note's [PendingSend.at] and
 /// [PendingSend.uri]; the pairing the request went out over
@@ -2708,19 +2718,31 @@ class BillBook extends ChangeNotifier {
   /// interrupted before its request was sealed, one the wallet said it
   /// broadcast without naming its deposit, one it named a transaction for
   /// and then said it never built or received, one sent over a pairing this
-  /// device no longer holds, or one sealed by a session state that was not
-  /// saved before the app stopped, which the current pairing never sent, or
-  /// one the wallet sent whose record the bill refuses. A
-  /// send waiting on the current pairing, or built and not sent on it, is
-  /// resolved only by the wallet's answer.
+  /// device no longer holds (not said while [pairingUnread]), or one sealed by
+  /// a session state that was not saved before the app stopped, which the
+  /// current pairing never sent, or one the wallet sent whose record the bill
+  /// refuses. A send waiting on the current pairing, or built and not sent on
+  /// it, is resolved only by the wallet's answer.
   bool swapSendClearable(String billId) {
     if (!_swapSends.containsKey(billId)) return false;
     final s = _swapSends[billId];
     if (s == null || s.requestId == null || s.refused != null) return true;
     if (_swapLost.contains(s.requestId)) return true;
+    if (pairingUnread(billId)) return false;
     final current = _connect?.sessionId;
     if (current == null || s.session != current) return true;
     return _connect?.sentRequest(bytesOfHex(s.requestId!)) == false;
+  }
+
+  /// Whether [billId]'s held swap send waits on the saved pairing being read
+  /// ([ConnectController.pairingKnown]): until then nothing here says whether
+  /// the pairing it went out over is gone or its wallet can still answer.
+  bool pairingUnread(String billId) {
+    final s = _swapSends[billId];
+    return s?.requestId != null &&
+        s?.refused == null &&
+        !_swapLost.contains(s?.requestId) &&
+        !(_connect?.pairingKnown ?? false);
   }
 
   /// Request ids no wallet answer can resolve: said broadcast without the
@@ -2737,6 +2759,7 @@ class BillBook extends ChangeNotifier {
     if (!_swapSends.containsKey(billId)) {
       throw const BillRefusal('No swap from this bill is waiting.');
     }
+    if (pairingUnread(billId)) throw BillRefusal(pairingUnreadWords(_connect));
     if (!swapSendClearable(billId)) {
       throw const BillRefusal('Your wallet can still answer for this swap. '
           'Wait for it, or ask it with "Check with wallet".');
@@ -2756,6 +2779,7 @@ class BillBook extends ChangeNotifier {
     if (s == null || s.requestId == null) {
       return 'This swap was not tied to a request the wallet can be asked about.';
     }
+    if (pairingUnread(billId)) return pairingUnreadWords(connect);
     if (s.session == null || s.session != connect.sessionId) {
       return 'This swap went out over an earlier pairing; that wallet cannot '
           'be asked about it from here.';
@@ -3962,6 +3986,41 @@ class BillBook extends ChangeNotifier {
   TxSeen? _seenNow(String txid, ConnectController connect) {
     final seen = _txSeen[splitz.txidKey(txid)];
     return seen != null && seen.session == connect.sessionId ? seen : null;
+  }
+
+  /// Said beside [line] when another payment on this device, confirmed or
+  /// not, names the transaction or swap its record names: one on another bill
+  /// of this device, or one to the same person on [v]. Null when none does. A
+  /// record on [v] to somebody else is not said: one settle-up pays everyone
+  /// on a bill in one transaction.
+  String? sharedReferenceWords(BillView v, PayeeLine line) {
+    final p = line.payment;
+    final ref = _namedBy(p);
+    if (ref == null) return null;
+    final here = v.payments.any((o) => o.id != p.id && o.to == p.to && _namedBy(o) == ref);
+    final elsewhere = [
+      for (final b in bills)
+        if (b.id != v.id && b.payments.any((o) => _namedBy(o) == ref))
+          '"${displayText(b.bill.name).isEmpty ? 'Bill' : displayText(b.bill.name)}"',
+    ];
+    if (!here && elsewhere.isEmpty) return null;
+    final where = [
+      if (here) 'this bill',
+      if (elsewhere.isNotEmpty)
+        '${elsewhere.length == 1 ? 'another bill' : 'other bills'}, ${_listed(elsewhere)}',
+    ].join(' and on ');
+    final what = p.method == swapMethod ? 'swap' : 'transaction';
+    return 'Another payment names this $what too: on $where. Confirm this '
+        'one only if the $what paid for it as well.';
+  }
+
+  /// The transaction or swap [p] names, as §14.7 compares it; null when it
+  /// names none, and for cash, whose reference no screen shows.
+  static String? _namedBy(protocol.PaymentRecord p) {
+    final ref = p.reference;
+    if (ref == null || p.method == PaidHow.cash.method) return null;
+    final key = splitz.txidKey(ref);
+    return key.isEmpty ? null : key;
   }
 
   /// What this device's wallet says of the transaction [line]'s record

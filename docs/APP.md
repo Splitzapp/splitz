@@ -225,11 +225,20 @@ pairing of §2.2 awaits one means a wallet approved a pairing this app did
 not ask for, or had stopped waiting for: a dialog over any screen says so
 and asks the person to remove it in that wallet (`unaskedApproval`). A
 return that starts the app is asked for once the saved pairing is read
-(`takeLaunchReturn`). The OS may deliver a return twice, so the text that
+(`takeLaunchReturn`). A return that does not match the pairing of §2.2 in
+progress never confirms it and does not end it: only the matching return, the
+offer's expiry, the person's Cancel, or a wallet that cannot be woken or
+reached does. The home screen says once, in a notice above the pairing, that
+an approval arrived for a different app (`otherAppApproved`), and from then on
+shows Cancel without its usual delay. The notice stays until this pairing is
+confirmed or another starts. The OS may deliver a return twice, so the text that
 completed the last such pairing is kept with the session
 (`StoredSession.ret`), and an exact repeat of it says nothing; after a
 disconnect it is known only until the app stops. Only such a wallet is sent the
 return link; any other is handed the offer shown and codes are compared.
+"The codes match" takes a tap only once it has been live, on an uncovered
+screen in front, for `ConsentButton.armsAfter`, so a tap aimed at a button
+that stood there before confirms nothing.
 On iOS the return link is `https://splitz.fyi/zeconnect/return`, a
 Universal Link the app claims (`applinks:splitz.fyi`) under the association
 `app/links/worker.mjs` serves; `ReturnLinks` passes it to Dart whole. iOS
@@ -445,7 +454,6 @@ Before the settle button, the bill screen shows, from `BillView`:
 - the rate the request is priced at (`rateText`);
 - that the rate is 5% or more from the live price, or that no live price
   was read (`rateFarFromLive`, `ratePercentOff`);
-- that the rate was set by somebody the request pays;
 - every recipient whose address was replaced (`replacedAddresses`);
 - every recipient the request cannot carry, with the reason
   (`BillView.unpayable`), who is left out of the request and still owed;
@@ -469,6 +477,13 @@ screen's text.
 
 **Not shown here:** a lower-preference payout (SPEC §14.8; the app renders no
 `via` choice).
+
+**Who set the rate.** Override of SPEC §14.2, "SHOULD warn a payer when
+whoever set the rate is somebody the request pays": the payer's review does
+not say it. It shows the rate, the ZEC it asks for, and the comparison with
+the live price or that none was read (`BillView.rateWarnings`), whoever set
+the rate. A payee is told when the payer set it (§8,
+`PaymentConcern.rateSetByPayer`).
 
 **Fee and proposal.** Overrides of SPEC §14.2, "The fee shown is a ceiling",
 and §14.6 (`checkProposal`): the app never sees a fee or the wallet's
@@ -759,6 +774,14 @@ and the screen says so instead — and SPEC §14.7's concerns
 `checkPayeeReview` against the screen's text for a payment to this device,
 one to somebody added by hand, and a cash record.
 
+A record that names a transaction or swap which a payment on another bill of
+this device names too, or another payment to the same person on this bill, says
+so before it can be confirmed, with the other bills' names
+(`BillBook.sharedReferenceWords`; ids compared by `txidKey`, confirmed
+payments included). It is a warning: one transaction can pay shares on two
+bills. A payment on the same bill to somebody else is not mentioned, because
+a settle-up pays everyone on a bill in one transaction.
+
 Confirming writes `confirmPayment` with `recipientConfirmed` (SPEC §10.5)
 carrying the record's digest as the screen showed it
 (`BillBook.confirmReceived`), as `confirmerFor` answers:
@@ -910,7 +933,9 @@ in ZEC or cash instead, and offers nothing else. With one it offers
    that was stored without its request id, or that will not read, reads as
    interrupted; the person clears it ("It was not sent", `clearSwapSend`)
    after checking the wallet. So may they a send over a pairing this device
-   no longer holds, one the wallet named a transaction for and then said it
+   no longer holds, once the saved pairing was read
+   (`ConnectController.pairingKnown`; before that, or when it cannot be read,
+   the screen says so and offers no clearing, `pairingUnread`), one the wallet named a transaction for and then said it
    never built or received, or one the wallet answered broadcast without
    naming its deposit: no answer can then resolve it. A send waiting on the
    current pairing, or built and not sent on it, is resolved only by the
