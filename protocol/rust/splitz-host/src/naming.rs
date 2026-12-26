@@ -138,26 +138,68 @@ pub fn display_names(bill: &Bill, creator_id: Option<&str>) -> BTreeMap<String, 
         .collect()
 }
 
-/// `text`, written by a peer, as a host shows it (§9.1): every character
-/// that breaks, reorders or hides text on screen removed — a control
-/// character (Unicode Cc: U+0000..=U+001F, U+007F..=U+009F), a line or
-/// paragraph separator (U+2028, U+2029), a bidirectional embedding, override
-/// or isolate (U+202A..=U+202E, U+2066..=U+2069), an invisible character
-/// (U+00AD, U+180E, U+200B, U+2060..=U+2064, U+FEFF, U+FFF9..=U+FFFB,
-/// U+E0000..=U+E007F). The set is zeconnect CONNECT §6.2 rule 8's, so a name
-/// shown here is one a wallet accepts as a payment label. Bidi marks
-/// (U+061C, U+200E, U+200F) and U+200C, U+200D are kept: right-to-left text,
-/// scripts and emoji sequences use them. A `str` holds no unpaired
+/// `text`, written by a peer, as a host shows it (§9.1): without the
+/// characters zeconnect CONNECT §6.2 rule 8 bars, which break, reorder or hide
+/// text on screen. A variation selector stays only directly after a character
+/// of its bases in what is shown. Text that is then blank, holding nothing
+/// that draws, is shown as none: the result is empty. So a name shown here,
+/// when it is not empty, is one a wallet accepts as a payment label. Bidi
+/// marks (U+061C, U+200E, U+200F) and U+200C, U+200D are kept: right-to-left
+/// text, scripts and emoji sequences use them. A `str` holds no unpaired
 /// surrogate, which the Dart host also removes.
 pub fn display_text(text: &str) -> String {
-    text.chars().filter(|&c| !hidden(c as u32)).collect()
+    let mut out = String::with_capacity(text.len());
+    let mut before = None;
+    let mut drawn = false;
+    for c in text.chars() {
+        let r = c as u32;
+        if hidden(r) || variation_selector(r) && !before.is_some_and(|b| varies(b, r)) {
+            continue;
+        }
+        out.push(c);
+        before = Some(r);
+        drawn = drawn || !blank(r);
+    }
+    if drawn {
+        out
+    } else {
+        String::new()
+    }
 }
 
+/// Barred wherever it stands (rule 8).
 fn hidden(r: u32) -> bool {
     matches!(r,
-        0x00..=0x1F | 0x7F..=0x9F | 0xAD | 0x180E | 0x200B | 0x2028..=0x2029
-        | 0x202A..=0x202E | 0x2060..=0x2064 | 0x2066..=0x2069 | 0xFEFF
-        | 0xFFF9..=0xFFFB | 0xE0000..=0xE007F)
+        0x00..=0x1F | 0x7F..=0x9F | 0xAD | 0x34F | 0x115F..=0x1160
+        | 0x17B4..=0x17B5 | 0x180E | 0x200B | 0x2028..=0x202E | 0x2060..=0x206F
+        | 0x3164 | 0xFEFF | 0xFFA0 | 0xFFF0..=0xFFFB | 0x1BCA0..=0x1BCA3
+        | 0x1D173..=0x1D17A | 0xE0000..=0xE00FF | 0xE01F0..=0xE0FFF)
+}
+
+fn variation_selector(r: u32) -> bool {
+    matches!(r, 0x180B..=0x180D | 0x180F | 0xFE00..=0xFE0F | 0xE0100..=0xE01EF)
+}
+
+/// Whether `base` is one of the bases rule 8 lists for `selector`.
+fn varies(base: u32, selector: u32) -> bool {
+    match selector {
+        0x180B..=0x180F => matches!(base, 0x1820..=0x18AA),
+        0xFE00..=0xFE0F => {
+            matches!(base, 0x23 | 0x2A | 0x30..=0x39 | 0xA9 | 0xAE)
+                || base >= 0x1000 && !blank(base) && !variation_selector(base)
+        }
+        _ => {
+            matches!(base, 0x3400..=0x4DBF | 0x4E00..=0x9FFF | 0xFA0E..=0xFA29 | 0x20000..=0x3FFFF)
+        }
+    }
+}
+
+/// Draws nothing by itself (rule 8): a space, the empty Braille pattern, a
+/// bidi mark or a joiner.
+fn blank(r: u32) -> bool {
+    matches!(r,
+        0x20 | 0xA0 | 0x61C | 0x1680 | 0x2000..=0x200A | 0x200C..=0x200F
+        | 0x202F | 0x205F | 0x2800 | 0x3000)
 }
 
 /// Every display name more than one participant answers to, in §2.3's order,

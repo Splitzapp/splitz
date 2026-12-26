@@ -436,7 +436,9 @@ def a_removal_case(rng: random.Random) -> dict:
 NAMES = ["Ana", "ANA", "\u0410na", "Ana\u202e", "Ana\n", "Ana\u0000", "",
          "\u202e\u2066", "Ana (organiser)", "Ana (\u2026aaaaaaaa)", "Ben",
          "Ana (ana-1111111111aaaaaaaa)", "organiser", "\u05e9\u05dc\u200f",
-         "Bo", "Bo (p)", "p"]
+         "Bo", "Bo (p)", "p", "Bo\ufe0f", "\u2764\ufe0f", "\u2764\ufe0f\ufe0f",
+         "\u8fbb\U000e0101", "\u1820\u180b", "\u3164", "\u2800 \u200d", " ",
+         "A\u034fna", "\U0001d173Ana", "Ana\U000e01f0"]
 IDS = ["ana-1111111111aaaaaaaa", "ana-2222222222aaaaaaaa", "organiser", "p",
        "P", "ben", "eve-3333333333bbbbbbbb", "Ana (organiser)", "x", "\u0430na"]
 

@@ -883,16 +883,30 @@ than the bill's is not a code, and is refused as `bill_bad_currency`.
 display `name`, the bill's `name`, an expense's or item's `description`, a
 payment's `note` and a rate's `source` are written by whoever wrote the entry.
 A host MUST show each with these characters removed (`displayText` /
-`display_text`): a control character (Unicode Cc: U+0000–U+001F,
-U+007F–U+009F), a line or paragraph separator (U+2028, U+2029), a
-bidirectional embedding, override or isolate (U+202A–U+202E, U+2066–U+2069),
-an invisible character (U+00AD, U+180E, U+200B, U+2060–U+2064, U+FEFF,
-U+FFF9–U+FFFB, U+E0000–U+E007F), and an unpaired surrogate where the
-platform's strings can hold one. Bidi marks (U+061C, U+200E, U+200F) and
-U+200C, U+200D are kept: right-to-left text, scripts and emoji sequences use
-them. An override drawn beside a figure reverses it — `91.00` reads `00.19`.
-The set is zeconnect CONNECT §6.2 rule 8's, so a name shown is one a wallet
-accepts as a payment label (§8.5).
+`display_text`):
+
+- a control character (Unicode Cc: U+0000–U+001F, U+007F–U+009F), a line or
+  paragraph separator (U+2028, U+2029), a bidirectional embedding, override
+  or isolate (U+202A–U+202E, U+2066–U+2069), and an unpaired surrogate where
+  the platform's strings can hold one;
+- an invisible character: U+00AD, U+034F, U+115F, U+1160, U+17B4, U+17B5,
+  U+180E, U+200B, U+2060–U+2065, U+206A–U+206F, U+3164, U+FEFF, U+FFA0,
+  U+FFF0–U+FFFB, U+1BCA0–U+1BCA3, U+1D173–U+1D17A, U+E0000–U+E00FF,
+  U+E01F0–U+E0FFF;
+- a variation selector, unless the character kept directly before it is one
+  of its bases: for U+180B–U+180D and U+180F, U+1820–U+18AA; for
+  U+FE00–U+FE0F, `#`, `*`, `0`–`9`, U+00A9, U+00AE and every character from
+  U+1000 on that is neither a variation selector nor in the list of the next
+  paragraph; for U+E0100–U+E01EF, U+3400–U+4DBF, U+4E00–U+9FFF,
+  U+FA0E–U+FA29 and U+20000–U+3FFFF.
+
+Text that is then **blank** is shown as empty text: it holds no character but
+U+0020, U+00A0, U+061C, U+1680, U+2000–U+200A, U+200C–U+200F, U+202F, U+205F,
+U+2800 and U+3000. In text that is not blank these are kept, the bidi marks
+(U+061C, U+200E, U+200F) and U+200C, U+200D among them: right-to-left text,
+scripts and emoji sequences use them. An override drawn beside a figure
+reverses it — `91.00` reads `00.19`. Both sets are zeconnect CONNECT §6.2
+rule 8's, so a name shown is one a wallet accepts as a payment label (§8.5).
 
 A display **`name`** is chosen by whoever joins, and two people can choose
 one a reader cannot tell apart, by accident or to pass as somebody already on

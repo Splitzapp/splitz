@@ -132,9 +132,9 @@ String unpaidWords(WalletAnswer a) => switch (a) {
 /// A payment's label for the wallet's approval screen (CONNECT §6.2 rule 8,
 /// SPEC §8.5): [name] as [displayText] shows it, which removes exactly the
 /// characters rule 8 bars, then cut to at most [maxLabelBytes] bytes of
-/// UTF-8 at a character boundary. Null when nothing is left.
+/// UTF-8 at a character boundary. Null when nothing that draws is left.
 String? paymentLabel(String name) {
-  final shown = _cutUtf8(displayText(name), maxLabelBytes);
+  final shown = displayText(_cutUtf8(displayText(name), maxLabelBytes));
   return shown.isEmpty ? null : shown;
 }
 
@@ -147,7 +147,7 @@ String? payeeLabel(protocol.Bill bill, String id, {String? creatorId}) {
   final shown = displayText(bill.displayNameOf(id, creatorId: creatorId));
   if (utf8.encode(shown).length <= maxLabelBytes) return paymentLabel(shown);
   final tail = ' (${BillNaming.shortId(id, length: 8)})';
-  return '${_cutUtf8(shown, maxLabelBytes - utf8.encode(tail).length)}$tail';
+  return paymentLabel('${_cutUtf8(shown, maxLabelBytes - utf8.encode(tail).length)}$tail');
 }
 
 /// [text] cut to at most [bytes] bytes of UTF-8, at a character boundary.

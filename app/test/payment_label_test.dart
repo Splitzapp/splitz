@@ -22,20 +22,21 @@ void main() {
       expect(paymentLabel('Bob${String.fromCharCode(c)}evil'), 'Bobevil',
           reason: 'U+${c.toRadixString(16)}');
     }
-    // neighbours that are not in the ranges stay
-    expect(paymentLabel('a\u2065b\u206Ac'), 'a\u2065b\u206Ac');
+    // the ignorable characters between and after them go too
+    expect(paymentLabel('a\u2065b\u206Ac'), 'abc');
   });
 
   test('a line or paragraph separator and every invisible character of rule 8 are removed', () {
     for (final c in [
       0x2028, 0x2029, 0xad, 0x180e, 0x200b, 0x2060, 0x2061, 0x2062, 0x2063, 0x2064, //
-      0xfeff, 0xfff9, 0xfffa, 0xfffb, 0xe0000, 0xe0041, 0xe007f,
+      0xfeff, 0xfff9, 0xfffa, 0xfffb, 0xe0000, 0xe0041, 0xe007f, 0xe0080, //
+      0x034f, 0x115f, 0x3164, 0xffa0, 0xfff0, 0x1bca0, 0x1d173, 0xfe0f, 0xe0100, 0xe01f0,
     ]) {
       expect(paymentLabel('Bob${String.fromCharCode(c)}evil'), 'Bobevil',
           reason: 'U+${c.toRadixString(16)}');
     }
     // the bidi marks and joiners rule 8 allows stay
-    for (final c in [0x061c, 0x200e, 0x200f, 0x200c, 0x200d, 0xe0080, 0xfffc]) {
+    for (final c in [0x061c, 0x200e, 0x200f, 0x200c, 0x200d, 0xfffc]) {
       final kept = 'Bob${String.fromCharCode(c)}evil';
       expect(paymentLabel(kept), kept, reason: 'U+${c.toRadixString(16)}');
     }
@@ -79,6 +80,19 @@ void main() {
   test('a name with nothing left is no label', () {
     expect(paymentLabel(''), isNull);
     expect(paymentLabel('\u202E\u0007'), isNull);
+    expect(paymentLabel('\u2800\u3164\u200d '), isNull);
+    // blank up to the cut: 96 spaces, then a letter that does not fit
+    expect(paymentLabel('${' ' * 96}A'), isNull);
+    expect(paymentLabel('${' ' * 95}A'), '${' ' * 95}A');
+  });
+
+  test('a variation selector stays with the emoji or ideograph it varies', () {
+    for (final n in ['Bo \u2764\ufe0f', '1\ufe0f\u20e3', '\u8fbb\u{E0101}']) {
+      expect(paymentLabel(n), n);
+    }
+    expect(paymentLabel('Bo\ufe0f'), 'Bo');
+    // the cut takes the selector and leaves its base
+    expect(paymentLabel('${'a' * 93}\u2764\ufe0f'), '${'a' * 93}\u2764');
   });
 
   group('payeeLabel', () {

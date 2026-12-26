@@ -141,39 +141,87 @@ extension BillNaming on splitz.Bill {
   }
 }
 
-/// [text], written by a peer, as a host shows it (§9.1): every character
-/// that breaks, reorders or hides text on screen removed — a control
-/// character (Unicode Cc: U+0000..U+001F, U+007F..U+009F), a line or
-/// paragraph separator (U+2028, U+2029), a bidirectional embedding,
-/// override or isolate (U+202A..U+202E, U+2066..U+2069), an invisible
-/// character (U+00AD, U+180E, U+200B, U+2060..U+2064, U+FEFF,
-/// U+FFF9..U+FFFB, U+E0000..U+E007F) — and every unpaired surrogate. The
-/// set is zeconnect CONNECT §6.2 rule 8's, so a name shown here is one a
-/// wallet accepts as a payment label. Bidi marks (U+061C, U+200E, U+200F)
-/// and U+200C, U+200D are kept: right-to-left text, scripts and emoji
-/// sequences use them.
+/// [text], written by a peer, as a host shows it (§9.1): without the
+/// characters zeconnect CONNECT §6.2 rule 8 bars, which break, reorder or hide
+/// text on screen, and without unpaired surrogates. A variation selector stays
+/// only directly after a character of its bases in what is shown. Text that
+/// is then blank, holding nothing that draws, is shown as none: the result is
+/// empty. So a name shown here, when it is not empty, is one a wallet accepts
+/// as a payment label. Bidi marks (U+061C, U+200E, U+200F) and U+200C, U+200D
+/// are kept: right-to-left text, scripts and emoji sequences use them.
 String displayText(String text) {
   final out = StringBuffer();
+  int? before;
+  var drawn = false;
   for (final r in text.runes) {
-    if (!_hidden(r)) out.writeCharCode(r);
+    if (_hidden(r)) continue;
+    if (_variationSelector(r) && !(before != null && _varies(before, r)))
+      continue;
+    out.writeCharCode(r);
+    before = r;
+    drawn = drawn || !_blank(r);
   }
-  return out.toString();
+  return drawn ? out.toString() : '';
 }
 
+/// Barred wherever it stands (rule 8), or an unpaired surrogate.
 bool _hidden(int r) =>
     r <= 0x1F ||
     (r >= 0x7F && r <= 0x9F) ||
     r == 0xAD ||
+    r == 0x34F ||
+    (r >= 0x115F && r <= 0x1160) ||
+    (r >= 0x17B4 && r <= 0x17B5) ||
     r == 0x180E ||
     r == 0x200B ||
-    (r >= 0x2028 && r <= 0x2029) ||
-    (r >= 0x202A && r <= 0x202E) ||
-    (r >= 0x2060 && r <= 0x2064) ||
-    (r >= 0x2066 && r <= 0x2069) ||
+    (r >= 0x2028 && r <= 0x202E) ||
+    (r >= 0x2060 && r <= 0x206F) ||
+    r == 0x3164 ||
     (r >= 0xD800 && r <= 0xDFFF) ||
     r == 0xFEFF ||
-    (r >= 0xFFF9 && r <= 0xFFFB) ||
-    (r >= 0xE0000 && r <= 0xE007F);
+    r == 0xFFA0 ||
+    (r >= 0xFFF0 && r <= 0xFFFB) ||
+    (r >= 0x1BCA0 && r <= 0x1BCA3) ||
+    (r >= 0x1D173 && r <= 0x1D17A) ||
+    (r >= 0xE0000 && r <= 0xE00FF) ||
+    (r >= 0xE01F0 && r <= 0xE0FFF);
+
+bool _variationSelector(int r) =>
+    (r >= 0x180B && r <= 0x180D) ||
+    r == 0x180F ||
+    (r >= 0xFE00 && r <= 0xFE0F) ||
+    (r >= 0xE0100 && r <= 0xE01EF);
+
+/// Whether [base] is one of the bases rule 8 lists for [selector].
+bool _varies(int base, int selector) {
+  if (selector <= 0x180F) return base >= 0x1820 && base <= 0x18AA;
+  if (selector <= 0xFE0F) {
+    return base == 0x23 ||
+        base == 0x2A ||
+        (base >= 0x30 && base <= 0x39) ||
+        base == 0xA9 ||
+        base == 0xAE ||
+        (base >= 0x1000 && !_blank(base) && !_variationSelector(base));
+  }
+  return (base >= 0x3400 && base <= 0x4DBF) ||
+      (base >= 0x4E00 && base <= 0x9FFF) ||
+      (base >= 0xFA0E && base <= 0xFA29) ||
+      (base >= 0x20000 && base <= 0x3FFFF);
+}
+
+/// Draws nothing by itself (rule 8): a space, the empty Braille pattern, a
+/// bidi mark or a joiner.
+bool _blank(int r) =>
+    r == 0x20 ||
+    r == 0xA0 ||
+    r == 0x61C ||
+    r == 0x1680 ||
+    (r >= 0x2000 && r <= 0x200A) ||
+    (r >= 0x200C && r <= 0x200F) ||
+    r == 0x202F ||
+    r == 0x205F ||
+    r == 0x2800 ||
+    r == 0x3000;
 
 /// [name] as a reader sees it, for telling whether two names can be told apart.
 ///
