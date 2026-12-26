@@ -417,6 +417,7 @@ fn log() {
             "expenseEntries": r.expense_entries,
             "expenseAuthors": r.expense_authors,
             "paymentEntries": r.payment_entries,
+            "amendmentOf": r.amendment_of,
             "rateEntry": r.rate_entry,
             "rateAuthor": r.rate_author,
             "closeEntry": r.close_entry,

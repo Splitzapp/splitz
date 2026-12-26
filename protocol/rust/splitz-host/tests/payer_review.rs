@@ -60,14 +60,16 @@ fn bill() -> (PayerObligation, FoldedBill) {
 }
 
 fn bill_via(via: &BTreeMap<String, i64>) -> (PayerObligation, FoldedBill) {
-    bill_paying(via, BEN, EVE_LATER)
+    bill_paying(via, BEN, EVE_LATER, None)
 }
 
-/// [`bill_via`], with Ben's second address and Eve's second payout given.
+/// [`bill_via`], with Ben's second address and Eve's second payout given, and
+/// the payouts Eve records once more, if any.
 fn bill_paying(
     via: &BTreeMap<String, i64>,
     ben_to: &str,
     eve_second: &str,
+    eve_again: Option<Vec<Value>>,
 ) -> (PayerObligation, FoldedBill) {
     let minute = Cell::new(0);
     let host = |me: &'static str| Host {
@@ -87,7 +89,7 @@ fn bill_paying(
         let split = json!({"type": "equal", "among": ["ana", who.me]});
         add_expense(who, id, who.me, amount, split, None).unwrap()
     };
-    let entries = vec![
+    let mut entries = vec![
         create_bill(&ana, "Trip", "EUR", "equal", &key, None).unwrap(),
         join_bill(&ana, Some("Ana"), Some("u1ana0000000000000"), None, None).unwrap(),
         join_bill(&ben, Some("Ben"), Some(BEN_OLD), None, None).unwrap(),
@@ -123,6 +125,9 @@ fn bill_paying(
         .unwrap(),
         set_rate(&eve, "EUR", 51234, None).unwrap(),
     ];
+    if let Some(again) = eve_again {
+        entries.push(join_bill(&eve, Some("Eve"), None, None, Some(again)).unwrap());
+    }
     let mut log = BillLog::new(&ana);
     assert!(log.add(entries).unwrap().is_empty());
     let folded = log.fold().unwrap();
@@ -256,6 +261,39 @@ fn a_different_address_sharing_the_first_ten_characters_is_not_shown() {
         found(&shown, &reasons()),
         [(ReviewRule::Output, BEN.to_owned())]
     );
+}
+
+#[test]
+fn a_payee_with_no_bound_key_is_named_whichever_payout_changed() {
+    let zec = json!({"type": "zec", "address": EVE});
+    let later = json!({"type": "zec", "address": EVE_LATER});
+    let moved = json!({"type": "zec", "address": "u1eve6666666666666666666"});
+    let usdc = json!({"type": "swap", "asset": "USDC", "chain": "base",
+        "address": "0x5aAeb6053F3E94C9b9A09f33669435E7Ef1BeAed"});
+    let changes = |again: &[&Value]| -> usize {
+        let again = again.iter().map(|p| (*p).clone()).collect();
+        let (obligation, folded) = bill_paying(&BTreeMap::new(), BEN, EVE_LATER, Some(again));
+        check_payer_review(
+            &obligation,
+            &folded,
+            &screen(),
+            &reasons(),
+            &BTreeMap::new(),
+            "",
+            "",
+            "",
+            &[],
+        )
+        .unwrap()
+        .iter()
+        .filter(|f| f.rule == ReviewRule::ReplacedAddress)
+        .count()
+    };
+    // The screen says one change, Ben's; Eve's needs its own.
+    assert!(changes(&[&zec, &moved]) > 0);
+    assert!(changes(&[&zec]) > 0);
+    assert_eq!(changes(&[&zec, &later]), 0);
+    assert_eq!(changes(&[&zec, &later, &usdc]), 0);
 }
 
 #[test]
@@ -689,7 +727,7 @@ fn public_findings(
 #[test]
 fn a_transparent_output_needs_its_payee_and_the_words() {
     let via = BTreeMap::from([("eve".to_owned(), 1)]);
-    let b = bill_paying(&via, BEN, T1);
+    let b = bill_paying(&via, BEN, T1, None);
     assert_eq!(b.0.request.payments.last().unwrap().address, T1);
     assert!(public_findings(&b, &["Eve", PUBLIC], PUBLIC).is_empty());
     assert_eq!(public_findings(&b, &["Eve"], PUBLIC), [PUBLIC]);
@@ -700,7 +738,7 @@ fn a_transparent_output_needs_its_payee_and_the_words() {
 #[test]
 fn two_public_outputs_need_the_words_twice() {
     let via = BTreeMap::from([("eve".to_owned(), 1)]);
-    let b = bill_paying(&via, T3, T1);
+    let b = bill_paying(&via, T3, T1, None);
     assert_eq!(
         public_findings(&b, &["Ben", "Eve", PUBLIC], PUBLIC),
         [PUBLIC, PUBLIC]
@@ -711,7 +749,7 @@ fn two_public_outputs_need_the_words_twice() {
 #[test]
 fn a_shielded_or_undecoded_output_needs_no_public_warning() {
     let via = BTreeMap::from([("eve".to_owned(), 1)]);
-    let b = bill_paying(&via, BEN, EVE_LATER);
+    let b = bill_paying(&via, BEN, EVE_LATER, None);
     assert!(public_findings(&b, &[], "").is_empty());
 }
 
@@ -720,7 +758,7 @@ const DEPOSIT_T1: &str = "t1eEvd4gkYDW8vUSbDxTe9VtarYFNdoB49q";
 
 fn deposit_findings(shown: &[&str], deposits: &[&str]) -> Vec<String> {
     let via = BTreeMap::from([("eve".to_owned(), 1)]);
-    let (obligation, folded) = bill_paying(&via, BEN, EVE_LATER);
+    let (obligation, folded) = bill_paying(&via, BEN, EVE_LATER, None);
     let shown: Vec<String> = screen()
         .into_iter()
         .chain(shown.iter().map(|s| s.to_string()))
@@ -754,7 +792,7 @@ fn a_transparent_swap_deposit_needs_its_address_and_the_words() {
 #[test]
 fn a_transparent_deposit_beside_a_transparent_payee_needs_the_words_twice() {
     let via = BTreeMap::from([("eve".to_owned(), 1)]);
-    let b = bill_paying(&via, BEN, T1);
+    let b = bill_paying(&via, BEN, T1, None);
     let review = |shown: &[&str]| -> Vec<String> {
         let shown: Vec<String> = screen()
             .into_iter()

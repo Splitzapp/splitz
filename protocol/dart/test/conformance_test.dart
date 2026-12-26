@@ -349,6 +349,7 @@ void main() {
       'expenseEntries': r.expenseEntries,
       'expenseAuthors': r.expenseAuthors,
       'paymentEntries': r.paymentEntries,
+      'amendmentOf': r.amendmentOf,
       'rateEntry': r.rateEntry,
       'rateAuthor': r.rateAuthor,
       'closeEntry': r.closeEntry,

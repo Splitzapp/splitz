@@ -1591,6 +1591,18 @@ spellings of one instant.
    participant already had one: a first destination for somebody who had none
    replaces nothing and is not recorded; a destination changed or removed is.
 
+   **For a participant whose key is not bound (§10.7), every payout is held to
+   that.** Anybody holding the invite writes such a record, and a payer may
+   settle by any payout it declares (§14.8). Each payout of the earlier record
+   that states an address and that the new one does not declare — the same
+   `type`, `asset`, `chain` and `address`, wherever in the list — is recorded
+   too, with the address of the first payout of its `type` the new record
+   adds, or none: a swap moved to another chain under one address is recorded
+   with that address twice. A record that declares no payouts declares its
+   `payTo` as one `zec` payout. A payout added, or moved to another place
+   below the first, replaces nothing. A fold given no verifier binds no key
+   and applies this to everybody.
+
 5. Apply every non-voided `addExpense` and `recordPayment`, replaced by their
    amendments if any. **An expense id MUST be unique among the expenses
    applied** (`duplicate_expense`), and a payment id among the payments
@@ -1743,10 +1755,11 @@ differing as evidence that their bills differ.
   (`amendExpense` / `amend_expense`, `amend_expense_entry` in the binding).
 - An `amendEntry` MUST keep the id its target is about — a join's
   `participant.id`, an expense's `id`, a payment's `id`, a confirmation's
-  `paymentId` — and is otherwise set aside with `amend_kind_mismatch`. A
-  correction that renames its subject is a different entry: a join renamed
-  out from under an expense takes its author off the bill and the debt with
-  them, and the §10.8 checks that read the target never see it.
+  `paymentId` — and is otherwise set aside with `amend_kind_mismatch`. One
+  that states it, even as `null`, where the target leaves it out does not
+  keep it. A correction that renames its subject is a different entry: a join
+  renamed out from under an expense takes its author off the bill and the debt
+  with them, and the §10.8 checks that read the target never see it.
 - **An amendment that cannot be applied is set aside, and its target applies
   as written.** Whatever refuses the amended version — a member the decoder
   refuses, a split §4 refuses, a balance §2.2 refuses — refuses the
@@ -2874,7 +2887,8 @@ request that omits them looks, to the person paying, exactly like one that has
 nothing to omit.
 
 - Every recipient the request cannot carry, with the reason for each (§8.5).
-- Every pay-to address the fold recorded as replaced (§10.3).
+- Every pay-to address the fold recorded as replaced (§10.3): any payout of a
+  participant whose key is not bound, the first of one whose key is.
 - Every debt with a payment recorded and not yet confirmed (§10.5).
 - Every recipient paid by a preference other than their first (§14.8).
 - Every output to a transparent address (§9.1), and that the payment is
@@ -3622,7 +3636,8 @@ blobs that open under the bill's key, each once, with a count of the rest
 what it answers beyond the bill's own entries takes one page of memory at
 most, whatever it answers. The cursors live only in memory, so the first sync
 after a start reads every channel whole. The relay clients beside the bindings
-read whole channels.
+read and keep the same way in `pull`, always from the first blob, and hand a
+wallet that keeps an index of its own the pages from there (`fetchPages`).
 
 **A push carries work, not a name.** Nothing a relay is sent says who sent
 it, and a relay MUST NOT be asked to count anything by the sender's address.

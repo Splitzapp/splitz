@@ -121,6 +121,31 @@ def main():
     amounts = payload_members("expense", "amount")
     check("reaches an amount that is not an integer",
           any(not isinstance(v, int) or isinstance(v, bool) for v in amounts))
+    # §10.4 and §10.3 step 4, on the answers rather than the logs: a run that
+    # never reaches a branch agrees about it for free.
+    sys.path.insert(0, str(HERE.parents[1] / "tools" / "corpus"))
+    import _spec
+    amended = nameless = lower = 0
+    for o in ops:
+        if o["op"] != "fold":
+            continue
+        by_id = {e["id"]: e for e in o["log"]}
+        for e in o["log"]:
+            target = by_id.get(e.get("targetId"))
+            subject = _spec.AMENDED_SUBJECT.get(target["kind"]) if target else None
+            if e["kind"] == "amendEntry" and subject and subject[0] in e:
+                payload, member = subject
+                nameless += (member not in target[payload]
+                             and e[payload].get(member, 0) is None)
+        try:
+            r = _spec.fold(o["log"])
+        except _spec.Refused:
+            continue
+        amended += bool(r["amendmentOf"])
+        lower += any(x["from"] == x["to"] for x in r["replacedAddresses"])
+    check("reaches an amendment that stands", amended > 20, f"{amended}")
+    check("reaches a null id where the target leaves it out", nameless > 0)
+    check("reaches a payout moved under one address", lower > 0)
     check("every log entry carries a derived id",
           all(len(e.get("id", "")) == 22
               for o in ops if o["op"] == "fold" for e in o["log"]))
@@ -145,8 +170,6 @@ def main():
 
     # §8.6: every kind accepted, and refusals beside them. A lane whose
     # damage always breaks the checksum compares refusals and nothing else.
-    sys.path.insert(0, str(HERE.parents[1] / "tools" / "corpus"))
-    import _spec
     answers = []
     for o in ops:
         if o["op"] == "address":

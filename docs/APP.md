@@ -454,7 +454,9 @@ Before the settle button, the bill screen shows, from `BillView`:
 - the rate the request is priced at (`rateText`);
 - that the rate is 5% or more from the live price, or that no live price
   was read (`rateFarFromLive`, `ratePercentOff`);
-- every recipient whose address was replaced (`replacedAddresses`);
+- every recipient whose payment details were changed (`replacedAddresses`):
+  their first address, and, for somebody with no bound key, any payout, a
+  swap's asset or chain included;
 - every recipient the request cannot carry, with the reason
   (`BillView.unpayable`), who is left out of the request and still owed;
 - every debt paid and awaiting confirmation (`PayerObligation.awaiting`);

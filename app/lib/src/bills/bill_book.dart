@@ -82,8 +82,9 @@ const otherNetworkWords =
     'their address is on a different Zcash network than this app uses; '
     'connect a wallet on that network';
 
-/// The screen's words that a pay-to address was replaced (§10.3).
-const replacedWords = 'address was replaced';
+/// The screen's words that a payout was replaced (§10.3): its address, or the
+/// asset or chain it is paid in.
+const replacedWords = 'payment details were changed';
 
 /// The settle screen's words for a payment carrying more than the debts the
 /// bill records explain (SPEC §6.3); `checkPayerReview`'s `unexplainedWords`.
@@ -1024,8 +1025,8 @@ class BillView {
         ),
   ];
 
-  /// Everyone whose pay-to address the fold recorded as replaced (§10.3),
-  /// once each, by name.
+  /// Everyone a payout of whom the fold recorded as replaced (§10.3), once
+  /// each, by name.
   List<String> get replaced => [
     for (final id in {for (final r in folded.replacedAddresses) r.id})
       nameOf(id),

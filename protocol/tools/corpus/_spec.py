@@ -2021,6 +2021,10 @@ AMENDED_SUBJECT = {
 }
 
 
+# What a member an object leaves out reads as, where null is something else.
+_ABSENT = object()
+
+
 def check_entry(entry):
     """Section 10.1. Refused before the entry reaches a log."""
     if not isinstance(entry, dict):
@@ -2199,6 +2203,22 @@ def _destination(participant):
 
 
 
+def _declared(participant):
+    """Section 9.1. Every way of being paid a record declares with an address,
+    in order, each once: (type, asset, chain, address). A record with no
+    payouts declares its payTo as one zec payout."""
+    def text(value):
+        return value if isinstance(value, str) else None
+    payouts = participant.get("payouts")
+    if isinstance(payouts, list) and payouts:
+        rows = [tuple(text(_as_dict(x).get(m))
+                      for m in ("type", "asset", "chain", "address"))
+                for x in payouts]
+    else:
+        rows = [("zec", None, None, text(participant.get("payTo")))]
+    return list(dict.fromkeys(r for r in rows if r[3] is not None))
+
+
 def owns_id(author, value):
     """SPEC.md 10.3 step 5: whether `value` is an id its `author` minted.
 
@@ -2325,9 +2345,11 @@ def fold(entries, bill_id=None, verify=None):
             aside(e, "amend_kind_mismatch", "carries no payload of its target's kind")
             continue
         # Section 10.4. The id the target is about stays: renaming it makes a
-        # different entry the section 10.8 checks never read.
+        # different entry the section 10.8 checks never read. A null id is not
+        # an absent one.
         subject = AMENDED_SUBJECT.get(target["kind"])
-        if subject and e[subject[0]].get(subject[1]) != target[subject[0]].get(subject[1]):
+        if subject and (e[subject[0]].get(subject[1], _ABSENT)
+                        != target[subject[0]].get(subject[1], _ABSENT)):
             aside(e, "amend_kind_mismatch", "renames what its target is about")
             continue
         amendments[e["targetId"]] = e
@@ -2587,13 +2609,24 @@ def fold(entries, bill_id=None, verify=None):
         # held for the participant, or, for the first record, the one the
         # join was written with before an amendment changed it. A destination
         # the decoder never read is taken as none.
-        if pid in participants:
-            before = _destination(participants[pid])
-        else:
-            before = _destination(_as_dict(e.get("participant")))
+        held = (participants[pid] if pid in participants
+                else _as_dict(e.get("participant")))
+        before = _destination(held)
         # A first destination for somebody who had none replaces nothing.
-        if before is not None and before != _destination(p):
+        moved = before is not None and before != _destination(p)
+        if moved:
             replaced.append({"id": pid, "from": before, "to": _destination(p)})
+        # Anybody holding the invite writes the record of a participant whose
+        # key is not bound, so each payout it no longer declares is reported,
+        # not only the first. One it adds replaces nothing.
+        if pid not in bound:
+            was, now = _declared(held), _declared(p)
+            for kind, asset, chain, address in was[1:] if moved else was:
+                if (kind, asset, chain, address) in now:
+                    continue
+                in_place = [n for n in now if n[0] == kind and n not in was]
+                replaced.append({"id": pid, "from": address,
+                                 "to": in_place[0][3] if in_place else None})
         participants[pid] = p
 
     # Everybody whose join was withdrawn: taken off the bill, and the author
@@ -2879,6 +2912,8 @@ def fold(entries, bill_id=None, verify=None):
         "expenseEntries": _sorted_map(expense_entries),
         "expenseAuthors": _sorted_map(expense_authors),
         "paymentEntries": _sorted_map(payment_entries),
+        "amendmentOf": _sorted_map(
+            {target: a["id"] for target, a in amendments.items()}),
         "rateEntry": rate_entry,
         "rateAuthor": rate_author,
         "closeEntry": close_entry,

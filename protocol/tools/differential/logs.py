@@ -47,8 +47,26 @@ def _create(rng):
             "creatorKey": KEY, "nonce": NONCE}
 
 
+# Few enough values that a rejoin keeps some payouts and replaces others.
+def _payouts(rng):
+    out = []
+    for _ in range(rng.randint(1, 3)):
+        kind = rng.choice(["zec", "swap", "swap", "cash"])
+        p = {"type": kind}
+        if kind == "zec":
+            p["address"] = rng.choice(_spec.ADDRESSES[:2])
+        if kind == "swap":
+            p.update(asset=rng.choice(["USDC", "USDT"]),
+                     chain=rng.choice(["base", "pol"]),
+                     address=rng.choice(["0xa", "0xb"]))
+        out.append(p)
+    return out
+
+
 def _join(rng, pid, minute):
     p = {"id": pid}
+    if rng.random() < 0.6:
+        p["payouts"] = _payouts(rng)
     if rng.random() < 0.7:
         p["name"] = pid.title()
     if rng.random() < 0.5:
@@ -173,6 +191,9 @@ def log(rng, corrupt=0, pair=None):
     for i, pid in enumerate(among):
         entries.append(_join(rng, pid, i + 1))
     n = 4
+    if rng.random() < 0.5:
+        entries.append(_join(rng, rng.choice(among), n))
+        n += 1
     for _ in range(rng.randint(0, 3)):
         entries.append(_expense(rng, rng.choice(among), n, among))
         n += 1
@@ -203,6 +224,12 @@ def log(rng, corrupt=0, pair=None):
     for _ in range(corrupt):
         i = rng.randrange(1, len(entries))
         entries[i] = _corrupt(rng, entries[i])
+    if rng.random() < 0.15:     # an entry leaving out the id it is about
+        i = rng.choice([i for i, e in enumerate(entries)
+                        if e["kind"] in _spec.AMENDED_SUBJECT])
+        payload, member = _spec.AMENDED_SUBJECT[entries[i]["kind"]]
+        entries[i] = {**entries[i], payload: {
+            k: v for k, v in entries[i][payload].items() if k != member}}
     sealed = _spec.seal_log(entries)
     if sealed is None:          # two entries one id: not a log that can exist
         return None
@@ -252,6 +279,26 @@ def log(rng, corrupt=0, pair=None):
                           "kind": "amendEntry", "at": at(n),
                           "targetId": target["id"], "expense": amended})
             n += 1
+    # An amendment of any entry about something, keeping the id it is about
+    # (section 10.4) or stating another, `null`, or none.
+    if rng.random() < 0.5:
+        about = [(e, *_spec.AMENDED_SUBJECT[e["kind"]]) for e in sealed
+                 if e["kind"] in _spec.AMENDED_SUBJECT]
+        nameless = [x for x in about if x[2] not in x[0][x[1]]]
+        target, payload, member = rng.choice(nameless or about)
+        amended = dict(target[payload])
+        if payload == "participant":
+            amended["payouts"] = _payouts(rng)
+        # A target that leaves the id out is the one two readers read apart.
+        if member not in amended or rng.random() < 0.3:
+            value = rng.choice([_DROP, None, None, "ana", 5])
+            amended.pop(member, None)
+            if value is not _DROP:
+                amended[member] = value
+        extra.append({"v": 1, "author": rng.choice([target["author"]] * 3 + among),
+                      "kind": "amendEntry", "at": at(n),
+                      "targetId": target["id"], payload: amended})
+        n += 1
     if extra:
         sealed = _spec.seal_log(sealed + extra)
         if sealed is None:

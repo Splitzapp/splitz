@@ -183,6 +183,10 @@ fn answer(op: &Value) -> Value {
                     .map(|a| json!({"id": a.id, "code": a.code}))
                     .collect::<Vec<_>>(),
                 "withdrawn": r.withdrawn,
+                "amendmentOf": r.amendment_of,
+                "replacedAddresses": r.replaced_addresses.iter()
+                    .map(|a| json!({"id": a.id, "from": a.from, "to": a.to}))
+                    .collect::<Vec<_>>(),
                 "closeEntry": r.close_entry,
             }))
         }),

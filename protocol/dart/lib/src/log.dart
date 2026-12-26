@@ -506,13 +506,17 @@ class SetAside {
   final String code;
 }
 
-/// An address a rejoin replaced.
+/// An address a rejoin replaced: where [id] is paid first, or, for a
+/// participant whose key is not bound, any payout their record declares.
 ///
 /// A wallet must put one of these in front of the payer before settling to it.
 class ReplacedAddress {
   const ReplacedAddress(this.id, this.from, this.to);
   final String id;
   final String? from;
+
+  /// The address in its place, or null when there is none. Equal to [from]
+  /// when only the asset or the chain it is paid in changed.
   final String? to;
 }
 
@@ -617,6 +621,33 @@ String? _destination(Map<String, dynamic> participant) {
       ? _mapOf(payouts.first)['address']
       : participant['payTo'];
   return address is String ? address : null;
+}
+
+/// One way of being paid that carries an address, as a record declares it.
+typedef _Paid = ({String? type, String? asset, String? chain, String address});
+
+/// Every way of being paid [participant] declares with an address, in order:
+/// their payouts, or their payTo as one `zec` payout when they declare none
+/// (§9.1). A member the decoder never read is taken as none, not cast.
+List<_Paid> _declared(Map<String, dynamic> participant) {
+  String? text(Object? value) => value is String ? value : null;
+  final payouts = participant['payouts'];
+  if (payouts is List && payouts.isNotEmpty) {
+    return [
+      for (final payout in payouts.map(_mapOf))
+        if (text(payout['address']) case final address?)
+          (
+            type: text(payout['type']),
+            asset: text(payout['asset']),
+            chain: text(payout['chain']),
+            address: address,
+          ),
+    ];
+  }
+  final payTo = text(participant['payTo']);
+  return [
+    if (payTo != null) (type: 'zec', asset: null, chain: null, address: payTo),
+  ];
 }
 
 /// The copy whose canonical encoding sorts highest (§10.2 rule 3).
@@ -787,13 +818,15 @@ FoldResult foldLog(List<Object?> rawEntries,
       continue;
     }
     // §10.4. The id the target is about stays: renaming it makes a different
-    // entry the §10.8 checks never read.
+    // entry the §10.8 checks never read. A `null` id is not an absent one.
     final subject = _amendedSubject[target['kind']];
-    if (subject != null &&
-        (e[subject.$1] as Map)[subject.$2] !=
-            (target[subject.$1] as Map)[subject.$2]) {
-      aside(e, SplitCode.amendKindMismatch);
-      continue;
+    if (subject case (final payload, final member)) {
+      final amended = e[payload] as Map, written = target[payload] as Map;
+      if (amended.containsKey(member) != written.containsKey(member) ||
+          amended[member] != written[member]) {
+        aside(e, SplitCode.amendKindMismatch);
+        continue;
+      }
     }
     amendments[e['targetId'] as String] = e;
   }
@@ -1121,13 +1154,25 @@ FoldResult foldLog(List<Object?> rawEntries,
     // §10.3 step 4. The destination this record replaces: the one held for
     // the participant, or, for the first record, the one the join was written
     // with before an amendment changed it.
-    final before = participants.containsKey(id)
-        ? _destination(participants[id]!)
-        : _destination(_mapOf(e['participant']));
+    final held = participants[id] ?? _mapOf(e['participant']);
+    final before = _destination(held);
     final after = _destination(p);
     // A first destination for somebody who had none replaces nothing.
-    if (before != null && before != after) {
-      replaced.add(ReplacedAddress(id, before, after));
+    final moved = before != null && before != after;
+    if (moved) replaced.add(ReplacedAddress(id, before, after));
+    // Anybody holding the invite writes the record of a participant whose key
+    // is not bound, so each payout it no longer declares is reported, not
+    // only the first. One it adds replaces nothing.
+    if (!identities.bound.containsKey(id)) {
+      final was = _declared(held).toSet(), now = _declared(p).toSet();
+      final inPlace = <String?, String>{};
+      for (final payout in now.difference(was)) {
+        inPlace.putIfAbsent(payout.type, () => payout.address);
+      }
+      for (final payout in was.skip(moved ? 1 : 0)) {
+        if (now.contains(payout)) continue;
+        replaced.add(ReplacedAddress(id, payout.address, inPlace[payout.type]));
+      }
     }
     participants[id] = p;
   }

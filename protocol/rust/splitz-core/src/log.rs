@@ -600,6 +600,34 @@ fn destination(participant: &Value) -> Option<String> {
     address.and_then(Value::as_str).map(str::to_owned)
 }
 
+/// One way of being paid that carries an address, as a record declares it:
+/// its type, asset and chain, then the address.
+type Paid<'a> = (Option<&'a str>, Option<&'a str>, Option<&'a str>, &'a str);
+
+/// Every way of being paid `participant` declares with an address, in order
+/// and each once: their payouts, or their payTo as one `zec` payout when they
+/// declare none (§9.1). A member the decoder never read is taken as none.
+fn declared(participant: &Value) -> Vec<Paid<'_>> {
+    let mut out: Vec<Paid<'_>> = match participant.get("payouts").and_then(Value::as_array) {
+        Some(payouts) if !payouts.is_empty() => payouts
+            .iter()
+            .filter_map(|payout| {
+                let text = |member: &str| payout.get(member).and_then(Value::as_str);
+                Some((text("type"), text("asset"), text("chain"), text("address")?))
+            })
+            .collect(),
+        _ => participant
+            .get("payTo")
+            .and_then(Value::as_str)
+            .map(|address| (Some("zec"), None, None, address))
+            .into_iter()
+            .collect(),
+    };
+    let mut seen = BTreeSet::new();
+    out.retain(|payout| seen.insert(*payout));
+    out
+}
+
 /// The copy whose canonical encoding sorts highest (§10.2 rule 3).
 fn highest<'a>(copies: &[&'a Value]) -> Result<&'a Value> {
     let mut best = copies[0];
@@ -625,11 +653,14 @@ pub struct SetAside {
     pub code: &'static str,
 }
 
-/// An address a rejoin replaced.
+/// An address a rejoin replaced: where `id` is paid first, or, for a
+/// participant whose key is not bound, any payout their record declares.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ReplacedAddress {
     pub id: String,
     pub from: Option<String>,
+    /// The address in its place, or `None` when there is none. Equal to
+    /// `from` when only the asset or the chain it is paid in changed.
     pub to: Option<String>,
 }
 
@@ -911,7 +942,8 @@ pub fn fold_log_verified(
             }
         }
         // §10.4. The id the target is about stays: renaming it makes a
-        // different entry the §10.8 checks never read.
+        // different entry the §10.8 checks never read. A `null` id is not an
+        // absent one.
         if let Some((payload, member)) = amended_subject(field(target, "kind")) {
             if entry[payload].get(member) != target[payload].get(member) {
                 aside!(entry, code::AMEND_KIND_MISMATCH);
@@ -1316,18 +1348,42 @@ pub fn fold_log_verified(
         // §10.3 step 4. The destination this record replaces: the one held
         // for the participant, or, for the first record, the one the join was
         // written with before an amendment changed it.
-        let before = match participants.get(&id) {
-            Some(held) => destination(held),
-            None => entry.get("participant").and_then(destination),
-        };
+        let held = participants
+            .get(&id)
+            .or_else(|| entry.get("participant"))
+            .unwrap_or(&Value::Null);
+        let before = destination(held);
         let after = destination(&p);
         // A first destination for somebody who had none replaces nothing.
-        if before.is_some() && before != after {
+        let moved = before.is_some() && before != after;
+        if moved {
             replaced.push(ReplacedAddress {
                 id: id.clone(),
                 from: before,
                 to: after,
             });
+        }
+        // Anybody holding the invite writes the record of a participant whose
+        // key is not bound, so each payout it no longer declares is reported,
+        // not only the first. One it adds replaces nothing.
+        if !identities.bound.contains_key(&id) {
+            let was = declared(held);
+            let now = declared(&p);
+            let kept: BTreeSet<_> = now.iter().collect();
+            let known: BTreeSet<_> = was.iter().collect();
+            let mut in_place: BTreeMap<Option<&str>, &str> = BTreeMap::new();
+            for payout in now.iter().filter(|payout| !known.contains(payout)) {
+                in_place.entry(payout.0).or_insert(payout.3);
+            }
+            for payout in was.iter().skip(usize::from(moved)) {
+                if !kept.contains(payout) {
+                    replaced.push(ReplacedAddress {
+                        id: id.clone(),
+                        from: Some(payout.3.to_owned()),
+                        to: in_place.get(&payout.0).map(|a| (*a).to_owned()),
+                    });
+                }
+            }
         }
         participants.insert(id, p);
     }

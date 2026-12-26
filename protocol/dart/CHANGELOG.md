@@ -6,6 +6,11 @@
   obligation carries only recipients with a Unified Address that has an
   Orchard receiver, and reports the rest `bad_address`. A host whose wallet
   also pays other addresses overrides it.
+- `FoldResult.replacedAddresses` lists every payout an unbound participant's
+  new record no longer declares, by slot, asset and chain, where it listed the
+  first address alone (§10.3). A bound participant's is unchanged.
+- `amendmentOf` is null for a set-aside amendment that states `id` where its
+  target leaves it out, even as `null` (§10.4).
 
 ## 1.0.0 — 2026-09-19
 

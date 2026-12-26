@@ -150,6 +150,11 @@ Map<String, Object?> answer(Map<String, dynamic> op) {
             for (final a in r.setAside) {'id': a.id, 'code': a.code},
           ],
           'withdrawn': r.withdrawn,
+          'amendmentOf': r.amendmentOf,
+          'replacedAddresses': [
+            for (final a in r.replacedAddresses)
+              {'id': a.id, 'from': a.from, 'to': a.to},
+          ],
           'closeEntry': r.closeEntry,
         };
       });

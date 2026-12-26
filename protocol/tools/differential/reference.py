@@ -110,6 +110,8 @@ def answer(op):
             _spec.decode_bill(r["bill"])
             return {"bill": r["bill"], "setAside": r["setAside"],
                     "withdrawn": r["withdrawn"],
+                    "amendmentOf": r["amendmentOf"],
+                    "replacedAddresses": r["replacedAddresses"],
                     "closeEntry": r["closeEntry"]}
         return attempt(fold)
 

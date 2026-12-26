@@ -19,11 +19,13 @@ const eveLater = 'u1eve5555555555555555555';
 /// Ana owes Ben 40.00, Cat 30.00, Dan 20.00 and Eve 10.00 (EUR). Ben moved
 /// his address, Cat has none, Ana has recorded paying Dan, and Eve set the
 /// rate. The request Ana sends carries Ben and Eve. Eve declares a second
-/// address after her first, which [via] can choose (§14.8).
+/// address after her first, which [via] can choose (§14.8), and records
+/// [eveAgain] as her payouts once more when it is given.
 ({splitz.PayerObligation obligation, splitz.FoldedBill folded}) bill({
   Map<String, int> via = const {},
   String benTo = ben,
   String eveSecond = eveLater,
+  List<Map<String, dynamic>>? eveAgain,
 }) {
   final hosts = {
     for (final id in ['ana', 'ben', 'cat', 'dan', 'eve']) id: FakeHost(me: id),
@@ -72,6 +74,8 @@ const eveLater = 'u1eve5555555555555555555';
       ],
     ),
     splitz.joinBill(host: at('ben'), name: 'Ben', payTo: benTo),
+    if (eveAgain != null)
+      splitz.joinBill(host: at('eve'), name: 'Eve', payouts: eveAgain),
     spent('ben', 8000, 'x1'),
     spent('cat', 6000, 'x2'),
     spent('dan', 4000, 'x3'),
@@ -196,6 +200,38 @@ void main() {
       ).map((f) => f.expected),
       [ben],
     );
+  });
+
+  test('a payee with no bound key is named whichever payout changed', () {
+    const zec = {'type': 'zec', 'address': eve};
+    const later = {'type': 'zec', 'address': eveLater};
+    const usdc = {
+      'type': 'swap',
+      'asset': 'USDC',
+      'chain': 'base',
+      'address': '0x5aAeb6053F3E94C9b9A09f33669435E7Ef1BeAed',
+    };
+    int changes(List<Map<String, dynamic>> again) {
+      final b = bill(eveAgain: again);
+      return checkPayerReview(
+        obligation: b.obligation,
+        folded: b.folded,
+        visibleText: screen,
+        reasonWords: reasons,
+      ).where((f) => f.rule == ReviewRule.replacedAddress).length;
+    }
+
+    // The screen says one change, Ben's; Eve's needs its own.
+    expect(
+      changes([
+        zec,
+        {'type': 'zec', 'address': 'u1eve6666666666666666666'},
+      ]),
+      isPositive,
+    );
+    expect(changes([zec]), isPositive);
+    expect(changes([zec, later]), 0);
+    expect(changes([zec, later, usdc]), 0);
   });
 
   test('a reason the wallet gives no words for is a finding', () {

@@ -187,12 +187,15 @@ pub struct SetAside {
     pub code: String,
 }
 
-/// An address a rejoin replaced. §13 requires a payer be shown one before
-/// settling to it.
+/// An address a rejoin replaced: where `id` is paid first, or, for a
+/// participant whose key is not bound, any payout their record declares
+/// (§10.3). §13 requires a payer be shown one before settling to it.
 #[derive(uniffi::Record, Debug, Clone, PartialEq, Eq)]
 pub struct ReplacedAddress {
     pub id: String,
     pub from: Option<String>,
+    /// The address in its place, or `None` when there is none. Equal to
+    /// `from` when only the asset or the chain it is paid in changed.
     pub to: Option<String>,
 }
 

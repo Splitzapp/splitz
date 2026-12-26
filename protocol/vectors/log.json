@@ -1,6 +1,6 @@
 {
   "description": "Entries, merge and folding. SPEC.md sections 9.4 and 10.",
-  "count": 267,
+  "count": 287,
   "cases": [
     {
       "name": "a_bill_with_one_expense",
@@ -148,6 +148,7 @@
         "paymentEntries": {
           "ben:y1": "B3ckDURtszuxhM14HXON2A"
         },
+        "amendmentOf": {},
         "rateEntry": null,
         "rateAuthor": null,
         "closeEntry": null,
@@ -306,6 +307,7 @@
         "paymentEntries": {
           "ben:y1": "B3ckDURtszuxhM14HXON2A"
         },
+        "amendmentOf": {},
         "rateEntry": null,
         "rateAuthor": null,
         "closeEntry": null,
@@ -478,6 +480,7 @@
         "paymentEntries": {
           "ben:y1": "B3ckDURtszuxhM14HXON2A"
         },
+        "amendmentOf": {},
         "rateEntry": null,
         "rateAuthor": null,
         "closeEntry": null,
@@ -650,6 +653,7 @@
         "paymentEntries": {
           "ben:y1": "B3ckDURtszuxhM14HXON2A"
         },
+        "amendmentOf": {},
         "rateEntry": null,
         "rateAuthor": null,
         "closeEntry": null,
@@ -823,6 +827,7 @@
         "paymentEntries": {
           "ben:y1": "B3ckDURtszuxhM14HXON2A"
         },
+        "amendmentOf": {},
         "rateEntry": null,
         "rateAuthor": null,
         "closeEntry": null,
@@ -993,6 +998,7 @@
         "paymentEntries": {
           "ben:y1": "B3ckDURtszuxhM14HXON2A"
         },
+        "amendmentOf": {},
         "rateEntry": null,
         "rateAuthor": null,
         "closeEntry": null,
@@ -1162,6 +1168,7 @@
         "paymentEntries": {
           "ben:y1": "B3ckDURtszuxhM14HXON2A"
         },
+        "amendmentOf": {},
         "rateEntry": null,
         "rateAuthor": null,
         "closeEntry": null,
@@ -1352,6 +1359,9 @@
         },
         "paymentEntries": {
           "ben:y1": "YNqQDKnZZRFFhUGQ7c7cTA"
+        },
+        "amendmentOf": {
+          "YNqQDKnZZRFFhUGQ7c7cTA": "Tx8pGETYPATjUupzFs4fjw"
         },
         "rateEntry": null,
         "rateAuthor": null,
@@ -1551,6 +1561,7 @@
         "paymentEntries": {
           "ben:y1": "DdoOe4_6NI3cw1cWBQJvgQ"
         },
+        "amendmentOf": {},
         "rateEntry": null,
         "rateAuthor": null,
         "closeEntry": null,
@@ -1728,6 +1739,7 @@
         "paymentEntries": {
           "ben:y1": "B3ckDURtszuxhM14HXON2A"
         },
+        "amendmentOf": {},
         "rateEntry": null,
         "rateAuthor": null,
         "closeEntry": null,
@@ -1903,6 +1915,7 @@
         "paymentEntries": {
           "ben:y1": "B3ckDURtszuxhM14HXON2A"
         },
+        "amendmentOf": {},
         "rateEntry": null,
         "rateAuthor": null,
         "closeEntry": null,
@@ -2087,6 +2100,7 @@
         "paymentEntries": {
           "ben:y1": "B3ckDURtszuxhM14HXON2A"
         },
+        "amendmentOf": {},
         "rateEntry": null,
         "rateAuthor": null,
         "closeEntry": null,
@@ -2263,6 +2277,7 @@
         "paymentEntries": {
           "ben:y1": "B3ckDURtszuxhM14HXON2A"
         },
+        "amendmentOf": {},
         "rateEntry": null,
         "rateAuthor": null,
         "closeEntry": null,
@@ -2438,6 +2453,7 @@
         "paymentEntries": {
           "ben:y1": "B3ckDURtszuxhM14HXON2A"
         },
+        "amendmentOf": {},
         "rateEntry": null,
         "rateAuthor": null,
         "closeEntry": null,
@@ -2612,6 +2628,7 @@
         "paymentEntries": {
           "ben:y1": "B3ckDURtszuxhM14HXON2A"
         },
+        "amendmentOf": {},
         "rateEntry": null,
         "rateAuthor": null,
         "closeEntry": null,
@@ -2789,6 +2806,7 @@
         "paymentEntries": {
           "ben:y1": "B3ckDURtszuxhM14HXON2A"
         },
+        "amendmentOf": {},
         "rateEntry": null,
         "rateAuthor": null,
         "closeEntry": null,
@@ -2977,6 +2995,7 @@
         "paymentEntries": {
           "ben:tx9": "He_TUMXV20fLSNImYwEhZQ"
         },
+        "amendmentOf": {},
         "rateEntry": null,
         "rateAuthor": null,
         "closeEntry": null,
@@ -3156,6 +3175,7 @@
         "paymentEntries": {
           "ben:y1": "B3ckDURtszuxhM14HXON2A"
         },
+        "amendmentOf": {},
         "rateEntry": null,
         "rateAuthor": null,
         "closeEntry": null,
@@ -3338,6 +3358,7 @@
         "paymentEntries": {
           "ben:y1": "B3ckDURtszuxhM14HXON2A"
         },
+        "amendmentOf": {},
         "rateEntry": null,
         "rateAuthor": null,
         "closeEntry": null,
@@ -3521,6 +3542,7 @@
         "paymentEntries": {
           "ben:y1": "B3ckDURtszuxhM14HXON2A"
         },
+        "amendmentOf": {},
         "rateEntry": null,
         "rateAuthor": null,
         "closeEntry": null,
@@ -3684,6 +3706,7 @@
         "paymentEntries": {
           "ben:y1": "B3ckDURtszuxhM14HXON2A"
         },
+        "amendmentOf": {},
         "rateEntry": null,
         "rateAuthor": null,
         "closeEntry": null,
@@ -3862,6 +3885,7 @@
         "paymentEntries": {
           "ben:y1": "B3ckDURtszuxhM14HXON2A"
         },
+        "amendmentOf": {},
         "rateEntry": null,
         "rateAuthor": null,
         "closeEntry": null,
@@ -4044,6 +4068,7 @@
         "paymentEntries": {
           "ben:y1": "B3ckDURtszuxhM14HXON2A"
         },
+        "amendmentOf": {},
         "rateEntry": null,
         "rateAuthor": null,
         "closeEntry": null,
@@ -4227,6 +4252,7 @@
         "paymentEntries": {
           "ben:y1": "B3ckDURtszuxhM14HXON2A"
         },
+        "amendmentOf": {},
         "rateEntry": null,
         "rateAuthor": null,
         "closeEntry": null,
@@ -4411,6 +4437,7 @@
         "paymentEntries": {
           "ben:y1": "B3ckDURtszuxhM14HXON2A"
         },
+        "amendmentOf": {},
         "rateEntry": null,
         "rateAuthor": null,
         "closeEntry": null,
@@ -4595,6 +4622,7 @@
         "paymentEntries": {
           "ben:y1": "B3ckDURtszuxhM14HXON2A"
         },
+        "amendmentOf": {},
         "rateEntry": null,
         "rateAuthor": null,
         "closeEntry": null,
@@ -4772,6 +4800,7 @@
         "paymentEntries": {
           "ben:y1": "B3ckDURtszuxhM14HXON2A"
         },
+        "amendmentOf": {},
         "rateEntry": null,
         "rateAuthor": null,
         "closeEntry": null,
@@ -4946,6 +4975,7 @@
         "paymentEntries": {
           "ben:y1": "B3ckDURtszuxhM14HXON2A"
         },
+        "amendmentOf": {},
         "rateEntry": null,
         "rateAuthor": null,
         "closeEntry": null,
@@ -5121,6 +5151,7 @@
         "paymentEntries": {
           "ben:y1": "B3ckDURtszuxhM14HXON2A"
         },
+        "amendmentOf": {},
         "rateEntry": null,
         "rateAuthor": null,
         "closeEntry": null,
@@ -5296,6 +5327,7 @@
         "paymentEntries": {
           "ben:y1": "B3ckDURtszuxhM14HXON2A"
         },
+        "amendmentOf": {},
         "rateEntry": null,
         "rateAuthor": null,
         "closeEntry": null,
@@ -5471,6 +5503,7 @@
         "paymentEntries": {
           "ben:y1": "B3ckDURtszuxhM14HXON2A"
         },
+        "amendmentOf": {},
         "rateEntry": null,
         "rateAuthor": null,
         "closeEntry": null,
@@ -5645,6 +5678,7 @@
         "paymentEntries": {
           "ben:y1": "B3ckDURtszuxhM14HXON2A"
         },
+        "amendmentOf": {},
         "rateEntry": null,
         "rateAuthor": null,
         "closeEntry": null,
@@ -5821,6 +5855,7 @@
         "paymentEntries": {
           "ben:y1": "B3ckDURtszuxhM14HXON2A"
         },
+        "amendmentOf": {},
         "rateEntry": null,
         "rateAuthor": null,
         "closeEntry": null,
@@ -5996,6 +6031,7 @@
         "paymentEntries": {
           "ben:y1": "B3ckDURtszuxhM14HXON2A"
         },
+        "amendmentOf": {},
         "rateEntry": null,
         "rateAuthor": null,
         "closeEntry": null,
@@ -6168,6 +6204,7 @@
         "paymentEntries": {
           "ben:y1": "B3ckDURtszuxhM14HXON2A"
         },
+        "amendmentOf": {},
         "rateEntry": null,
         "rateAuthor": null,
         "closeEntry": null,
@@ -6340,6 +6377,7 @@
         "paymentEntries": {
           "ben:y1": "B3ckDURtszuxhM14HXON2A"
         },
+        "amendmentOf": {},
         "rateEntry": null,
         "rateAuthor": null,
         "closeEntry": null,
@@ -6516,6 +6554,7 @@
         "paymentEntries": {
           "ben:y1": "B3ckDURtszuxhM14HXON2A"
         },
+        "amendmentOf": {},
         "rateEntry": null,
         "rateAuthor": null,
         "closeEntry": null,
@@ -6692,6 +6731,7 @@
         "paymentEntries": {
           "ben:y1": "B3ckDURtszuxhM14HXON2A"
         },
+        "amendmentOf": {},
         "rateEntry": null,
         "rateAuthor": null,
         "closeEntry": null,
@@ -6867,6 +6907,7 @@
         "paymentEntries": {
           "ben:y1": "B3ckDURtszuxhM14HXON2A"
         },
+        "amendmentOf": {},
         "rateEntry": null,
         "rateAuthor": null,
         "closeEntry": null,
@@ -6994,6 +7035,7 @@
         "expenseEntries": {},
         "expenseAuthors": {},
         "paymentEntries": {},
+        "amendmentOf": {},
         "rateEntry": null,
         "rateAuthor": null,
         "closeEntry": null,
@@ -7321,6 +7363,7 @@
         "paymentEntries": {
           "ben:y1": "B3ckDURtszuxhM14HXON2A"
         },
+        "amendmentOf": {},
         "rateEntry": null,
         "rateAuthor": null,
         "closeEntry": null,
@@ -7504,6 +7547,7 @@
         "paymentEntries": {
           "ben:y1": "B3ckDURtszuxhM14HXON2A"
         },
+        "amendmentOf": {},
         "rateEntry": null,
         "rateAuthor": null,
         "closeEntry": null,
@@ -7691,6 +7735,7 @@
         "paymentEntries": {
           "ben:y1": "B3ckDURtszuxhM14HXON2A"
         },
+        "amendmentOf": {},
         "rateEntry": null,
         "rateAuthor": null,
         "closeEntry": null,
@@ -7879,6 +7924,7 @@
         "paymentEntries": {
           "ben:y1": "B3ckDURtszuxhM14HXON2A"
         },
+        "amendmentOf": {},
         "rateEntry": null,
         "rateAuthor": null,
         "closeEntry": null,
@@ -8069,6 +8115,7 @@
         "paymentEntries": {
           "ben:y1": "B3ckDURtszuxhM14HXON2A"
         },
+        "amendmentOf": {},
         "rateEntry": null,
         "rateAuthor": null,
         "closeEntry": null,
@@ -8224,6 +8271,7 @@
         "paymentEntries": {
           "ben:y1": "B3ckDURtszuxhM14HXON2A"
         },
+        "amendmentOf": {},
         "rateEntry": null,
         "rateAuthor": null,
         "closeEntry": null,
@@ -8392,6 +8440,7 @@
         "paymentEntries": {
           "ben:y1": "B3ckDURtszuxhM14HXON2A"
         },
+        "amendmentOf": {},
         "rateEntry": null,
         "rateAuthor": null,
         "closeEntry": null,
@@ -8547,6 +8596,7 @@
           "ana:x1": "ana"
         },
         "paymentEntries": {},
+        "amendmentOf": {},
         "rateEntry": null,
         "rateAuthor": null,
         "closeEntry": null,
@@ -8711,6 +8761,7 @@
           "ana:x1": "ana"
         },
         "paymentEntries": {},
+        "amendmentOf": {},
         "rateEntry": null,
         "rateAuthor": null,
         "closeEntry": null,
@@ -8879,6 +8930,7 @@
         "paymentEntries": {
           "ben:y1": "B3ckDURtszuxhM14HXON2A"
         },
+        "amendmentOf": {},
         "rateEntry": null,
         "rateAuthor": null,
         "closeEntry": null,
@@ -8994,6 +9046,7 @@
         "expenseEntries": {},
         "expenseAuthors": {},
         "paymentEntries": {},
+        "amendmentOf": {},
         "rateEntry": null,
         "rateAuthor": null,
         "closeEntry": null,
@@ -9104,6 +9157,7 @@
         "expenseEntries": {},
         "expenseAuthors": {},
         "paymentEntries": {},
+        "amendmentOf": {},
         "rateEntry": null,
         "rateAuthor": null,
         "closeEntry": null,
@@ -9245,6 +9299,7 @@
           "ana:x8": "ana"
         },
         "paymentEntries": {},
+        "amendmentOf": {},
         "rateEntry": null,
         "rateAuthor": null,
         "closeEntry": null,
@@ -9391,6 +9446,7 @@
         "expenseEntries": {},
         "expenseAuthors": {},
         "paymentEntries": {},
+        "amendmentOf": {},
         "rateEntry": null,
         "rateAuthor": null,
         "closeEntry": null,
@@ -9573,6 +9629,7 @@
         "paymentEntries": {
           "ben:y1": "B3ckDURtszuxhM14HXON2A"
         },
+        "amendmentOf": {},
         "rateEntry": null,
         "rateAuthor": null,
         "closeEntry": null,
@@ -9744,6 +9801,7 @@
         "paymentEntries": {
           "ben:y1": "B3ckDURtszuxhM14HXON2A"
         },
+        "amendmentOf": {},
         "rateEntry": null,
         "rateAuthor": null,
         "closeEntry": null,
@@ -9927,6 +9985,9 @@
         "paymentEntries": {
           "ben:y1": "B3ckDURtszuxhM14HXON2A"
         },
+        "amendmentOf": {
+          "-8MfAtklgNLkp_x2_ne8Xg": "ucT8rIjGR98XF5yE7pNGmA"
+        },
         "rateEntry": null,
         "rateAuthor": null,
         "closeEntry": null,
@@ -10067,6 +10128,7 @@
           "ana:x1": "ana"
         },
         "paymentEntries": {},
+        "amendmentOf": {},
         "rateEntry": null,
         "rateAuthor": null,
         "closeEntry": null,
@@ -10220,6 +10282,7 @@
           "ana:x1": "ana"
         },
         "paymentEntries": {},
+        "amendmentOf": {},
         "rateEntry": null,
         "rateAuthor": null,
         "closeEntry": null,
@@ -10403,6 +10466,7 @@
         "paymentEntries": {
           "ben:y1": "B3ckDURtszuxhM14HXON2A"
         },
+        "amendmentOf": {},
         "rateEntry": null,
         "rateAuthor": null,
         "closeEntry": null,
@@ -10584,6 +10648,7 @@
         "paymentEntries": {
           "ben:y1": "B3ckDURtszuxhM14HXON2A"
         },
+        "amendmentOf": {},
         "rateEntry": null,
         "rateAuthor": null,
         "closeEntry": null,
@@ -10754,6 +10819,7 @@
         "paymentEntries": {
           "ben:y1": "B3ckDURtszuxhM14HXON2A"
         },
+        "amendmentOf": {},
         "rateEntry": null,
         "rateAuthor": null,
         "closeEntry": null,
@@ -10933,6 +10999,7 @@
         "paymentEntries": {
           "ben:y1": "B3ckDURtszuxhM14HXON2A"
         },
+        "amendmentOf": {},
         "rateEntry": null,
         "rateAuthor": null,
         "closeEntry": null,
@@ -11097,6 +11164,7 @@
         "paymentEntries": {
           "ben:y1": "B3ckDURtszuxhM14HXON2A"
         },
+        "amendmentOf": {},
         "rateEntry": null,
         "rateAuthor": null,
         "closeEntry": null,
@@ -11290,6 +11358,7 @@
         "paymentEntries": {
           "ben:y1": "B3ckDURtszuxhM14HXON2A"
         },
+        "amendmentOf": {},
         "rateEntry": null,
         "rateAuthor": null,
         "closeEntry": null,
@@ -11447,6 +11516,7 @@
         "paymentEntries": {
           "ben:y1": "B3ckDURtszuxhM14HXON2A"
         },
+        "amendmentOf": {},
         "rateEntry": null,
         "rateAuthor": null,
         "closeEntry": null,
@@ -11612,6 +11682,7 @@
           "ana:x1": "ana"
         },
         "paymentEntries": {},
+        "amendmentOf": {},
         "rateEntry": null,
         "rateAuthor": null,
         "closeEntry": null,
@@ -11781,6 +11852,7 @@
         "paymentEntries": {
           "ben:y1": "B3ckDURtszuxhM14HXON2A"
         },
+        "amendmentOf": {},
         "rateEntry": null,
         "rateAuthor": null,
         "closeEntry": null,
@@ -11966,6 +12038,7 @@
         "paymentEntries": {
           "ben:y1": "B3ckDURtszuxhM14HXON2A"
         },
+        "amendmentOf": {},
         "rateEntry": null,
         "rateAuthor": null,
         "closeEntry": null,
@@ -12155,6 +12228,7 @@
         "paymentEntries": {
           "ben:y1": "B3ckDURtszuxhM14HXON2A"
         },
+        "amendmentOf": {},
         "rateEntry": null,
         "rateAuthor": null,
         "closeEntry": null,
@@ -12351,6 +12425,9 @@
         "paymentEntries": {
           "ben:y1": "B3ckDURtszuxhM14HXON2A"
         },
+        "amendmentOf": {
+          "-8MfAtklgNLkp_x2_ne8Xg": "ucT8rIjGR98XF5yE7pNGmA"
+        },
         "rateEntry": null,
         "rateAuthor": null,
         "closeEntry": null,
@@ -12539,6 +12616,9 @@
         "paymentEntries": {
           "ben:y1": "B3ckDURtszuxhM14HXON2A"
         },
+        "amendmentOf": {
+          "-8MfAtklgNLkp_x2_ne8Xg": "ucT8rIjGR98XF5yE7pNGmA"
+        },
         "rateEntry": null,
         "rateAuthor": null,
         "closeEntry": null,
@@ -12722,6 +12802,7 @@
         "paymentEntries": {
           "ben:y1": "B3ckDURtszuxhM14HXON2A"
         },
+        "amendmentOf": {},
         "rateEntry": null,
         "rateAuthor": null,
         "closeEntry": null,
@@ -12893,6 +12974,7 @@
         "paymentEntries": {
           "ben:y1": "B3ckDURtszuxhM14HXON2A"
         },
+        "amendmentOf": {},
         "rateEntry": null,
         "rateAuthor": null,
         "closeEntry": null,
@@ -13077,6 +13159,7 @@
           "ana:x9": "ana"
         },
         "paymentEntries": {},
+        "amendmentOf": {},
         "rateEntry": null,
         "rateAuthor": null,
         "closeEntry": null,
@@ -13260,6 +13343,7 @@
         "paymentEntries": {
           "ben:y1": "B3ckDURtszuxhM14HXON2A"
         },
+        "amendmentOf": {},
         "rateEntry": "0KDngG0krQf8peG1fxsalg",
         "rateAuthor": "ana",
         "closeEntry": null,
@@ -13447,6 +13531,7 @@
         "paymentEntries": {
           "ben:y1": "B3ckDURtszuxhM14HXON2A"
         },
+        "amendmentOf": {},
         "rateEntry": "yq3tm1kkiBl-lBqnSuEnVw",
         "rateAuthor": "ana",
         "closeEntry": null,
@@ -13642,6 +13727,7 @@
         "paymentEntries": {
           "ben:y1": "B3ckDURtszuxhM14HXON2A"
         },
+        "amendmentOf": {},
         "rateEntry": "0KDngG0krQf8peG1fxsalg",
         "rateAuthor": "ana",
         "closeEntry": null,
@@ -13809,6 +13895,7 @@
         "paymentEntries": {
           "ben:y1": "B3ckDURtszuxhM14HXON2A"
         },
+        "amendmentOf": {},
         "rateEntry": null,
         "rateAuthor": null,
         "closeEntry": null,
@@ -13906,6 +13993,7 @@
         "expenseEntries": {},
         "expenseAuthors": {},
         "paymentEntries": {},
+        "amendmentOf": {},
         "rateEntry": null,
         "rateAuthor": null,
         "closeEntry": null,
@@ -14044,6 +14132,7 @@
         "expenseEntries": {},
         "expenseAuthors": {},
         "paymentEntries": {},
+        "amendmentOf": {},
         "rateEntry": null,
         "rateAuthor": null,
         "closeEntry": null,
@@ -14151,6 +14240,7 @@
         "expenseEntries": {},
         "expenseAuthors": {},
         "paymentEntries": {},
+        "amendmentOf": {},
         "rateEntry": null,
         "rateAuthor": null,
         "closeEntry": null,
@@ -14237,6 +14327,7 @@
         "expenseEntries": {},
         "expenseAuthors": {},
         "paymentEntries": {},
+        "amendmentOf": {},
         "rateEntry": null,
         "rateAuthor": null,
         "closeEntry": null,
@@ -14310,6 +14401,7 @@
         "expenseEntries": {},
         "expenseAuthors": {},
         "paymentEntries": {},
+        "amendmentOf": {},
         "rateEntry": null,
         "rateAuthor": null,
         "closeEntry": null,
@@ -14395,6 +14487,7 @@
         "expenseEntries": {},
         "expenseAuthors": {},
         "paymentEntries": {},
+        "amendmentOf": {},
         "rateEntry": null,
         "rateAuthor": null,
         "closeEntry": null,
@@ -14735,6 +14828,7 @@
           "dan:x": "dan"
         },
         "paymentEntries": {},
+        "amendmentOf": {},
         "rateEntry": null,
         "rateAuthor": null,
         "closeEntry": null,
@@ -14823,6 +14917,7 @@
         "expenseEntries": {},
         "expenseAuthors": {},
         "paymentEntries": {},
+        "amendmentOf": {},
         "rateEntry": null,
         "rateAuthor": null,
         "closeEntry": null,
@@ -15125,6 +15220,7 @@
         "paymentEntries": {
           "ana:s1": "BQg8eX3bbAq_yT6Teyv6aA"
         },
+        "amendmentOf": {},
         "rateEntry": null,
         "rateAuthor": null,
         "closeEntry": null,
@@ -15423,6 +15519,7 @@
         "paymentEntries": {
           "ana:tx-9:ben": "OPYYFootHAZC-0PjdzsiUQ"
         },
+        "amendmentOf": {},
         "rateEntry": null,
         "rateAuthor": null,
         "closeEntry": null,
@@ -15750,6 +15847,7 @@
           "ana:tx-9:ben": "OPYYFootHAZC-0PjdzsiUQ",
           "ana:tx-9:cara": "iIsdrxOrc4rWYeladadSSg"
         },
+        "amendmentOf": {},
         "rateEntry": null,
         "rateAuthor": null,
         "closeEntry": null,
@@ -16064,6 +16162,7 @@
         "paymentEntries": {
           "ana:tx-9": "D_BHs3DoaUs-7VAegORFyg"
         },
+        "amendmentOf": {},
         "rateEntry": null,
         "rateAuthor": null,
         "closeEntry": null,
@@ -16465,6 +16564,7 @@
           "ana:s2": "ki3qADU1ZPsyeRUyCiBkfQ",
           "ana:tx-9:ben": "OPYYFootHAZC-0PjdzsiUQ"
         },
+        "amendmentOf": {},
         "rateEntry": null,
         "rateAuthor": null,
         "closeEntry": null,
@@ -16775,6 +16875,7 @@
         "paymentEntries": {
           "ana:tx-9:ben": "OPYYFootHAZC-0PjdzsiUQ"
         },
+        "amendmentOf": {},
         "rateEntry": null,
         "rateAuthor": null,
         "closeEntry": null,
@@ -17091,6 +17192,7 @@
         "paymentEntries": {
           "ana:tx-9:ben": "OPYYFootHAZC-0PjdzsiUQ"
         },
+        "amendmentOf": {},
         "rateEntry": null,
         "rateAuthor": null,
         "closeEntry": null,
@@ -17409,6 +17511,7 @@
         "paymentEntries": {
           "ana:tx-9:ben": "OPYYFootHAZC-0PjdzsiUQ"
         },
+        "amendmentOf": {},
         "rateEntry": null,
         "rateAuthor": null,
         "closeEntry": null,
@@ -17691,6 +17794,7 @@
           "dan:x": "dan"
         },
         "paymentEntries": {},
+        "amendmentOf": {},
         "rateEntry": null,
         "rateAuthor": null,
         "closeEntry": null,
@@ -17976,6 +18080,7 @@
           "dan:x": "dan"
         },
         "paymentEntries": {},
+        "amendmentOf": {},
         "rateEntry": null,
         "rateAuthor": null,
         "closeEntry": null,
@@ -18172,6 +18277,9 @@
           "ana:din": "ana"
         },
         "paymentEntries": {},
+        "amendmentOf": {
+          "5SU3t7AZx5zKMMXAZw279A": "eeV0EAc1W28SKjHehoIIhw"
+        },
         "rateEntry": null,
         "rateAuthor": null,
         "closeEntry": null,
@@ -18350,6 +18458,7 @@
           "ana:din": "ana"
         },
         "paymentEntries": {},
+        "amendmentOf": {},
         "rateEntry": null,
         "rateAuthor": null,
         "closeEntry": null,
@@ -18513,6 +18622,7 @@
         "expenseEntries": {},
         "expenseAuthors": {},
         "paymentEntries": {},
+        "amendmentOf": {},
         "rateEntry": null,
         "rateAuthor": null,
         "closeEntry": null,
@@ -18705,6 +18815,7 @@
           "ana:din": "ana"
         },
         "paymentEntries": {},
+        "amendmentOf": {},
         "rateEntry": null,
         "rateAuthor": null,
         "closeEntry": null,
@@ -18923,6 +19034,9 @@
           "ana:din2": "ana"
         },
         "paymentEntries": {},
+        "amendmentOf": {
+          "0JjO9SFBbWeg2Q93qsqgZQ": "hJbAPtrMjkfFnr0V0LuOWA"
+        },
         "rateEntry": null,
         "rateAuthor": null,
         "closeEntry": null,
@@ -19074,6 +19188,7 @@
         "expenseEntries": {},
         "expenseAuthors": {},
         "paymentEntries": {},
+        "amendmentOf": {},
         "rateEntry": null,
         "rateAuthor": null,
         "closeEntry": null,
@@ -19251,6 +19366,7 @@
         "expenseEntries": {},
         "expenseAuthors": {},
         "paymentEntries": {},
+        "amendmentOf": {},
         "rateEntry": null,
         "rateAuthor": null,
         "closeEntry": null,
@@ -19430,6 +19546,7 @@
           "ana:din": "ana"
         },
         "paymentEntries": {},
+        "amendmentOf": {},
         "rateEntry": null,
         "rateAuthor": null,
         "closeEntry": null,
@@ -19622,6 +19739,7 @@
           "ana:din": "ana"
         },
         "paymentEntries": {},
+        "amendmentOf": {},
         "rateEntry": null,
         "rateAuthor": null,
         "closeEntry": null,
@@ -19819,6 +19937,7 @@
           "ana:din": "ana"
         },
         "paymentEntries": {},
+        "amendmentOf": {},
         "rateEntry": null,
         "rateAuthor": null,
         "closeEntry": null,
@@ -19995,6 +20114,7 @@
           "ben:din": "ben"
         },
         "paymentEntries": {},
+        "amendmentOf": {},
         "rateEntry": null,
         "rateAuthor": null,
         "closeEntry": null,
@@ -20192,6 +20312,9 @@
           "ben:din": "ben"
         },
         "paymentEntries": {},
+        "amendmentOf": {
+          "rdik21DOkvRVL7B3ur9hVg": "18Y2w6U4uPHxnawbO0IzCg"
+        },
         "rateEntry": null,
         "rateAuthor": null,
         "closeEntry": null,
@@ -20389,6 +20512,9 @@
           "ana:din": "ana"
         },
         "paymentEntries": {},
+        "amendmentOf": {
+          "rdik21DOkvRVL7B3ur9hVg": "18Y2w6U4uPHxnawbO0IzCg"
+        },
         "rateEntry": null,
         "rateAuthor": null,
         "closeEntry": null,
@@ -20561,6 +20687,7 @@
           "ben:din": "ben"
         },
         "paymentEntries": {},
+        "amendmentOf": {},
         "rateEntry": null,
         "rateAuthor": null,
         "closeEntry": null,
@@ -20722,6 +20849,7 @@
         "expenseEntries": {},
         "expenseAuthors": {},
         "paymentEntries": {},
+        "amendmentOf": {},
         "rateEntry": null,
         "rateAuthor": null,
         "closeEntry": null,
@@ -20880,6 +21008,7 @@
         "expenseEntries": {},
         "expenseAuthors": {},
         "paymentEntries": {},
+        "amendmentOf": {},
         "rateEntry": null,
         "rateAuthor": null,
         "closeEntry": null,
@@ -21071,6 +21200,7 @@
           "ana:din": "ana"
         },
         "paymentEntries": {},
+        "amendmentOf": {},
         "rateEntry": null,
         "rateAuthor": null,
         "closeEntry": null,
@@ -21251,6 +21381,7 @@
           "ben:din": "ben"
         },
         "paymentEntries": {},
+        "amendmentOf": {},
         "rateEntry": null,
         "rateAuthor": null,
         "closeEntry": null,
@@ -21451,6 +21582,7 @@
           "ben:din2": "ben"
         },
         "paymentEntries": {},
+        "amendmentOf": {},
         "rateEntry": null,
         "rateAuthor": null,
         "closeEntry": null,
@@ -21642,6 +21774,7 @@
           "ana:din2": "ana"
         },
         "paymentEntries": {},
+        "amendmentOf": {},
         "rateEntry": null,
         "rateAuthor": null,
         "closeEntry": null,
@@ -21856,6 +21989,7 @@
           "ana:din": "ana"
         },
         "paymentEntries": {},
+        "amendmentOf": {},
         "rateEntry": null,
         "rateAuthor": null,
         "closeEntry": null,
@@ -22048,6 +22182,7 @@
         "paymentEntries": {
           "ben:y1": "B3ckDURtszuxhM14HXON2A"
         },
+        "amendmentOf": {},
         "rateEntry": null,
         "rateAuthor": null,
         "closeEntry": null,
@@ -22221,6 +22356,7 @@
           "ben:din": "ben"
         },
         "paymentEntries": {},
+        "amendmentOf": {},
         "rateEntry": null,
         "rateAuthor": null,
         "closeEntry": null,
@@ -22397,6 +22533,7 @@
           "ana:din": "ana"
         },
         "paymentEntries": {},
+        "amendmentOf": {},
         "rateEntry": null,
         "rateAuthor": null,
         "closeEntry": null,
@@ -22599,6 +22736,9 @@
           "ben:din": "ben"
         },
         "paymentEntries": {},
+        "amendmentOf": {
+          "rdik21DOkvRVL7B3ur9hVg": "18Y2w6U4uPHxnawbO0IzCg"
+        },
         "rateEntry": null,
         "rateAuthor": null,
         "closeEntry": null,
@@ -22802,6 +22942,7 @@
           "ana:din": "ana"
         },
         "paymentEntries": {},
+        "amendmentOf": {},
         "rateEntry": null,
         "rateAuthor": null,
         "closeEntry": null,
@@ -22916,6 +23057,7 @@
         "expenseEntries": {},
         "expenseAuthors": {},
         "paymentEntries": {},
+        "amendmentOf": {},
         "rateEntry": null,
         "rateAuthor": null,
         "closeEntry": null,
@@ -23076,6 +23218,7 @@
         "expenseEntries": {},
         "expenseAuthors": {},
         "paymentEntries": {},
+        "amendmentOf": {},
         "rateEntry": null,
         "rateAuthor": null,
         "closeEntry": null,
@@ -23253,6 +23396,7 @@
         "paymentEntries": {
           "ben:y1": "B3ckDURtszuxhM14HXON2A"
         },
+        "amendmentOf": {},
         "rateEntry": null,
         "rateAuthor": null,
         "closeEntry": null,
@@ -23438,6 +23582,7 @@
         "paymentEntries": {
           "ben:y1": "B3ckDURtszuxhM14HXON2A"
         },
+        "amendmentOf": {},
         "rateEntry": null,
         "rateAuthor": null,
         "closeEntry": null,
@@ -23588,6 +23733,7 @@
           "ana:x1": "ana"
         },
         "paymentEntries": {},
+        "amendmentOf": {},
         "rateEntry": null,
         "rateAuthor": null,
         "closeEntry": null,
@@ -23679,6 +23825,7 @@
         "expenseEntries": {},
         "expenseAuthors": {},
         "paymentEntries": {},
+        "amendmentOf": {},
         "rateEntry": null,
         "rateAuthor": null,
         "closeEntry": null,
@@ -23793,6 +23940,7 @@
         "expenseEntries": {},
         "expenseAuthors": {},
         "paymentEntries": {},
+        "amendmentOf": {},
         "rateEntry": null,
         "rateAuthor": null,
         "closeEntry": null,
@@ -23903,6 +24051,9 @@
         "expenseEntries": {},
         "expenseAuthors": {},
         "paymentEntries": {},
+        "amendmentOf": {
+          "Cm6ytDBjnaMwpwYXEzpkHQ": "-_cVApbcMYmpe4YFehaK9Q"
+        },
         "rateEntry": null,
         "rateAuthor": null,
         "closeEntry": null,
@@ -24027,6 +24178,7 @@
         "expenseEntries": {},
         "expenseAuthors": {},
         "paymentEntries": {},
+        "amendmentOf": {},
         "rateEntry": null,
         "rateAuthor": null,
         "closeEntry": null,
@@ -24241,6 +24393,7 @@
         "paymentEntries": {
           "mal:ym": "Cn5fWostlVO4GiXT0hYCng"
         },
+        "amendmentOf": {},
         "rateEntry": null,
         "rateAuthor": null,
         "closeEntry": null,
@@ -24426,6 +24579,7 @@
           "ana:x1": "ana"
         },
         "paymentEntries": {},
+        "amendmentOf": {},
         "rateEntry": null,
         "rateAuthor": null,
         "closeEntry": null,
@@ -24585,6 +24739,7 @@
           "ana:x1": "ana"
         },
         "paymentEntries": {},
+        "amendmentOf": {},
         "rateEntry": null,
         "rateAuthor": null,
         "closeEntry": null,
@@ -24764,6 +24919,7 @@
         "paymentEntries": {
           "ben:y1": "B3ckDURtszuxhM14HXON2A"
         },
+        "amendmentOf": {},
         "rateEntry": null,
         "rateAuthor": null,
         "closeEntry": null,
@@ -24940,6 +25096,7 @@
         "paymentEntries": {
           "ben:y1": "B3ckDURtszuxhM14HXON2A"
         },
+        "amendmentOf": {},
         "rateEntry": null,
         "rateAuthor": null,
         "closeEntry": null,
@@ -25119,6 +25276,7 @@
         "paymentEntries": {
           "ben:y1": "B3ckDURtszuxhM14HXON2A"
         },
+        "amendmentOf": {},
         "rateEntry": null,
         "rateAuthor": null,
         "closeEntry": null,
@@ -25318,6 +25476,7 @@
         "paymentEntries": {
           "ben:y1": "B3ckDURtszuxhM14HXON2A"
         },
+        "amendmentOf": {},
         "rateEntry": null,
         "rateAuthor": null,
         "closeEntry": null,
@@ -25496,6 +25655,7 @@
         "paymentEntries": {
           "ben:y1": "B3ckDURtszuxhM14HXON2A"
         },
+        "amendmentOf": {},
         "rateEntry": null,
         "rateAuthor": null,
         "closeEntry": null,
@@ -25695,6 +25855,7 @@
         "paymentEntries": {
           "ben:y1": "B3ckDURtszuxhM14HXON2A"
         },
+        "amendmentOf": {},
         "rateEntry": null,
         "rateAuthor": null,
         "closeEntry": null,
@@ -25873,6 +26034,7 @@
         "paymentEntries": {
           "ben:y1": "B3ckDURtszuxhM14HXON2A"
         },
+        "amendmentOf": {},
         "rateEntry": null,
         "rateAuthor": null,
         "closeEntry": null,
@@ -26063,6 +26225,7 @@
           "ben:y1": "B3ckDURtszuxhM14HXON2A",
           "ben:ycap": "VNTuCTD1-gLuu-gRWXbnYA"
         },
+        "amendmentOf": {},
         "rateEntry": null,
         "rateAuthor": null,
         "closeEntry": null,
@@ -26195,6 +26358,7 @@
         "paymentEntries": {
           "ben:y1": "SGFeFJEtEtVCdNmW_8vbTw"
         },
+        "amendmentOf": {},
         "rateEntry": null,
         "rateAuthor": null,
         "closeEntry": null,
@@ -26370,6 +26534,7 @@
         "paymentEntries": {
           "ana:y2": "VzN6KAUDoilIqULeHKymAg"
         },
+        "amendmentOf": {},
         "rateEntry": null,
         "rateAuthor": null,
         "closeEntry": null,
@@ -26547,6 +26712,7 @@
         "paymentEntries": {
           "ana:y2": "rBMPoT6Xu_d2p8_swsXexw"
         },
+        "amendmentOf": {},
         "rateEntry": null,
         "rateAuthor": null,
         "closeEntry": null,
@@ -26717,6 +26883,7 @@
         "paymentEntries": {
           "ben:y1": "B3ckDURtszuxhM14HXON2A"
         },
+        "amendmentOf": {},
         "rateEntry": null,
         "rateAuthor": null,
         "closeEntry": null,
@@ -26897,6 +27064,7 @@
         "paymentEntries": {
           "ben:y1": "B3ckDURtszuxhM14HXON2A"
         },
+        "amendmentOf": {},
         "rateEntry": "DvC7R8kdfcG7UrtnZKRNUw",
         "rateAuthor": "ben",
         "closeEntry": null,
@@ -27022,6 +27190,7 @@
         "expenseEntries": {},
         "expenseAuthors": {},
         "paymentEntries": {},
+        "amendmentOf": {},
         "rateEntry": null,
         "rateAuthor": null,
         "closeEntry": null,
@@ -27133,6 +27302,7 @@
         "expenseEntries": {},
         "expenseAuthors": {},
         "paymentEntries": {},
+        "amendmentOf": {},
         "rateEntry": null,
         "rateAuthor": null,
         "closeEntry": null,
@@ -27242,6 +27412,7 @@
         "expenseEntries": {},
         "expenseAuthors": {},
         "paymentEntries": {},
+        "amendmentOf": {},
         "rateEntry": null,
         "rateAuthor": null,
         "closeEntry": null,
@@ -27420,6 +27591,7 @@
         "paymentEntries": {
           "ben:y1": "B3ckDURtszuxhM14HXON2A"
         },
+        "amendmentOf": {},
         "rateEntry": null,
         "rateAuthor": null,
         "closeEntry": null,
@@ -27598,6 +27770,7 @@
         "paymentEntries": {
           "ben:y1": "B3ckDURtszuxhM14HXON2A"
         },
+        "amendmentOf": {},
         "rateEntry": null,
         "rateAuthor": null,
         "closeEntry": null,
@@ -27781,6 +27954,7 @@
         "paymentEntries": {
           "ben:y1": "B3ckDURtszuxhM14HXON2A"
         },
+        "amendmentOf": {},
         "rateEntry": null,
         "rateAuthor": null,
         "closeEntry": null,
@@ -27980,6 +28154,7 @@
         "paymentEntries": {
           "ben:y1": "B3ckDURtszuxhM14HXON2A"
         },
+        "amendmentOf": {},
         "rateEntry": null,
         "rateAuthor": null,
         "closeEntry": null,
@@ -28158,6 +28333,7 @@
         "paymentEntries": {
           "ben:y1": "B3ckDURtszuxhM14HXON2A"
         },
+        "amendmentOf": {},
         "rateEntry": null,
         "rateAuthor": null,
         "closeEntry": null,
@@ -28341,6 +28517,7 @@
         "paymentEntries": {
           "ben:y1": "B3ckDURtszuxhM14HXON2A"
         },
+        "amendmentOf": {},
         "rateEntry": null,
         "rateAuthor": null,
         "closeEntry": null,
@@ -28560,6 +28737,7 @@
         "paymentEntries": {
           "ben:y1": "B3ckDURtszuxhM14HXON2A"
         },
+        "amendmentOf": {},
         "rateEntry": null,
         "rateAuthor": null,
         "closeEntry": null,
@@ -28765,6 +28943,7 @@
           "ben:t1:ana": "muV4cvUnRdA4SAh_Z90tdQ",
           "ben:y1": "B3ckDURtszuxhM14HXON2A"
         },
+        "amendmentOf": {},
         "rateEntry": null,
         "rateAuthor": null,
         "closeEntry": null,
@@ -28968,6 +29147,7 @@
         "paymentEntries": {
           "ben:y1": "B3ckDURtszuxhM14HXON2A"
         },
+        "amendmentOf": {},
         "rateEntry": null,
         "rateAuthor": null,
         "closeEntry": null,
@@ -29189,6 +29369,7 @@
           "ben:t1:ana": "muV4cvUnRdA4SAh_Z90tdQ",
           "ben:y1": "B3ckDURtszuxhM14HXON2A"
         },
+        "amendmentOf": {},
         "rateEntry": null,
         "rateAuthor": null,
         "closeEntry": null,
@@ -29368,6 +29549,7 @@
         "paymentEntries": {
           "ben:y1": "B3ckDURtszuxhM14HXON2A"
         },
+        "amendmentOf": {},
         "rateEntry": null,
         "rateAuthor": null,
         "closeEntry": null,
@@ -29571,6 +29753,9 @@
         },
         "paymentEntries": {
           "ben:y1": "B3ckDURtszuxhM14HXON2A"
+        },
+        "amendmentOf": {
+          "phOCwe4O1laB5l2mNyKxPA": "MZFvL5roEQpvyc_26A1Lpg"
         },
         "rateEntry": null,
         "rateAuthor": null,
@@ -29796,6 +29981,9 @@
         "paymentEntries": {
           "ben:y1": "B3ckDURtszuxhM14HXON2A"
         },
+        "amendmentOf": {
+          "2X1bFCrG57jIsunNcqovbw": "8uGpU8jxjqTFabVHdYu9Hg"
+        },
         "rateEntry": null,
         "rateAuthor": null,
         "closeEntry": null,
@@ -30007,6 +30195,7 @@
           "ben:t1:ana": "muV4cvUnRdA4SAh_Z90tdQ",
           "ben:y1": "B3ckDURtszuxhM14HXON2A"
         },
+        "amendmentOf": {},
         "rateEntry": null,
         "rateAuthor": null,
         "closeEntry": null,
@@ -30241,6 +30430,7 @@
         "paymentEntries": {
           "ben:y1": "B3ckDURtszuxhM14HXON2A"
         },
+        "amendmentOf": {},
         "rateEntry": null,
         "rateAuthor": null,
         "closeEntry": null,
@@ -30434,6 +30624,7 @@
         "paymentEntries": {
           "ben:y1": "B3ckDURtszuxhM14HXON2A"
         },
+        "amendmentOf": {},
         "rateEntry": null,
         "rateAuthor": null,
         "closeEntry": null,
@@ -30639,6 +30830,7 @@
         "paymentEntries": {
           "ben:y1": "B3ckDURtszuxhM14HXON2A"
         },
+        "amendmentOf": {},
         "rateEntry": null,
         "rateAuthor": null,
         "closeEntry": null,
@@ -30801,6 +30993,7 @@
           "ana:x1": "ana"
         },
         "paymentEntries": {},
+        "amendmentOf": {},
         "rateEntry": "BhQgaCrlSrIdUXFi-OVW1A",
         "rateAuthor": "ApZHVpWh2dPamJ4mU-Yrpg",
         "closeEntry": null,
@@ -30996,6 +31189,7 @@
         "paymentEntries": {
           "ben:y1": "B3ckDURtszuxhM14HXON2A"
         },
+        "amendmentOf": {},
         "rateEntry": "0KDngG0krQf8peG1fxsalg",
         "rateAuthor": "ana",
         "closeEntry": null,
@@ -31185,6 +31379,7 @@
         "paymentEntries": {
           "ben:y1": "B3ckDURtszuxhM14HXON2A"
         },
+        "amendmentOf": {},
         "rateEntry": "0KDngG0krQf8peG1fxsalg",
         "rateAuthor": "ana",
         "closeEntry": null,
@@ -31384,6 +31579,7 @@
         "paymentEntries": {
           "ben:y1": "B3ckDURtszuxhM14HXON2A"
         },
+        "amendmentOf": {},
         "rateEntry": "6vRWe_9NU3X-6fsN7dRaIQ",
         "rateAuthor": "ana",
         "closeEntry": null,
@@ -31571,6 +31767,7 @@
         "paymentEntries": {
           "ben:y1": "B3ckDURtszuxhM14HXON2A"
         },
+        "amendmentOf": {},
         "rateEntry": "0KDngG0krQf8peG1fxsalg",
         "rateAuthor": "ana",
         "closeEntry": null,
@@ -31746,6 +31943,7 @@
         "paymentEntries": {
           "ben:y1": "B3ckDURtszuxhM14HXON2A"
         },
+        "amendmentOf": {},
         "rateEntry": null,
         "rateAuthor": null,
         "closeEntry": null,
@@ -31949,6 +32147,7 @@
         "paymentEntries": {
           "ben:y1": "B3ckDURtszuxhM14HXON2A"
         },
+        "amendmentOf": {},
         "rateEntry": "0KDngG0krQf8peG1fxsalg",
         "rateAuthor": "ana",
         "closeEntry": null,
@@ -32142,6 +32341,7 @@
         "paymentEntries": {
           "ben:y1": "B3ckDURtszuxhM14HXON2A"
         },
+        "amendmentOf": {},
         "rateEntry": "KF5kdRd_3cN1xaTVUuyq7g",
         "rateAuthor": "ana",
         "closeEntry": null,
@@ -32329,6 +32529,7 @@
         "paymentEntries": {
           "ben:y1": "B3ckDURtszuxhM14HXON2A"
         },
+        "amendmentOf": {},
         "rateEntry": "1swyE5iZugSBkIGb47UNYw",
         "rateAuthor": "ana",
         "closeEntry": null,
@@ -32498,6 +32699,9 @@
         },
         "paymentEntries": {
           "ben:y1": "B3ckDURtszuxhM14HXON2A"
+        },
+        "amendmentOf": {
+          "Cm6ytDBjnaMwpwYXEzpkHQ": "jMiCUxdokAhAEJ7TazQwvA"
         },
         "rateEntry": null,
         "rateAuthor": null,
@@ -32683,6 +32887,9 @@
         "paymentEntries": {
           "ben:y1": "B3ckDURtszuxhM14HXON2A"
         },
+        "amendmentOf": {
+          "-8MfAtklgNLkp_x2_ne8Xg": "9lJHWZ6kQHcmbxEtCyWCfQ"
+        },
         "rateEntry": null,
         "rateAuthor": null,
         "closeEntry": null,
@@ -32866,6 +33073,9 @@
           "ana:x1": "ana"
         },
         "paymentEntries": {},
+        "amendmentOf": {
+          "-8MfAtklgNLkp_x2_ne8Xg": "qtHk7ZY4z0Mjvr22T0r-Jw"
+        },
         "rateEntry": null,
         "rateAuthor": null,
         "closeEntry": null,
@@ -33062,6 +33272,7 @@
         "paymentEntries": {
           "ben:y2": "hWVPaNkk5c0N7wiX6yYsEQ"
         },
+        "amendmentOf": {},
         "rateEntry": null,
         "rateAuthor": null,
         "closeEntry": null,
@@ -33255,6 +33466,7 @@
         "paymentEntries": {
           "ben:y2": "bWmMr533_eulkMXbKUcfxg"
         },
+        "amendmentOf": {},
         "rateEntry": null,
         "rateAuthor": null,
         "closeEntry": null,
@@ -33478,6 +33690,9 @@
           "ben:y1": "B3ckDURtszuxhM14HXON2A",
           "ben:y5": "PdYngoYfdOl644fORbcyNA"
         },
+        "amendmentOf": {
+          "PdYngoYfdOl644fORbcyNA": "YrLxyuzPiaf7bwlwxoBmoQ"
+        },
         "rateEntry": null,
         "rateAuthor": null,
         "closeEntry": null,
@@ -33661,6 +33876,7 @@
         "paymentEntries": {
           "ben:y1": "B3ckDURtszuxhM14HXON2A"
         },
+        "amendmentOf": {},
         "rateEntry": null,
         "rateAuthor": null,
         "closeEntry": null,
@@ -33854,6 +34070,7 @@
         "paymentEntries": {
           "ben:y1": "B3ckDURtszuxhM14HXON2A"
         },
+        "amendmentOf": {},
         "rateEntry": null,
         "rateAuthor": null,
         "closeEntry": "-b2EMCArCpDBJfHnzo2rYg",
@@ -34062,6 +34279,7 @@
         "paymentEntries": {
           "ben:y1": "B3ckDURtszuxhM14HXON2A"
         },
+        "amendmentOf": {},
         "rateEntry": null,
         "rateAuthor": null,
         "closeEntry": "-b2EMCArCpDBJfHnzo2rYg",
@@ -34208,6 +34426,7 @@
           "ben:x6": "ben"
         },
         "paymentEntries": {},
+        "amendmentOf": {},
         "rateEntry": null,
         "rateAuthor": null,
         "closeEntry": null,
@@ -34377,6 +34596,7 @@
         "paymentEntries": {
           "ben:y1": "B3ckDURtszuxhM14HXON2A"
         },
+        "amendmentOf": {},
         "rateEntry": null,
         "rateAuthor": null,
         "closeEntry": "-b2EMCArCpDBJfHnzo2rYg",
@@ -34544,6 +34764,7 @@
         "paymentEntries": {
           "ben:y1": "B3ckDURtszuxhM14HXON2A"
         },
+        "amendmentOf": {},
         "rateEntry": null,
         "rateAuthor": null,
         "closeEntry": null,
@@ -34754,6 +34975,7 @@
         "paymentEntries": {
           "ben:y1": "B3ckDURtszuxhM14HXON2A"
         },
+        "amendmentOf": {},
         "rateEntry": null,
         "rateAuthor": null,
         "closeEntry": null,
@@ -34959,6 +35181,7 @@
         "paymentEntries": {
           "ben:y1": "B3ckDURtszuxhM14HXON2A"
         },
+        "amendmentOf": {},
         "rateEntry": null,
         "rateAuthor": null,
         "closeEntry": null,
@@ -35134,6 +35357,7 @@
         "paymentEntries": {
           "ben:y1": "B3ckDURtszuxhM14HXON2A"
         },
+        "amendmentOf": {},
         "rateEntry": null,
         "rateAuthor": null,
         "closeEntry": null,
@@ -35351,6 +35575,7 @@
         "paymentEntries": {
           "ben:y1": "B3ckDURtszuxhM14HXON2A"
         },
+        "amendmentOf": {},
         "rateEntry": null,
         "rateAuthor": null,
         "closeEntry": "fga0rcWOMDSiomgQ6-0jiw",
@@ -35518,6 +35743,7 @@
         "paymentEntries": {
           "ben:y1": "B3ckDURtszuxhM14HXON2A"
         },
+        "amendmentOf": {},
         "rateEntry": null,
         "rateAuthor": null,
         "closeEntry": null,
@@ -35708,6 +35934,7 @@
         "paymentEntries": {
           "ben:y1": "B3ckDURtszuxhM14HXON2A"
         },
+        "amendmentOf": {},
         "rateEntry": null,
         "rateAuthor": null,
         "closeEntry": null,
@@ -35877,6 +36104,7 @@
         "paymentEntries": {
           "ben:y1": "B3ckDURtszuxhM14HXON2A"
         },
+        "amendmentOf": {},
         "rateEntry": null,
         "rateAuthor": null,
         "closeEntry": null,
@@ -36039,6 +36267,7 @@
         "paymentEntries": {
           "ben:y1": "B3ckDURtszuxhM14HXON2A"
         },
+        "amendmentOf": {},
         "rateEntry": null,
         "rateAuthor": null,
         "closeEntry": null,
@@ -36214,6 +36443,7 @@
         "paymentEntries": {
           "ben:y1": "B3ckDURtszuxhM14HXON2A"
         },
+        "amendmentOf": {},
         "rateEntry": null,
         "rateAuthor": null,
         "closeEntry": "-b2EMCArCpDBJfHnzo2rYg",
@@ -36396,6 +36626,9 @@
         },
         "paymentEntries": {
           "ben:y1": "B3ckDURtszuxhM14HXON2A"
+        },
+        "amendmentOf": {
+          "E2F0Th22XCA-ytYNa8sAKw": "MXySLwGEgmwtpHtJyCOQRA"
         },
         "rateEntry": null,
         "rateAuthor": null,
@@ -36611,6 +36844,7 @@
         "paymentEntries": {
           "ben:y1": "B3ckDURtszuxhM14HXON2A"
         },
+        "amendmentOf": {},
         "rateEntry": null,
         "rateAuthor": null,
         "closeEntry": null,
@@ -36820,6 +37054,7 @@
         "paymentEntries": {
           "ben:y1": "B3ckDURtszuxhM14HXON2A"
         },
+        "amendmentOf": {},
         "rateEntry": null,
         "rateAuthor": null,
         "closeEntry": null,
@@ -37007,6 +37242,7 @@
         "paymentEntries": {
           "ben:y1": "B3ckDURtszuxhM14HXON2A"
         },
+        "amendmentOf": {},
         "rateEntry": null,
         "rateAuthor": null,
         "closeEntry": null,
@@ -37224,6 +37460,7 @@
         "paymentEntries": {
           "ben:y1": "B3ckDURtszuxhM14HXON2A"
         },
+        "amendmentOf": {},
         "rateEntry": null,
         "rateAuthor": null,
         "closeEntry": null,
@@ -37420,6 +37657,7 @@
         "paymentEntries": {
           "ben:y1": "B3ckDURtszuxhM14HXON2A"
         },
+        "amendmentOf": {},
         "rateEntry": null,
         "rateAuthor": null,
         "closeEntry": "-b2EMCArCpDBJfHnzo2rYg",
@@ -37607,6 +37845,7 @@
         "paymentEntries": {
           "ben:y1": "B3ckDURtszuxhM14HXON2A"
         },
+        "amendmentOf": {},
         "rateEntry": null,
         "rateAuthor": null,
         "closeEntry": "-b2EMCArCpDBJfHnzo2rYg",
@@ -37820,6 +38059,7 @@
         "paymentEntries": {
           "ben:y1": "B3ckDURtszuxhM14HXON2A"
         },
+        "amendmentOf": {},
         "rateEntry": null,
         "rateAuthor": null,
         "closeEntry": null,
@@ -37850,6 +38090,2602 @@
         "balances": {
           "ana": 4500,
           "ben": -4500
+        }
+      }
+    },
+    {
+      "name": "a_second_payout_replaced_is_reported",
+      "log": [
+        {
+          "v": 1,
+          "author": "ana",
+          "kind": "createBill",
+          "at": "2026-10-28T19:00:00.000Z",
+          "name": "Dinner",
+          "currency": "EUR",
+          "splitMode": "equal",
+          "creatorKey": "a2tra2tra2tra2tra2tra2tra2tra2tra2tra2tra2s",
+          "nonce": "bm5ubm5ubm5ubm5ubm5ubg",
+          "id": "g0a5mrH6D5nx5bJ7KrgwVA"
+        },
+        {
+          "v": 1,
+          "id": "PTdfEJ_Bx2dEWYejZqabfQ",
+          "author": "ana",
+          "kind": "joinBill",
+          "at": "2026-10-28T19:01:00.000Z",
+          "participant": {
+            "id": "ana",
+            "name": "Ana",
+            "payTo": "u13j3q8q8f9hx2nx0w9l52dqksy4png7fgm0lqjh8ahn9enyvz5z9xnwzdcdjmpf756s2y88rnyr9px4f4k9w03sl6fr4vwsqcvg8ggfjx"
+          }
+        },
+        {
+          "v": 1,
+          "id": "gpIV-G7PFR7ZuWLZrz81CA",
+          "author": "ben",
+          "kind": "joinBill",
+          "at": "2026-10-28T19:02:00.000Z",
+          "participant": {
+            "id": "ben",
+            "name": "Ben",
+            "payouts": [
+              {
+                "type": "swap",
+                "asset": "USDC",
+                "chain": "base",
+                "address": "0xben"
+              },
+              {
+                "type": "zec",
+                "address": "u1nztelxna9h7w0vtpd2xjhxt4lpu8s9cmdl8n8vcr7actf2ny45nd07cy8cyuhuvw3axcp545y0ktq9cezuzx84jyhex8dk4tdvwhu4dl"
+              }
+            ]
+          }
+        },
+        {
+          "v": 1,
+          "id": "WJpESuR4bs49Pa4Qz_-jyw",
+          "author": "ben",
+          "kind": "joinBill",
+          "at": "2026-10-28T19:08:00.000Z",
+          "participant": {
+            "id": "ben",
+            "name": "Ben",
+            "payouts": [
+              {
+                "type": "swap",
+                "asset": "USDC",
+                "chain": "base",
+                "address": "0xben"
+              },
+              {
+                "type": "zec",
+                "address": "u1ddnjsdcpm36r6aq79n3s68shjweksnmwtdltrh046s8m6xcws9ygyawalxx8n6hg6vegk0wh8zjnafxgh6msppjsljvyt0ynece3lvm0"
+              }
+            ]
+          }
+        }
+      ],
+      "billId": "g0a5mrH6D5nx5bJ7KrgwVA",
+      "expect": {
+        "bill": {
+          "v": 1,
+          "id": "g0a5mrH6D5nx5bJ7KrgwVA",
+          "name": "Dinner",
+          "currency": "EUR",
+          "splitMode": "equal",
+          "participants": [
+            {
+              "id": "ana",
+              "name": "Ana",
+              "payTo": "u13j3q8q8f9hx2nx0w9l52dqksy4png7fgm0lqjh8ahn9enyvz5z9xnwzdcdjmpf756s2y88rnyr9px4f4k9w03sl6fr4vwsqcvg8ggfjx"
+            },
+            {
+              "id": "ben",
+              "name": "Ben",
+              "payouts": [
+                {
+                  "type": "swap",
+                  "asset": "USDC",
+                  "chain": "base",
+                  "address": "0xben"
+                },
+                {
+                  "type": "zec",
+                  "address": "u1ddnjsdcpm36r6aq79n3s68shjweksnmwtdltrh046s8m6xcws9ygyawalxx8n6hg6vegk0wh8zjnafxgh6msppjsljvyt0ynece3lvm0"
+                }
+              ]
+            }
+          ],
+          "expenses": [],
+          "payments": [],
+          "confirmedPayments": []
+        },
+        "creator": "ana",
+        "identities": {
+          "bound": {}
+        },
+        "replacedAddresses": [
+          {
+            "id": "ben",
+            "from": "u1nztelxna9h7w0vtpd2xjhxt4lpu8s9cmdl8n8vcr7actf2ny45nd07cy8cyuhuvw3axcp545y0ktq9cezuzx84jyhex8dk4tdvwhu4dl",
+            "to": "u1ddnjsdcpm36r6aq79n3s68shjweksnmwtdltrh046s8m6xcws9ygyawalxx8n6hg6vegk0wh8zjnafxgh6msppjsljvyt0ynece3lvm0"
+          }
+        ],
+        "paymentAuthors": {},
+        "paymentDigests": {},
+        "expenseEntries": {},
+        "expenseAuthors": {},
+        "paymentEntries": {},
+        "amendmentOf": {},
+        "rateEntry": null,
+        "rateAuthor": null,
+        "closeEntry": null,
+        "closedOver": "kpiDjGACNsHeHsWKfKFecA",
+        "withdrawn": [],
+        "setAside": [],
+        "balances": {
+          "ana": 0,
+          "ben": 0
+        }
+      }
+    },
+    {
+      "name": "a_swap_moved_to_another_chain_under_one_address_is_reported",
+      "log": [
+        {
+          "v": 1,
+          "author": "ana",
+          "kind": "createBill",
+          "at": "2026-10-28T19:00:00.000Z",
+          "name": "Dinner",
+          "currency": "EUR",
+          "splitMode": "equal",
+          "creatorKey": "a2tra2tra2tra2tra2tra2tra2tra2tra2tra2tra2s",
+          "nonce": "bm5ubm5ubm5ubm5ubm5ubg",
+          "id": "g0a5mrH6D5nx5bJ7KrgwVA"
+        },
+        {
+          "v": 1,
+          "id": "PTdfEJ_Bx2dEWYejZqabfQ",
+          "author": "ana",
+          "kind": "joinBill",
+          "at": "2026-10-28T19:01:00.000Z",
+          "participant": {
+            "id": "ana",
+            "name": "Ana",
+            "payTo": "u13j3q8q8f9hx2nx0w9l52dqksy4png7fgm0lqjh8ahn9enyvz5z9xnwzdcdjmpf756s2y88rnyr9px4f4k9w03sl6fr4vwsqcvg8ggfjx"
+          }
+        },
+        {
+          "v": 1,
+          "id": "ORWjlUF9PCkZBDIayhmkDw",
+          "author": "ben",
+          "kind": "joinBill",
+          "at": "2026-10-28T19:02:00.000Z",
+          "participant": {
+            "id": "ben",
+            "name": "Ben",
+            "payouts": [
+              {
+                "type": "swap",
+                "asset": "USDC",
+                "chain": "base",
+                "address": "0xben"
+              }
+            ]
+          }
+        },
+        {
+          "v": 1,
+          "id": "LQd9ktEgKQrnBZQIt-HCWA",
+          "author": "ben",
+          "kind": "joinBill",
+          "at": "2026-10-28T19:08:00.000Z",
+          "participant": {
+            "id": "ben",
+            "name": "Ben",
+            "payouts": [
+              {
+                "type": "swap",
+                "asset": "USDC",
+                "chain": "pol",
+                "address": "0xben"
+              }
+            ]
+          }
+        }
+      ],
+      "billId": "g0a5mrH6D5nx5bJ7KrgwVA",
+      "expect": {
+        "bill": {
+          "v": 1,
+          "id": "g0a5mrH6D5nx5bJ7KrgwVA",
+          "name": "Dinner",
+          "currency": "EUR",
+          "splitMode": "equal",
+          "participants": [
+            {
+              "id": "ana",
+              "name": "Ana",
+              "payTo": "u13j3q8q8f9hx2nx0w9l52dqksy4png7fgm0lqjh8ahn9enyvz5z9xnwzdcdjmpf756s2y88rnyr9px4f4k9w03sl6fr4vwsqcvg8ggfjx"
+            },
+            {
+              "id": "ben",
+              "name": "Ben",
+              "payouts": [
+                {
+                  "type": "swap",
+                  "asset": "USDC",
+                  "chain": "pol",
+                  "address": "0xben"
+                }
+              ]
+            }
+          ],
+          "expenses": [],
+          "payments": [],
+          "confirmedPayments": []
+        },
+        "creator": "ana",
+        "identities": {
+          "bound": {}
+        },
+        "replacedAddresses": [
+          {
+            "id": "ben",
+            "from": "0xben",
+            "to": "0xben"
+          }
+        ],
+        "paymentAuthors": {},
+        "paymentDigests": {},
+        "expenseEntries": {},
+        "expenseAuthors": {},
+        "paymentEntries": {},
+        "amendmentOf": {},
+        "rateEntry": null,
+        "rateAuthor": null,
+        "closeEntry": null,
+        "closedOver": "kpiDjGACNsHeHsWKfKFecA",
+        "withdrawn": [],
+        "setAside": [],
+        "balances": {
+          "ana": 0,
+          "ben": 0
+        }
+      }
+    },
+    {
+      "name": "a_swap_moved_to_another_asset_under_one_address_is_reported",
+      "log": [
+        {
+          "v": 1,
+          "author": "ana",
+          "kind": "createBill",
+          "at": "2026-10-28T19:00:00.000Z",
+          "name": "Dinner",
+          "currency": "EUR",
+          "splitMode": "equal",
+          "creatorKey": "a2tra2tra2tra2tra2tra2tra2tra2tra2tra2tra2s",
+          "nonce": "bm5ubm5ubm5ubm5ubm5ubg",
+          "id": "g0a5mrH6D5nx5bJ7KrgwVA"
+        },
+        {
+          "v": 1,
+          "id": "PTdfEJ_Bx2dEWYejZqabfQ",
+          "author": "ana",
+          "kind": "joinBill",
+          "at": "2026-10-28T19:01:00.000Z",
+          "participant": {
+            "id": "ana",
+            "name": "Ana",
+            "payTo": "u13j3q8q8f9hx2nx0w9l52dqksy4png7fgm0lqjh8ahn9enyvz5z9xnwzdcdjmpf756s2y88rnyr9px4f4k9w03sl6fr4vwsqcvg8ggfjx"
+          }
+        },
+        {
+          "v": 1,
+          "id": "0Db0ZsN6e_DVjJ_T6_d-QA",
+          "author": "ben",
+          "kind": "joinBill",
+          "at": "2026-10-28T19:02:00.000Z",
+          "participant": {
+            "id": "ben",
+            "name": "Ben",
+            "payouts": [
+              {
+                "type": "zec",
+                "address": "u1nztelxna9h7w0vtpd2xjhxt4lpu8s9cmdl8n8vcr7actf2ny45nd07cy8cyuhuvw3axcp545y0ktq9cezuzx84jyhex8dk4tdvwhu4dl"
+              },
+              {
+                "type": "swap",
+                "asset": "USDC",
+                "chain": "base",
+                "address": "0xben"
+              }
+            ]
+          }
+        },
+        {
+          "v": 1,
+          "id": "3ssYsHDorgfJCgUutxCU-Q",
+          "author": "ben",
+          "kind": "joinBill",
+          "at": "2026-10-28T19:08:00.000Z",
+          "participant": {
+            "id": "ben",
+            "name": "Ben",
+            "payouts": [
+              {
+                "type": "zec",
+                "address": "u1nztelxna9h7w0vtpd2xjhxt4lpu8s9cmdl8n8vcr7actf2ny45nd07cy8cyuhuvw3axcp545y0ktq9cezuzx84jyhex8dk4tdvwhu4dl"
+              },
+              {
+                "type": "swap",
+                "asset": "USDT",
+                "chain": "base",
+                "address": "0xben"
+              }
+            ]
+          }
+        }
+      ],
+      "billId": "g0a5mrH6D5nx5bJ7KrgwVA",
+      "expect": {
+        "bill": {
+          "v": 1,
+          "id": "g0a5mrH6D5nx5bJ7KrgwVA",
+          "name": "Dinner",
+          "currency": "EUR",
+          "splitMode": "equal",
+          "participants": [
+            {
+              "id": "ana",
+              "name": "Ana",
+              "payTo": "u13j3q8q8f9hx2nx0w9l52dqksy4png7fgm0lqjh8ahn9enyvz5z9xnwzdcdjmpf756s2y88rnyr9px4f4k9w03sl6fr4vwsqcvg8ggfjx"
+            },
+            {
+              "id": "ben",
+              "name": "Ben",
+              "payouts": [
+                {
+                  "type": "zec",
+                  "address": "u1nztelxna9h7w0vtpd2xjhxt4lpu8s9cmdl8n8vcr7actf2ny45nd07cy8cyuhuvw3axcp545y0ktq9cezuzx84jyhex8dk4tdvwhu4dl"
+                },
+                {
+                  "type": "swap",
+                  "asset": "USDT",
+                  "chain": "base",
+                  "address": "0xben"
+                }
+              ]
+            }
+          ],
+          "expenses": [],
+          "payments": [],
+          "confirmedPayments": []
+        },
+        "creator": "ana",
+        "identities": {
+          "bound": {}
+        },
+        "replacedAddresses": [
+          {
+            "id": "ben",
+            "from": "0xben",
+            "to": "0xben"
+          }
+        ],
+        "paymentAuthors": {},
+        "paymentDigests": {},
+        "expenseEntries": {},
+        "expenseAuthors": {},
+        "paymentEntries": {},
+        "amendmentOf": {},
+        "rateEntry": null,
+        "rateAuthor": null,
+        "closeEntry": null,
+        "closedOver": "kpiDjGACNsHeHsWKfKFecA",
+        "withdrawn": [],
+        "setAside": [],
+        "balances": {
+          "ana": 0,
+          "ben": 0
+        }
+      }
+    },
+    {
+      "name": "a_lower_payout_taken_away_is_reported",
+      "log": [
+        {
+          "v": 1,
+          "author": "ana",
+          "kind": "createBill",
+          "at": "2026-10-28T19:00:00.000Z",
+          "name": "Dinner",
+          "currency": "EUR",
+          "splitMode": "equal",
+          "creatorKey": "a2tra2tra2tra2tra2tra2tra2tra2tra2tra2tra2s",
+          "nonce": "bm5ubm5ubm5ubm5ubm5ubg",
+          "id": "g0a5mrH6D5nx5bJ7KrgwVA"
+        },
+        {
+          "v": 1,
+          "id": "PTdfEJ_Bx2dEWYejZqabfQ",
+          "author": "ana",
+          "kind": "joinBill",
+          "at": "2026-10-28T19:01:00.000Z",
+          "participant": {
+            "id": "ana",
+            "name": "Ana",
+            "payTo": "u13j3q8q8f9hx2nx0w9l52dqksy4png7fgm0lqjh8ahn9enyvz5z9xnwzdcdjmpf756s2y88rnyr9px4f4k9w03sl6fr4vwsqcvg8ggfjx"
+          }
+        },
+        {
+          "v": 1,
+          "id": "0Db0ZsN6e_DVjJ_T6_d-QA",
+          "author": "ben",
+          "kind": "joinBill",
+          "at": "2026-10-28T19:02:00.000Z",
+          "participant": {
+            "id": "ben",
+            "name": "Ben",
+            "payouts": [
+              {
+                "type": "zec",
+                "address": "u1nztelxna9h7w0vtpd2xjhxt4lpu8s9cmdl8n8vcr7actf2ny45nd07cy8cyuhuvw3axcp545y0ktq9cezuzx84jyhex8dk4tdvwhu4dl"
+              },
+              {
+                "type": "swap",
+                "asset": "USDC",
+                "chain": "base",
+                "address": "0xben"
+              }
+            ]
+          }
+        },
+        {
+          "v": 1,
+          "id": "Qgg9cex8QEYJgqT1haj9wQ",
+          "author": "ben",
+          "kind": "joinBill",
+          "at": "2026-10-28T19:08:00.000Z",
+          "participant": {
+            "id": "ben",
+            "name": "Ben",
+            "payouts": [
+              {
+                "type": "zec",
+                "address": "u1nztelxna9h7w0vtpd2xjhxt4lpu8s9cmdl8n8vcr7actf2ny45nd07cy8cyuhuvw3axcp545y0ktq9cezuzx84jyhex8dk4tdvwhu4dl"
+              }
+            ]
+          }
+        }
+      ],
+      "billId": "g0a5mrH6D5nx5bJ7KrgwVA",
+      "expect": {
+        "bill": {
+          "v": 1,
+          "id": "g0a5mrH6D5nx5bJ7KrgwVA",
+          "name": "Dinner",
+          "currency": "EUR",
+          "splitMode": "equal",
+          "participants": [
+            {
+              "id": "ana",
+              "name": "Ana",
+              "payTo": "u13j3q8q8f9hx2nx0w9l52dqksy4png7fgm0lqjh8ahn9enyvz5z9xnwzdcdjmpf756s2y88rnyr9px4f4k9w03sl6fr4vwsqcvg8ggfjx"
+            },
+            {
+              "id": "ben",
+              "name": "Ben",
+              "payouts": [
+                {
+                  "type": "zec",
+                  "address": "u1nztelxna9h7w0vtpd2xjhxt4lpu8s9cmdl8n8vcr7actf2ny45nd07cy8cyuhuvw3axcp545y0ktq9cezuzx84jyhex8dk4tdvwhu4dl"
+                }
+              ]
+            }
+          ],
+          "expenses": [],
+          "payments": [],
+          "confirmedPayments": []
+        },
+        "creator": "ana",
+        "identities": {
+          "bound": {}
+        },
+        "replacedAddresses": [
+          {
+            "id": "ben",
+            "from": "0xben",
+            "to": null
+          }
+        ],
+        "paymentAuthors": {},
+        "paymentDigests": {},
+        "expenseEntries": {},
+        "expenseAuthors": {},
+        "paymentEntries": {},
+        "amendmentOf": {},
+        "rateEntry": null,
+        "rateAuthor": null,
+        "closeEntry": null,
+        "closedOver": "kpiDjGACNsHeHsWKfKFecA",
+        "withdrawn": [],
+        "setAside": [],
+        "balances": {
+          "ana": 0,
+          "ben": 0
+        }
+      }
+    },
+    {
+      "name": "every_payout_replaced_is_reported",
+      "log": [
+        {
+          "v": 1,
+          "author": "ana",
+          "kind": "createBill",
+          "at": "2026-10-28T19:00:00.000Z",
+          "name": "Dinner",
+          "currency": "EUR",
+          "splitMode": "equal",
+          "creatorKey": "a2tra2tra2tra2tra2tra2tra2tra2tra2tra2tra2s",
+          "nonce": "bm5ubm5ubm5ubm5ubm5ubg",
+          "id": "g0a5mrH6D5nx5bJ7KrgwVA"
+        },
+        {
+          "v": 1,
+          "id": "PTdfEJ_Bx2dEWYejZqabfQ",
+          "author": "ana",
+          "kind": "joinBill",
+          "at": "2026-10-28T19:01:00.000Z",
+          "participant": {
+            "id": "ana",
+            "name": "Ana",
+            "payTo": "u13j3q8q8f9hx2nx0w9l52dqksy4png7fgm0lqjh8ahn9enyvz5z9xnwzdcdjmpf756s2y88rnyr9px4f4k9w03sl6fr4vwsqcvg8ggfjx"
+          }
+        },
+        {
+          "v": 1,
+          "id": "0Db0ZsN6e_DVjJ_T6_d-QA",
+          "author": "ben",
+          "kind": "joinBill",
+          "at": "2026-10-28T19:02:00.000Z",
+          "participant": {
+            "id": "ben",
+            "name": "Ben",
+            "payouts": [
+              {
+                "type": "zec",
+                "address": "u1nztelxna9h7w0vtpd2xjhxt4lpu8s9cmdl8n8vcr7actf2ny45nd07cy8cyuhuvw3axcp545y0ktq9cezuzx84jyhex8dk4tdvwhu4dl"
+              },
+              {
+                "type": "swap",
+                "asset": "USDC",
+                "chain": "base",
+                "address": "0xben"
+              }
+            ]
+          }
+        },
+        {
+          "v": 1,
+          "id": "UZCBeoepMSHXCzUvTGeSmQ",
+          "author": "ben",
+          "kind": "joinBill",
+          "at": "2026-10-28T19:08:00.000Z",
+          "participant": {
+            "id": "ben",
+            "name": "Ben",
+            "payouts": [
+              {
+                "type": "zec",
+                "address": "u1ddnjsdcpm36r6aq79n3s68shjweksnmwtdltrh046s8m6xcws9ygyawalxx8n6hg6vegk0wh8zjnafxgh6msppjsljvyt0ynece3lvm0"
+              },
+              {
+                "type": "swap",
+                "asset": "USDC",
+                "chain": "base",
+                "address": "0xmallory"
+              }
+            ]
+          }
+        }
+      ],
+      "billId": "g0a5mrH6D5nx5bJ7KrgwVA",
+      "expect": {
+        "bill": {
+          "v": 1,
+          "id": "g0a5mrH6D5nx5bJ7KrgwVA",
+          "name": "Dinner",
+          "currency": "EUR",
+          "splitMode": "equal",
+          "participants": [
+            {
+              "id": "ana",
+              "name": "Ana",
+              "payTo": "u13j3q8q8f9hx2nx0w9l52dqksy4png7fgm0lqjh8ahn9enyvz5z9xnwzdcdjmpf756s2y88rnyr9px4f4k9w03sl6fr4vwsqcvg8ggfjx"
+            },
+            {
+              "id": "ben",
+              "name": "Ben",
+              "payouts": [
+                {
+                  "type": "zec",
+                  "address": "u1ddnjsdcpm36r6aq79n3s68shjweksnmwtdltrh046s8m6xcws9ygyawalxx8n6hg6vegk0wh8zjnafxgh6msppjsljvyt0ynece3lvm0"
+                },
+                {
+                  "type": "swap",
+                  "asset": "USDC",
+                  "chain": "base",
+                  "address": "0xmallory"
+                }
+              ]
+            }
+          ],
+          "expenses": [],
+          "payments": [],
+          "confirmedPayments": []
+        },
+        "creator": "ana",
+        "identities": {
+          "bound": {}
+        },
+        "replacedAddresses": [
+          {
+            "id": "ben",
+            "from": "u1nztelxna9h7w0vtpd2xjhxt4lpu8s9cmdl8n8vcr7actf2ny45nd07cy8cyuhuvw3axcp545y0ktq9cezuzx84jyhex8dk4tdvwhu4dl",
+            "to": "u1ddnjsdcpm36r6aq79n3s68shjweksnmwtdltrh046s8m6xcws9ygyawalxx8n6hg6vegk0wh8zjnafxgh6msppjsljvyt0ynece3lvm0"
+          },
+          {
+            "id": "ben",
+            "from": "0xben",
+            "to": "0xmallory"
+          }
+        ],
+        "paymentAuthors": {},
+        "paymentDigests": {},
+        "expenseEntries": {},
+        "expenseAuthors": {},
+        "paymentEntries": {},
+        "amendmentOf": {},
+        "rateEntry": null,
+        "rateAuthor": null,
+        "closeEntry": null,
+        "closedOver": "kpiDjGACNsHeHsWKfKFecA",
+        "withdrawn": [],
+        "setAside": [],
+        "balances": {
+          "ana": 0,
+          "ben": 0
+        }
+      }
+    },
+    {
+      "name": "a_payout_behind_a_first_with_no_address_is_reported",
+      "log": [
+        {
+          "v": 1,
+          "author": "ana",
+          "kind": "createBill",
+          "at": "2026-10-28T19:00:00.000Z",
+          "name": "Dinner",
+          "currency": "EUR",
+          "splitMode": "equal",
+          "creatorKey": "a2tra2tra2tra2tra2tra2tra2tra2tra2tra2tra2s",
+          "nonce": "bm5ubm5ubm5ubm5ubm5ubg",
+          "id": "g0a5mrH6D5nx5bJ7KrgwVA"
+        },
+        {
+          "v": 1,
+          "id": "PTdfEJ_Bx2dEWYejZqabfQ",
+          "author": "ana",
+          "kind": "joinBill",
+          "at": "2026-10-28T19:01:00.000Z",
+          "participant": {
+            "id": "ana",
+            "name": "Ana",
+            "payTo": "u13j3q8q8f9hx2nx0w9l52dqksy4png7fgm0lqjh8ahn9enyvz5z9xnwzdcdjmpf756s2y88rnyr9px4f4k9w03sl6fr4vwsqcvg8ggfjx"
+          }
+        },
+        {
+          "v": 1,
+          "id": "33cmS1oZhq6-1EpzXPdxjg",
+          "author": "ben",
+          "kind": "joinBill",
+          "at": "2026-10-28T19:02:00.000Z",
+          "participant": {
+            "id": "ben",
+            "name": "Ben",
+            "payouts": [
+              {
+                "type": "cash"
+              },
+              {
+                "type": "zec",
+                "address": "u1nztelxna9h7w0vtpd2xjhxt4lpu8s9cmdl8n8vcr7actf2ny45nd07cy8cyuhuvw3axcp545y0ktq9cezuzx84jyhex8dk4tdvwhu4dl"
+              }
+            ]
+          }
+        },
+        {
+          "v": 1,
+          "id": "KLQnaVDrtzaIgq3P-jQzTQ",
+          "author": "ben",
+          "kind": "joinBill",
+          "at": "2026-10-28T19:08:00.000Z",
+          "participant": {
+            "id": "ben",
+            "name": "Ben",
+            "payouts": [
+              {
+                "type": "cash"
+              },
+              {
+                "type": "zec",
+                "address": "u1ddnjsdcpm36r6aq79n3s68shjweksnmwtdltrh046s8m6xcws9ygyawalxx8n6hg6vegk0wh8zjnafxgh6msppjsljvyt0ynece3lvm0"
+              }
+            ]
+          }
+        }
+      ],
+      "billId": "g0a5mrH6D5nx5bJ7KrgwVA",
+      "expect": {
+        "bill": {
+          "v": 1,
+          "id": "g0a5mrH6D5nx5bJ7KrgwVA",
+          "name": "Dinner",
+          "currency": "EUR",
+          "splitMode": "equal",
+          "participants": [
+            {
+              "id": "ana",
+              "name": "Ana",
+              "payTo": "u13j3q8q8f9hx2nx0w9l52dqksy4png7fgm0lqjh8ahn9enyvz5z9xnwzdcdjmpf756s2y88rnyr9px4f4k9w03sl6fr4vwsqcvg8ggfjx"
+            },
+            {
+              "id": "ben",
+              "name": "Ben",
+              "payouts": [
+                {
+                  "type": "cash"
+                },
+                {
+                  "type": "zec",
+                  "address": "u1ddnjsdcpm36r6aq79n3s68shjweksnmwtdltrh046s8m6xcws9ygyawalxx8n6hg6vegk0wh8zjnafxgh6msppjsljvyt0ynece3lvm0"
+                }
+              ]
+            }
+          ],
+          "expenses": [],
+          "payments": [],
+          "confirmedPayments": []
+        },
+        "creator": "ana",
+        "identities": {
+          "bound": {}
+        },
+        "replacedAddresses": [
+          {
+            "id": "ben",
+            "from": "u1nztelxna9h7w0vtpd2xjhxt4lpu8s9cmdl8n8vcr7actf2ny45nd07cy8cyuhuvw3axcp545y0ktq9cezuzx84jyhex8dk4tdvwhu4dl",
+            "to": "u1ddnjsdcpm36r6aq79n3s68shjweksnmwtdltrh046s8m6xcws9ygyawalxx8n6hg6vegk0wh8zjnafxgh6msppjsljvyt0ynece3lvm0"
+          }
+        ],
+        "paymentAuthors": {},
+        "paymentDigests": {},
+        "expenseEntries": {},
+        "expenseAuthors": {},
+        "paymentEntries": {},
+        "amendmentOf": {},
+        "rateEntry": null,
+        "rateAuthor": null,
+        "closeEntry": null,
+        "closedOver": "kpiDjGACNsHeHsWKfKFecA",
+        "withdrawn": [],
+        "setAside": [],
+        "balances": {
+          "ana": 0,
+          "ben": 0
+        }
+      }
+    },
+    {
+      "name": "a_pay_to_replaced_by_a_lower_payout_is_reported",
+      "log": [
+        {
+          "v": 1,
+          "author": "ana",
+          "kind": "createBill",
+          "at": "2026-10-28T19:00:00.000Z",
+          "name": "Dinner",
+          "currency": "EUR",
+          "splitMode": "equal",
+          "creatorKey": "a2tra2tra2tra2tra2tra2tra2tra2tra2tra2tra2s",
+          "nonce": "bm5ubm5ubm5ubm5ubm5ubg",
+          "id": "g0a5mrH6D5nx5bJ7KrgwVA"
+        },
+        {
+          "v": 1,
+          "id": "PTdfEJ_Bx2dEWYejZqabfQ",
+          "author": "ana",
+          "kind": "joinBill",
+          "at": "2026-10-28T19:01:00.000Z",
+          "participant": {
+            "id": "ana",
+            "name": "Ana",
+            "payTo": "u13j3q8q8f9hx2nx0w9l52dqksy4png7fgm0lqjh8ahn9enyvz5z9xnwzdcdjmpf756s2y88rnyr9px4f4k9w03sl6fr4vwsqcvg8ggfjx"
+          }
+        },
+        {
+          "v": 1,
+          "id": "Cm6ytDBjnaMwpwYXEzpkHQ",
+          "author": "ben",
+          "kind": "joinBill",
+          "at": "2026-10-28T19:02:00.000Z",
+          "participant": {
+            "id": "ben",
+            "name": "Ben",
+            "payTo": "u1nztelxna9h7w0vtpd2xjhxt4lpu8s9cmdl8n8vcr7actf2ny45nd07cy8cyuhuvw3axcp545y0ktq9cezuzx84jyhex8dk4tdvwhu4dl"
+          }
+        },
+        {
+          "v": 1,
+          "id": "KLQnaVDrtzaIgq3P-jQzTQ",
+          "author": "ben",
+          "kind": "joinBill",
+          "at": "2026-10-28T19:08:00.000Z",
+          "participant": {
+            "id": "ben",
+            "name": "Ben",
+            "payouts": [
+              {
+                "type": "cash"
+              },
+              {
+                "type": "zec",
+                "address": "u1ddnjsdcpm36r6aq79n3s68shjweksnmwtdltrh046s8m6xcws9ygyawalxx8n6hg6vegk0wh8zjnafxgh6msppjsljvyt0ynece3lvm0"
+              }
+            ]
+          }
+        }
+      ],
+      "billId": "g0a5mrH6D5nx5bJ7KrgwVA",
+      "expect": {
+        "bill": {
+          "v": 1,
+          "id": "g0a5mrH6D5nx5bJ7KrgwVA",
+          "name": "Dinner",
+          "currency": "EUR",
+          "splitMode": "equal",
+          "participants": [
+            {
+              "id": "ana",
+              "name": "Ana",
+              "payTo": "u13j3q8q8f9hx2nx0w9l52dqksy4png7fgm0lqjh8ahn9enyvz5z9xnwzdcdjmpf756s2y88rnyr9px4f4k9w03sl6fr4vwsqcvg8ggfjx"
+            },
+            {
+              "id": "ben",
+              "name": "Ben",
+              "payouts": [
+                {
+                  "type": "cash"
+                },
+                {
+                  "type": "zec",
+                  "address": "u1ddnjsdcpm36r6aq79n3s68shjweksnmwtdltrh046s8m6xcws9ygyawalxx8n6hg6vegk0wh8zjnafxgh6msppjsljvyt0ynece3lvm0"
+                }
+              ]
+            }
+          ],
+          "expenses": [],
+          "payments": [],
+          "confirmedPayments": []
+        },
+        "creator": "ana",
+        "identities": {
+          "bound": {}
+        },
+        "replacedAddresses": [
+          {
+            "id": "ben",
+            "from": "u1nztelxna9h7w0vtpd2xjhxt4lpu8s9cmdl8n8vcr7actf2ny45nd07cy8cyuhuvw3axcp545y0ktq9cezuzx84jyhex8dk4tdvwhu4dl",
+            "to": null
+          }
+        ],
+        "paymentAuthors": {},
+        "paymentDigests": {},
+        "expenseEntries": {},
+        "expenseAuthors": {},
+        "paymentEntries": {},
+        "amendmentOf": {},
+        "rateEntry": null,
+        "rateAuthor": null,
+        "closeEntry": null,
+        "closedOver": "kpiDjGACNsHeHsWKfKFecA",
+        "withdrawn": [],
+        "setAside": [],
+        "balances": {
+          "ana": 0,
+          "ben": 0
+        }
+      }
+    },
+    {
+      "name": "a_rejoin_with_the_same_payouts_reports_nothing",
+      "log": [
+        {
+          "v": 1,
+          "author": "ana",
+          "kind": "createBill",
+          "at": "2026-10-28T19:00:00.000Z",
+          "name": "Dinner",
+          "currency": "EUR",
+          "splitMode": "equal",
+          "creatorKey": "a2tra2tra2tra2tra2tra2tra2tra2tra2tra2tra2s",
+          "nonce": "bm5ubm5ubm5ubm5ubm5ubg",
+          "id": "g0a5mrH6D5nx5bJ7KrgwVA"
+        },
+        {
+          "v": 1,
+          "id": "PTdfEJ_Bx2dEWYejZqabfQ",
+          "author": "ana",
+          "kind": "joinBill",
+          "at": "2026-10-28T19:01:00.000Z",
+          "participant": {
+            "id": "ana",
+            "name": "Ana",
+            "payTo": "u13j3q8q8f9hx2nx0w9l52dqksy4png7fgm0lqjh8ahn9enyvz5z9xnwzdcdjmpf756s2y88rnyr9px4f4k9w03sl6fr4vwsqcvg8ggfjx"
+          }
+        },
+        {
+          "v": 1,
+          "id": "gpIV-G7PFR7ZuWLZrz81CA",
+          "author": "ben",
+          "kind": "joinBill",
+          "at": "2026-10-28T19:02:00.000Z",
+          "participant": {
+            "id": "ben",
+            "name": "Ben",
+            "payouts": [
+              {
+                "type": "swap",
+                "asset": "USDC",
+                "chain": "base",
+                "address": "0xben"
+              },
+              {
+                "type": "zec",
+                "address": "u1nztelxna9h7w0vtpd2xjhxt4lpu8s9cmdl8n8vcr7actf2ny45nd07cy8cyuhuvw3axcp545y0ktq9cezuzx84jyhex8dk4tdvwhu4dl"
+              }
+            ]
+          }
+        },
+        {
+          "v": 1,
+          "id": "suMF3ngC-_pMdH6r9-LuHQ",
+          "author": "ben",
+          "kind": "joinBill",
+          "at": "2026-10-28T19:08:00.000Z",
+          "participant": {
+            "id": "ben",
+            "name": "Ben",
+            "payouts": [
+              {
+                "type": "swap",
+                "asset": "USDC",
+                "chain": "base",
+                "address": "0xben"
+              },
+              {
+                "type": "zec",
+                "address": "u1nztelxna9h7w0vtpd2xjhxt4lpu8s9cmdl8n8vcr7actf2ny45nd07cy8cyuhuvw3axcp545y0ktq9cezuzx84jyhex8dk4tdvwhu4dl"
+              }
+            ],
+            "note": "again"
+          }
+        }
+      ],
+      "billId": "g0a5mrH6D5nx5bJ7KrgwVA",
+      "expect": {
+        "bill": {
+          "v": 1,
+          "id": "g0a5mrH6D5nx5bJ7KrgwVA",
+          "name": "Dinner",
+          "currency": "EUR",
+          "splitMode": "equal",
+          "participants": [
+            {
+              "id": "ana",
+              "name": "Ana",
+              "payTo": "u13j3q8q8f9hx2nx0w9l52dqksy4png7fgm0lqjh8ahn9enyvz5z9xnwzdcdjmpf756s2y88rnyr9px4f4k9w03sl6fr4vwsqcvg8ggfjx"
+            },
+            {
+              "id": "ben",
+              "name": "Ben",
+              "payouts": [
+                {
+                  "type": "swap",
+                  "asset": "USDC",
+                  "chain": "base",
+                  "address": "0xben"
+                },
+                {
+                  "type": "zec",
+                  "address": "u1nztelxna9h7w0vtpd2xjhxt4lpu8s9cmdl8n8vcr7actf2ny45nd07cy8cyuhuvw3axcp545y0ktq9cezuzx84jyhex8dk4tdvwhu4dl"
+                }
+              ],
+              "note": "again"
+            }
+          ],
+          "expenses": [],
+          "payments": [],
+          "confirmedPayments": []
+        },
+        "creator": "ana",
+        "identities": {
+          "bound": {}
+        },
+        "replacedAddresses": [],
+        "paymentAuthors": {},
+        "paymentDigests": {},
+        "expenseEntries": {},
+        "expenseAuthors": {},
+        "paymentEntries": {},
+        "amendmentOf": {},
+        "rateEntry": null,
+        "rateAuthor": null,
+        "closeEntry": null,
+        "closedOver": "kpiDjGACNsHeHsWKfKFecA",
+        "withdrawn": [],
+        "setAside": [],
+        "balances": {
+          "ana": 0,
+          "ben": 0
+        }
+      }
+    },
+    {
+      "name": "a_pay_to_written_as_a_payout_reports_nothing",
+      "log": [
+        {
+          "v": 1,
+          "author": "ana",
+          "kind": "createBill",
+          "at": "2026-10-28T19:00:00.000Z",
+          "name": "Dinner",
+          "currency": "EUR",
+          "splitMode": "equal",
+          "creatorKey": "a2tra2tra2tra2tra2tra2tra2tra2tra2tra2tra2s",
+          "nonce": "bm5ubm5ubm5ubm5ubm5ubg",
+          "id": "g0a5mrH6D5nx5bJ7KrgwVA"
+        },
+        {
+          "v": 1,
+          "id": "PTdfEJ_Bx2dEWYejZqabfQ",
+          "author": "ana",
+          "kind": "joinBill",
+          "at": "2026-10-28T19:01:00.000Z",
+          "participant": {
+            "id": "ana",
+            "name": "Ana",
+            "payTo": "u13j3q8q8f9hx2nx0w9l52dqksy4png7fgm0lqjh8ahn9enyvz5z9xnwzdcdjmpf756s2y88rnyr9px4f4k9w03sl6fr4vwsqcvg8ggfjx"
+          }
+        },
+        {
+          "v": 1,
+          "id": "Cm6ytDBjnaMwpwYXEzpkHQ",
+          "author": "ben",
+          "kind": "joinBill",
+          "at": "2026-10-28T19:02:00.000Z",
+          "participant": {
+            "id": "ben",
+            "name": "Ben",
+            "payTo": "u1nztelxna9h7w0vtpd2xjhxt4lpu8s9cmdl8n8vcr7actf2ny45nd07cy8cyuhuvw3axcp545y0ktq9cezuzx84jyhex8dk4tdvwhu4dl"
+          }
+        },
+        {
+          "v": 1,
+          "id": "Qgg9cex8QEYJgqT1haj9wQ",
+          "author": "ben",
+          "kind": "joinBill",
+          "at": "2026-10-28T19:08:00.000Z",
+          "participant": {
+            "id": "ben",
+            "name": "Ben",
+            "payouts": [
+              {
+                "type": "zec",
+                "address": "u1nztelxna9h7w0vtpd2xjhxt4lpu8s9cmdl8n8vcr7actf2ny45nd07cy8cyuhuvw3axcp545y0ktq9cezuzx84jyhex8dk4tdvwhu4dl"
+              }
+            ]
+          }
+        }
+      ],
+      "billId": "g0a5mrH6D5nx5bJ7KrgwVA",
+      "expect": {
+        "bill": {
+          "v": 1,
+          "id": "g0a5mrH6D5nx5bJ7KrgwVA",
+          "name": "Dinner",
+          "currency": "EUR",
+          "splitMode": "equal",
+          "participants": [
+            {
+              "id": "ana",
+              "name": "Ana",
+              "payTo": "u13j3q8q8f9hx2nx0w9l52dqksy4png7fgm0lqjh8ahn9enyvz5z9xnwzdcdjmpf756s2y88rnyr9px4f4k9w03sl6fr4vwsqcvg8ggfjx"
+            },
+            {
+              "id": "ben",
+              "name": "Ben",
+              "payouts": [
+                {
+                  "type": "zec",
+                  "address": "u1nztelxna9h7w0vtpd2xjhxt4lpu8s9cmdl8n8vcr7actf2ny45nd07cy8cyuhuvw3axcp545y0ktq9cezuzx84jyhex8dk4tdvwhu4dl"
+                }
+              ]
+            }
+          ],
+          "expenses": [],
+          "payments": [],
+          "confirmedPayments": []
+        },
+        "creator": "ana",
+        "identities": {
+          "bound": {}
+        },
+        "replacedAddresses": [],
+        "paymentAuthors": {},
+        "paymentDigests": {},
+        "expenseEntries": {},
+        "expenseAuthors": {},
+        "paymentEntries": {},
+        "amendmentOf": {},
+        "rateEntry": null,
+        "rateAuthor": null,
+        "closeEntry": null,
+        "closedOver": "kpiDjGACNsHeHsWKfKFecA",
+        "withdrawn": [],
+        "setAside": [],
+        "balances": {
+          "ana": 0,
+          "ben": 0
+        }
+      }
+    },
+    {
+      "name": "a_payout_added_below_the_others_reports_nothing",
+      "log": [
+        {
+          "v": 1,
+          "author": "ana",
+          "kind": "createBill",
+          "at": "2026-10-28T19:00:00.000Z",
+          "name": "Dinner",
+          "currency": "EUR",
+          "splitMode": "equal",
+          "creatorKey": "a2tra2tra2tra2tra2tra2tra2tra2tra2tra2tra2s",
+          "nonce": "bm5ubm5ubm5ubm5ubm5ubg",
+          "id": "g0a5mrH6D5nx5bJ7KrgwVA"
+        },
+        {
+          "v": 1,
+          "id": "PTdfEJ_Bx2dEWYejZqabfQ",
+          "author": "ana",
+          "kind": "joinBill",
+          "at": "2026-10-28T19:01:00.000Z",
+          "participant": {
+            "id": "ana",
+            "name": "Ana",
+            "payTo": "u13j3q8q8f9hx2nx0w9l52dqksy4png7fgm0lqjh8ahn9enyvz5z9xnwzdcdjmpf756s2y88rnyr9px4f4k9w03sl6fr4vwsqcvg8ggfjx"
+          }
+        },
+        {
+          "v": 1,
+          "id": "6LL9LBfPuDachor2IBZTXw",
+          "author": "ben",
+          "kind": "joinBill",
+          "at": "2026-10-28T19:02:00.000Z",
+          "participant": {
+            "id": "ben",
+            "name": "Ben",
+            "payouts": [
+              {
+                "type": "zec",
+                "address": "u1nztelxna9h7w0vtpd2xjhxt4lpu8s9cmdl8n8vcr7actf2ny45nd07cy8cyuhuvw3axcp545y0ktq9cezuzx84jyhex8dk4tdvwhu4dl"
+              }
+            ]
+          }
+        },
+        {
+          "v": 1,
+          "id": "I4QCObZUYwDGTc0w52Rq0Q",
+          "author": "ben",
+          "kind": "joinBill",
+          "at": "2026-10-28T19:08:00.000Z",
+          "participant": {
+            "id": "ben",
+            "name": "Ben",
+            "payouts": [
+              {
+                "type": "zec",
+                "address": "u1nztelxna9h7w0vtpd2xjhxt4lpu8s9cmdl8n8vcr7actf2ny45nd07cy8cyuhuvw3axcp545y0ktq9cezuzx84jyhex8dk4tdvwhu4dl"
+              },
+              {
+                "type": "swap",
+                "asset": "USDC",
+                "chain": "base",
+                "address": "0xben"
+              },
+              {
+                "type": "cash"
+              }
+            ]
+          }
+        }
+      ],
+      "billId": "g0a5mrH6D5nx5bJ7KrgwVA",
+      "expect": {
+        "bill": {
+          "v": 1,
+          "id": "g0a5mrH6D5nx5bJ7KrgwVA",
+          "name": "Dinner",
+          "currency": "EUR",
+          "splitMode": "equal",
+          "participants": [
+            {
+              "id": "ana",
+              "name": "Ana",
+              "payTo": "u13j3q8q8f9hx2nx0w9l52dqksy4png7fgm0lqjh8ahn9enyvz5z9xnwzdcdjmpf756s2y88rnyr9px4f4k9w03sl6fr4vwsqcvg8ggfjx"
+            },
+            {
+              "id": "ben",
+              "name": "Ben",
+              "payouts": [
+                {
+                  "type": "zec",
+                  "address": "u1nztelxna9h7w0vtpd2xjhxt4lpu8s9cmdl8n8vcr7actf2ny45nd07cy8cyuhuvw3axcp545y0ktq9cezuzx84jyhex8dk4tdvwhu4dl"
+                },
+                {
+                  "type": "swap",
+                  "asset": "USDC",
+                  "chain": "base",
+                  "address": "0xben"
+                },
+                {
+                  "type": "cash"
+                }
+              ]
+            }
+          ],
+          "expenses": [],
+          "payments": [],
+          "confirmedPayments": []
+        },
+        "creator": "ana",
+        "identities": {
+          "bound": {}
+        },
+        "replacedAddresses": [],
+        "paymentAuthors": {},
+        "paymentDigests": {},
+        "expenseEntries": {},
+        "expenseAuthors": {},
+        "paymentEntries": {},
+        "amendmentOf": {},
+        "rateEntry": null,
+        "rateAuthor": null,
+        "closeEntry": null,
+        "closedOver": "kpiDjGACNsHeHsWKfKFecA",
+        "withdrawn": [],
+        "setAside": [],
+        "balances": {
+          "ana": 0,
+          "ben": 0
+        }
+      }
+    },
+    {
+      "name": "payouts_reordered_below_the_first_report_nothing",
+      "log": [
+        {
+          "v": 1,
+          "author": "ana",
+          "kind": "createBill",
+          "at": "2026-10-28T19:00:00.000Z",
+          "name": "Dinner",
+          "currency": "EUR",
+          "splitMode": "equal",
+          "creatorKey": "a2tra2tra2tra2tra2tra2tra2tra2tra2tra2tra2s",
+          "nonce": "bm5ubm5ubm5ubm5ubm5ubg",
+          "id": "g0a5mrH6D5nx5bJ7KrgwVA"
+        },
+        {
+          "v": 1,
+          "id": "PTdfEJ_Bx2dEWYejZqabfQ",
+          "author": "ana",
+          "kind": "joinBill",
+          "at": "2026-10-28T19:01:00.000Z",
+          "participant": {
+            "id": "ana",
+            "name": "Ana",
+            "payTo": "u13j3q8q8f9hx2nx0w9l52dqksy4png7fgm0lqjh8ahn9enyvz5z9xnwzdcdjmpf756s2y88rnyr9px4f4k9w03sl6fr4vwsqcvg8ggfjx"
+          }
+        },
+        {
+          "v": 1,
+          "id": "bw_GnTbMJzfS9s_AQVOMJA",
+          "author": "ben",
+          "kind": "joinBill",
+          "at": "2026-10-28T19:02:00.000Z",
+          "participant": {
+            "id": "ben",
+            "name": "Ben",
+            "payouts": [
+              {
+                "type": "zec",
+                "address": "u1nztelxna9h7w0vtpd2xjhxt4lpu8s9cmdl8n8vcr7actf2ny45nd07cy8cyuhuvw3axcp545y0ktq9cezuzx84jyhex8dk4tdvwhu4dl"
+              },
+              {
+                "type": "swap",
+                "asset": "USDC",
+                "chain": "base",
+                "address": "0xben"
+              },
+              {
+                "type": "cash"
+              }
+            ]
+          }
+        },
+        {
+          "v": 1,
+          "id": "aseUVMoOfn-e0EDtGxdfwg",
+          "author": "ben",
+          "kind": "joinBill",
+          "at": "2026-10-28T19:08:00.000Z",
+          "participant": {
+            "id": "ben",
+            "name": "Ben",
+            "payouts": [
+              {
+                "type": "zec",
+                "address": "u1nztelxna9h7w0vtpd2xjhxt4lpu8s9cmdl8n8vcr7actf2ny45nd07cy8cyuhuvw3axcp545y0ktq9cezuzx84jyhex8dk4tdvwhu4dl"
+              },
+              {
+                "type": "cash"
+              },
+              {
+                "type": "swap",
+                "asset": "USDC",
+                "chain": "base",
+                "address": "0xben"
+              }
+            ]
+          }
+        }
+      ],
+      "billId": "g0a5mrH6D5nx5bJ7KrgwVA",
+      "expect": {
+        "bill": {
+          "v": 1,
+          "id": "g0a5mrH6D5nx5bJ7KrgwVA",
+          "name": "Dinner",
+          "currency": "EUR",
+          "splitMode": "equal",
+          "participants": [
+            {
+              "id": "ana",
+              "name": "Ana",
+              "payTo": "u13j3q8q8f9hx2nx0w9l52dqksy4png7fgm0lqjh8ahn9enyvz5z9xnwzdcdjmpf756s2y88rnyr9px4f4k9w03sl6fr4vwsqcvg8ggfjx"
+            },
+            {
+              "id": "ben",
+              "name": "Ben",
+              "payouts": [
+                {
+                  "type": "zec",
+                  "address": "u1nztelxna9h7w0vtpd2xjhxt4lpu8s9cmdl8n8vcr7actf2ny45nd07cy8cyuhuvw3axcp545y0ktq9cezuzx84jyhex8dk4tdvwhu4dl"
+                },
+                {
+                  "type": "cash"
+                },
+                {
+                  "type": "swap",
+                  "asset": "USDC",
+                  "chain": "base",
+                  "address": "0xben"
+                }
+              ]
+            }
+          ],
+          "expenses": [],
+          "payments": [],
+          "confirmedPayments": []
+        },
+        "creator": "ana",
+        "identities": {
+          "bound": {}
+        },
+        "replacedAddresses": [],
+        "paymentAuthors": {},
+        "paymentDigests": {},
+        "expenseEntries": {},
+        "expenseAuthors": {},
+        "paymentEntries": {},
+        "amendmentOf": {},
+        "rateEntry": null,
+        "rateAuthor": null,
+        "closeEntry": null,
+        "closedOver": "kpiDjGACNsHeHsWKfKFecA",
+        "withdrawn": [],
+        "setAside": [],
+        "balances": {
+          "ana": 0,
+          "ben": 0
+        }
+      }
+    },
+    {
+      "name": "a_new_first_payout_reports_the_first_address_alone",
+      "log": [
+        {
+          "v": 1,
+          "author": "ana",
+          "kind": "createBill",
+          "at": "2026-10-28T19:00:00.000Z",
+          "name": "Dinner",
+          "currency": "EUR",
+          "splitMode": "equal",
+          "creatorKey": "a2tra2tra2tra2tra2tra2tra2tra2tra2tra2tra2s",
+          "nonce": "bm5ubm5ubm5ubm5ubm5ubg",
+          "id": "g0a5mrH6D5nx5bJ7KrgwVA"
+        },
+        {
+          "v": 1,
+          "id": "PTdfEJ_Bx2dEWYejZqabfQ",
+          "author": "ana",
+          "kind": "joinBill",
+          "at": "2026-10-28T19:01:00.000Z",
+          "participant": {
+            "id": "ana",
+            "name": "Ana",
+            "payTo": "u13j3q8q8f9hx2nx0w9l52dqksy4png7fgm0lqjh8ahn9enyvz5z9xnwzdcdjmpf756s2y88rnyr9px4f4k9w03sl6fr4vwsqcvg8ggfjx"
+          }
+        },
+        {
+          "v": 1,
+          "id": "6LL9LBfPuDachor2IBZTXw",
+          "author": "ben",
+          "kind": "joinBill",
+          "at": "2026-10-28T19:02:00.000Z",
+          "participant": {
+            "id": "ben",
+            "name": "Ben",
+            "payouts": [
+              {
+                "type": "zec",
+                "address": "u1nztelxna9h7w0vtpd2xjhxt4lpu8s9cmdl8n8vcr7actf2ny45nd07cy8cyuhuvw3axcp545y0ktq9cezuzx84jyhex8dk4tdvwhu4dl"
+              }
+            ]
+          }
+        },
+        {
+          "v": 1,
+          "id": "WzZoOBZ_h6R3R4OVlPPOvA",
+          "author": "ben",
+          "kind": "joinBill",
+          "at": "2026-10-28T19:08:00.000Z",
+          "participant": {
+            "id": "ben",
+            "name": "Ben",
+            "payouts": [
+              {
+                "type": "swap",
+                "asset": "USDC",
+                "chain": "base",
+                "address": "0xben"
+              },
+              {
+                "type": "zec",
+                "address": "u1nztelxna9h7w0vtpd2xjhxt4lpu8s9cmdl8n8vcr7actf2ny45nd07cy8cyuhuvw3axcp545y0ktq9cezuzx84jyhex8dk4tdvwhu4dl"
+              }
+            ]
+          }
+        }
+      ],
+      "billId": "g0a5mrH6D5nx5bJ7KrgwVA",
+      "expect": {
+        "bill": {
+          "v": 1,
+          "id": "g0a5mrH6D5nx5bJ7KrgwVA",
+          "name": "Dinner",
+          "currency": "EUR",
+          "splitMode": "equal",
+          "participants": [
+            {
+              "id": "ana",
+              "name": "Ana",
+              "payTo": "u13j3q8q8f9hx2nx0w9l52dqksy4png7fgm0lqjh8ahn9enyvz5z9xnwzdcdjmpf756s2y88rnyr9px4f4k9w03sl6fr4vwsqcvg8ggfjx"
+            },
+            {
+              "id": "ben",
+              "name": "Ben",
+              "payouts": [
+                {
+                  "type": "swap",
+                  "asset": "USDC",
+                  "chain": "base",
+                  "address": "0xben"
+                },
+                {
+                  "type": "zec",
+                  "address": "u1nztelxna9h7w0vtpd2xjhxt4lpu8s9cmdl8n8vcr7actf2ny45nd07cy8cyuhuvw3axcp545y0ktq9cezuzx84jyhex8dk4tdvwhu4dl"
+                }
+              ]
+            }
+          ],
+          "expenses": [],
+          "payments": [],
+          "confirmedPayments": []
+        },
+        "creator": "ana",
+        "identities": {
+          "bound": {}
+        },
+        "replacedAddresses": [
+          {
+            "id": "ben",
+            "from": "u1nztelxna9h7w0vtpd2xjhxt4lpu8s9cmdl8n8vcr7actf2ny45nd07cy8cyuhuvw3axcp545y0ktq9cezuzx84jyhex8dk4tdvwhu4dl",
+            "to": "0xben"
+          }
+        ],
+        "paymentAuthors": {},
+        "paymentDigests": {},
+        "expenseEntries": {},
+        "expenseAuthors": {},
+        "paymentEntries": {},
+        "amendmentOf": {},
+        "rateEntry": null,
+        "rateAuthor": null,
+        "closeEntry": null,
+        "closedOver": "kpiDjGACNsHeHsWKfKFecA",
+        "withdrawn": [],
+        "setAside": [],
+        "balances": {
+          "ana": 0,
+          "ben": 0
+        }
+      }
+    },
+    {
+      "name": "an_amended_join_reports_the_payout_it_was_written_with",
+      "log": [
+        {
+          "v": 1,
+          "author": "ana",
+          "kind": "createBill",
+          "at": "2026-10-28T19:00:00.000Z",
+          "name": "Dinner",
+          "currency": "EUR",
+          "splitMode": "equal",
+          "creatorKey": "a2tra2tra2tra2tra2tra2tra2tra2tra2tra2tra2s",
+          "nonce": "bm5ubm5ubm5ubm5ubm5ubg",
+          "id": "g0a5mrH6D5nx5bJ7KrgwVA"
+        },
+        {
+          "v": 1,
+          "id": "PTdfEJ_Bx2dEWYejZqabfQ",
+          "author": "ana",
+          "kind": "joinBill",
+          "at": "2026-10-28T19:01:00.000Z",
+          "participant": {
+            "id": "ana",
+            "name": "Ana",
+            "payTo": "u13j3q8q8f9hx2nx0w9l52dqksy4png7fgm0lqjh8ahn9enyvz5z9xnwzdcdjmpf756s2y88rnyr9px4f4k9w03sl6fr4vwsqcvg8ggfjx"
+          }
+        },
+        {
+          "v": 1,
+          "id": "gpIV-G7PFR7ZuWLZrz81CA",
+          "author": "ben",
+          "kind": "joinBill",
+          "at": "2026-10-28T19:02:00.000Z",
+          "participant": {
+            "id": "ben",
+            "name": "Ben",
+            "payouts": [
+              {
+                "type": "swap",
+                "asset": "USDC",
+                "chain": "base",
+                "address": "0xben"
+              },
+              {
+                "type": "zec",
+                "address": "u1nztelxna9h7w0vtpd2xjhxt4lpu8s9cmdl8n8vcr7actf2ny45nd07cy8cyuhuvw3axcp545y0ktq9cezuzx84jyhex8dk4tdvwhu4dl"
+              }
+            ]
+          }
+        },
+        {
+          "v": 1,
+          "id": "VpopHeQZbyUGYpfPiOHlXg",
+          "author": "ben",
+          "kind": "amendEntry",
+          "at": "2026-10-28T19:08:00.000Z",
+          "targetId": "gpIV-G7PFR7ZuWLZrz81CA",
+          "participant": {
+            "id": "ben",
+            "name": "Ben",
+            "payouts": [
+              {
+                "type": "swap",
+                "asset": "USDC",
+                "chain": "base",
+                "address": "0xben"
+              },
+              {
+                "type": "zec",
+                "address": "u1ddnjsdcpm36r6aq79n3s68shjweksnmwtdltrh046s8m6xcws9ygyawalxx8n6hg6vegk0wh8zjnafxgh6msppjsljvyt0ynece3lvm0"
+              }
+            ]
+          }
+        }
+      ],
+      "billId": "g0a5mrH6D5nx5bJ7KrgwVA",
+      "expect": {
+        "bill": {
+          "v": 1,
+          "id": "g0a5mrH6D5nx5bJ7KrgwVA",
+          "name": "Dinner",
+          "currency": "EUR",
+          "splitMode": "equal",
+          "participants": [
+            {
+              "id": "ana",
+              "name": "Ana",
+              "payTo": "u13j3q8q8f9hx2nx0w9l52dqksy4png7fgm0lqjh8ahn9enyvz5z9xnwzdcdjmpf756s2y88rnyr9px4f4k9w03sl6fr4vwsqcvg8ggfjx"
+            },
+            {
+              "id": "ben",
+              "name": "Ben",
+              "payouts": [
+                {
+                  "type": "swap",
+                  "asset": "USDC",
+                  "chain": "base",
+                  "address": "0xben"
+                },
+                {
+                  "type": "zec",
+                  "address": "u1ddnjsdcpm36r6aq79n3s68shjweksnmwtdltrh046s8m6xcws9ygyawalxx8n6hg6vegk0wh8zjnafxgh6msppjsljvyt0ynece3lvm0"
+                }
+              ]
+            }
+          ],
+          "expenses": [],
+          "payments": [],
+          "confirmedPayments": []
+        },
+        "creator": "ana",
+        "identities": {
+          "bound": {}
+        },
+        "replacedAddresses": [
+          {
+            "id": "ben",
+            "from": "u1nztelxna9h7w0vtpd2xjhxt4lpu8s9cmdl8n8vcr7actf2ny45nd07cy8cyuhuvw3axcp545y0ktq9cezuzx84jyhex8dk4tdvwhu4dl",
+            "to": "u1ddnjsdcpm36r6aq79n3s68shjweksnmwtdltrh046s8m6xcws9ygyawalxx8n6hg6vegk0wh8zjnafxgh6msppjsljvyt0ynece3lvm0"
+          }
+        ],
+        "paymentAuthors": {},
+        "paymentDigests": {},
+        "expenseEntries": {},
+        "expenseAuthors": {},
+        "paymentEntries": {},
+        "amendmentOf": {
+          "gpIV-G7PFR7ZuWLZrz81CA": "VpopHeQZbyUGYpfPiOHlXg"
+        },
+        "rateEntry": null,
+        "rateAuthor": null,
+        "closeEntry": null,
+        "closedOver": "kpiDjGACNsHeHsWKfKFecA",
+        "withdrawn": [],
+        "setAside": [],
+        "balances": {
+          "ana": 0,
+          "ben": 0
+        }
+      }
+    },
+    {
+      "name": "an_amended_join_that_never_decoded_reports_what_it_stated",
+      "log": [
+        {
+          "v": 1,
+          "author": "ana",
+          "kind": "createBill",
+          "at": "2026-10-28T19:00:00.000Z",
+          "name": "Dinner",
+          "currency": "EUR",
+          "splitMode": "equal",
+          "creatorKey": "a2tra2tra2tra2tra2tra2tra2tra2tra2tra2tra2s",
+          "nonce": "bm5ubm5ubm5ubm5ubm5ubg",
+          "id": "g0a5mrH6D5nx5bJ7KrgwVA"
+        },
+        {
+          "v": 1,
+          "id": "PTdfEJ_Bx2dEWYejZqabfQ",
+          "author": "ana",
+          "kind": "joinBill",
+          "at": "2026-10-28T19:01:00.000Z",
+          "participant": {
+            "id": "ana",
+            "name": "Ana",
+            "payTo": "u13j3q8q8f9hx2nx0w9l52dqksy4png7fgm0lqjh8ahn9enyvz5z9xnwzdcdjmpf756s2y88rnyr9px4f4k9w03sl6fr4vwsqcvg8ggfjx"
+          }
+        },
+        {
+          "v": 1,
+          "id": "292yoyD399w3WJiUEbvazQ",
+          "author": "ben",
+          "kind": "joinBill",
+          "at": "2026-10-28T19:02:00.000Z",
+          "participant": {
+            "id": "ben",
+            "name": "Ben",
+            "payouts": [
+              7,
+              {
+                "type": "zec",
+                "address": 9
+              },
+              {
+                "address": "u1stated"
+              },
+              {
+                "type": [
+                  "zec"
+                ],
+                "address": "u1nztelxna9h7w0vtpd2xjhxt4lpu8s9cmdl8n8vcr7actf2ny45nd07cy8cyuhuvw3axcp545y0ktq9cezuzx84jyhex8dk4tdvwhu4dl"
+              }
+            ]
+          }
+        },
+        {
+          "v": 1,
+          "id": "8bRu_pB3iJJ9Zone_1Za_g",
+          "author": "ben",
+          "kind": "amendEntry",
+          "at": "2026-10-28T19:08:00.000Z",
+          "targetId": "292yoyD399w3WJiUEbvazQ",
+          "participant": {
+            "id": "ben",
+            "name": "Ben",
+            "payouts": [
+              {
+                "type": "swap",
+                "asset": "USDC",
+                "chain": "base",
+                "address": "0xben"
+              }
+            ]
+          }
+        }
+      ],
+      "billId": "g0a5mrH6D5nx5bJ7KrgwVA",
+      "expect": {
+        "bill": {
+          "v": 1,
+          "id": "g0a5mrH6D5nx5bJ7KrgwVA",
+          "name": "Dinner",
+          "currency": "EUR",
+          "splitMode": "equal",
+          "participants": [
+            {
+              "id": "ana",
+              "name": "Ana",
+              "payTo": "u13j3q8q8f9hx2nx0w9l52dqksy4png7fgm0lqjh8ahn9enyvz5z9xnwzdcdjmpf756s2y88rnyr9px4f4k9w03sl6fr4vwsqcvg8ggfjx"
+            },
+            {
+              "id": "ben",
+              "name": "Ben",
+              "payouts": [
+                {
+                  "type": "swap",
+                  "asset": "USDC",
+                  "chain": "base",
+                  "address": "0xben"
+                }
+              ]
+            }
+          ],
+          "expenses": [],
+          "payments": [],
+          "confirmedPayments": []
+        },
+        "creator": "ana",
+        "identities": {
+          "bound": {}
+        },
+        "replacedAddresses": [
+          {
+            "id": "ben",
+            "from": "u1stated",
+            "to": null
+          },
+          {
+            "id": "ben",
+            "from": "u1nztelxna9h7w0vtpd2xjhxt4lpu8s9cmdl8n8vcr7actf2ny45nd07cy8cyuhuvw3axcp545y0ktq9cezuzx84jyhex8dk4tdvwhu4dl",
+            "to": null
+          }
+        ],
+        "paymentAuthors": {},
+        "paymentDigests": {},
+        "expenseEntries": {},
+        "expenseAuthors": {},
+        "paymentEntries": {},
+        "amendmentOf": {
+          "292yoyD399w3WJiUEbvazQ": "8bRu_pB3iJJ9Zone_1Za_g"
+        },
+        "rateEntry": null,
+        "rateAuthor": null,
+        "closeEntry": null,
+        "closedOver": "kpiDjGACNsHeHsWKfKFecA",
+        "withdrawn": [],
+        "setAside": [],
+        "balances": {
+          "ana": 0,
+          "ben": 0
+        }
+      }
+    },
+    {
+      "name": "a_bound_participants_lower_payouts_are_theirs_to_change",
+      "log": [
+        {
+          "v": 1,
+          "author": "ana",
+          "kind": "createBill",
+          "at": "2026-10-28T19:00:00.000Z",
+          "name": "Dinner",
+          "currency": "EUR",
+          "splitMode": "equal",
+          "creatorKey": "a2tra2tra2tra2tra2tra2tra2tra2tra2tra2tra2s",
+          "nonce": "bm5ubm5ubm5ubm5ubm5ubg",
+          "id": "g0a5mrH6D5nx5bJ7KrgwVA"
+        },
+        {
+          "v": 1,
+          "id": "PTdfEJ_Bx2dEWYejZqabfQ",
+          "author": "ana",
+          "kind": "joinBill",
+          "at": "2026-10-28T19:01:00.000Z",
+          "participant": {
+            "id": "ana",
+            "name": "Ana",
+            "payTo": "u13j3q8q8f9hx2nx0w9l52dqksy4png7fgm0lqjh8ahn9enyvz5z9xnwzdcdjmpf756s2y88rnyr9px4f4k9w03sl6fr4vwsqcvg8ggfjx"
+          }
+        },
+        {
+          "v": 1,
+          "id": "qkLWl2F2EpLRCv8Wg4EiJg",
+          "author": "ApZHVpWh2dPamJ4mU-Yrpg",
+          "kind": "joinBill",
+          "at": "2026-10-28T19:02:00.000Z",
+          "participant": {
+            "id": "ApZHVpWh2dPamJ4mU-Yrpg",
+            "name": "Ben",
+            "payouts": [
+              {
+                "type": "swap",
+                "asset": "USDC",
+                "chain": "base",
+                "address": "0xben"
+              },
+              {
+                "type": "zec",
+                "address": "u1nztelxna9h7w0vtpd2xjhxt4lpu8s9cmdl8n8vcr7actf2ny45nd07cy8cyuhuvw3axcp545y0ktq9cezuzx84jyhex8dk4tdvwhu4dl"
+              }
+            ],
+            "identityKey": "YmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmI"
+          }
+        },
+        {
+          "v": 1,
+          "id": "1WPU5qaVXxFVzngTI5MfvQ",
+          "author": "ApZHVpWh2dPamJ4mU-Yrpg",
+          "kind": "joinBill",
+          "at": "2026-10-28T19:08:00.000Z",
+          "participant": {
+            "id": "ApZHVpWh2dPamJ4mU-Yrpg",
+            "name": "Ben",
+            "payouts": [
+              {
+                "type": "swap",
+                "asset": "USDC",
+                "chain": "pol",
+                "address": "0xben"
+              },
+              {
+                "type": "zec",
+                "address": "u1ddnjsdcpm36r6aq79n3s68shjweksnmwtdltrh046s8m6xcws9ygyawalxx8n6hg6vegk0wh8zjnafxgh6msppjsljvyt0ynece3lvm0"
+              }
+            ],
+            "identityKey": "YmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmI"
+          }
+        }
+      ],
+      "billId": "g0a5mrH6D5nx5bJ7KrgwVA",
+      "verifies": [
+        "1WPU5qaVXxFVzngTI5MfvQ",
+        "PTdfEJ_Bx2dEWYejZqabfQ",
+        "g0a5mrH6D5nx5bJ7KrgwVA",
+        "qkLWl2F2EpLRCv8Wg4EiJg"
+      ],
+      "expect": {
+        "bill": {
+          "v": 1,
+          "id": "g0a5mrH6D5nx5bJ7KrgwVA",
+          "name": "Dinner",
+          "currency": "EUR",
+          "splitMode": "equal",
+          "participants": [
+            {
+              "id": "ApZHVpWh2dPamJ4mU-Yrpg",
+              "name": "Ben",
+              "payouts": [
+                {
+                  "type": "swap",
+                  "asset": "USDC",
+                  "chain": "pol",
+                  "address": "0xben"
+                },
+                {
+                  "type": "zec",
+                  "address": "u1ddnjsdcpm36r6aq79n3s68shjweksnmwtdltrh046s8m6xcws9ygyawalxx8n6hg6vegk0wh8zjnafxgh6msppjsljvyt0ynece3lvm0"
+                }
+              ],
+              "identityKey": "YmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmI"
+            },
+            {
+              "id": "ana",
+              "name": "Ana",
+              "payTo": "u13j3q8q8f9hx2nx0w9l52dqksy4png7fgm0lqjh8ahn9enyvz5z9xnwzdcdjmpf756s2y88rnyr9px4f4k9w03sl6fr4vwsqcvg8ggfjx"
+            }
+          ],
+          "expenses": [],
+          "payments": [],
+          "confirmedPayments": []
+        },
+        "creator": "ana",
+        "identities": {
+          "bound": {
+            "ApZHVpWh2dPamJ4mU-Yrpg": "YmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmI",
+            "ana": "a2tra2tra2tra2tra2tra2tra2tra2tra2tra2tra2s"
+          }
+        },
+        "replacedAddresses": [],
+        "paymentAuthors": {},
+        "paymentDigests": {},
+        "expenseEntries": {},
+        "expenseAuthors": {},
+        "paymentEntries": {},
+        "amendmentOf": {},
+        "rateEntry": null,
+        "rateAuthor": null,
+        "closeEntry": null,
+        "closedOver": "kpiDjGACNsHeHsWKfKFecA",
+        "withdrawn": [],
+        "setAside": [],
+        "balances": {
+          "ApZHVpWh2dPamJ4mU-Yrpg": 0,
+          "ana": 0
+        }
+      }
+    },
+    {
+      "name": "and_their_first_address_is_reported",
+      "log": [
+        {
+          "v": 1,
+          "author": "ana",
+          "kind": "createBill",
+          "at": "2026-10-28T19:00:00.000Z",
+          "name": "Dinner",
+          "currency": "EUR",
+          "splitMode": "equal",
+          "creatorKey": "a2tra2tra2tra2tra2tra2tra2tra2tra2tra2tra2s",
+          "nonce": "bm5ubm5ubm5ubm5ubm5ubg",
+          "id": "g0a5mrH6D5nx5bJ7KrgwVA"
+        },
+        {
+          "v": 1,
+          "id": "PTdfEJ_Bx2dEWYejZqabfQ",
+          "author": "ana",
+          "kind": "joinBill",
+          "at": "2026-10-28T19:01:00.000Z",
+          "participant": {
+            "id": "ana",
+            "name": "Ana",
+            "payTo": "u13j3q8q8f9hx2nx0w9l52dqksy4png7fgm0lqjh8ahn9enyvz5z9xnwzdcdjmpf756s2y88rnyr9px4f4k9w03sl6fr4vwsqcvg8ggfjx"
+          }
+        },
+        {
+          "v": 1,
+          "id": "qkLWl2F2EpLRCv8Wg4EiJg",
+          "author": "ApZHVpWh2dPamJ4mU-Yrpg",
+          "kind": "joinBill",
+          "at": "2026-10-28T19:02:00.000Z",
+          "participant": {
+            "id": "ApZHVpWh2dPamJ4mU-Yrpg",
+            "name": "Ben",
+            "payouts": [
+              {
+                "type": "swap",
+                "asset": "USDC",
+                "chain": "base",
+                "address": "0xben"
+              },
+              {
+                "type": "zec",
+                "address": "u1nztelxna9h7w0vtpd2xjhxt4lpu8s9cmdl8n8vcr7actf2ny45nd07cy8cyuhuvw3axcp545y0ktq9cezuzx84jyhex8dk4tdvwhu4dl"
+              }
+            ],
+            "identityKey": "YmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmI"
+          }
+        },
+        {
+          "v": 1,
+          "id": "xsi8-TEaC43FLRfadbwxEg",
+          "author": "ApZHVpWh2dPamJ4mU-Yrpg",
+          "kind": "joinBill",
+          "at": "2026-10-28T19:08:00.000Z",
+          "participant": {
+            "id": "ApZHVpWh2dPamJ4mU-Yrpg",
+            "name": "Ben",
+            "payouts": [
+              {
+                "type": "swap",
+                "asset": "USDC",
+                "chain": "base",
+                "address": "0xnew"
+              },
+              {
+                "type": "zec",
+                "address": "u1ddnjsdcpm36r6aq79n3s68shjweksnmwtdltrh046s8m6xcws9ygyawalxx8n6hg6vegk0wh8zjnafxgh6msppjsljvyt0ynece3lvm0"
+              }
+            ],
+            "identityKey": "YmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmI"
+          }
+        }
+      ],
+      "billId": "g0a5mrH6D5nx5bJ7KrgwVA",
+      "verifies": [
+        "PTdfEJ_Bx2dEWYejZqabfQ",
+        "g0a5mrH6D5nx5bJ7KrgwVA",
+        "qkLWl2F2EpLRCv8Wg4EiJg",
+        "xsi8-TEaC43FLRfadbwxEg"
+      ],
+      "expect": {
+        "bill": {
+          "v": 1,
+          "id": "g0a5mrH6D5nx5bJ7KrgwVA",
+          "name": "Dinner",
+          "currency": "EUR",
+          "splitMode": "equal",
+          "participants": [
+            {
+              "id": "ApZHVpWh2dPamJ4mU-Yrpg",
+              "name": "Ben",
+              "payouts": [
+                {
+                  "type": "swap",
+                  "asset": "USDC",
+                  "chain": "base",
+                  "address": "0xnew"
+                },
+                {
+                  "type": "zec",
+                  "address": "u1ddnjsdcpm36r6aq79n3s68shjweksnmwtdltrh046s8m6xcws9ygyawalxx8n6hg6vegk0wh8zjnafxgh6msppjsljvyt0ynece3lvm0"
+                }
+              ],
+              "identityKey": "YmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmI"
+            },
+            {
+              "id": "ana",
+              "name": "Ana",
+              "payTo": "u13j3q8q8f9hx2nx0w9l52dqksy4png7fgm0lqjh8ahn9enyvz5z9xnwzdcdjmpf756s2y88rnyr9px4f4k9w03sl6fr4vwsqcvg8ggfjx"
+            }
+          ],
+          "expenses": [],
+          "payments": [],
+          "confirmedPayments": []
+        },
+        "creator": "ana",
+        "identities": {
+          "bound": {
+            "ApZHVpWh2dPamJ4mU-Yrpg": "YmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmI",
+            "ana": "a2tra2tra2tra2tra2tra2tra2tra2tra2tra2tra2s"
+          }
+        },
+        "replacedAddresses": [
+          {
+            "id": "ApZHVpWh2dPamJ4mU-Yrpg",
+            "from": "0xben",
+            "to": "0xnew"
+          }
+        ],
+        "paymentAuthors": {},
+        "paymentDigests": {},
+        "expenseEntries": {},
+        "expenseAuthors": {},
+        "paymentEntries": {},
+        "amendmentOf": {},
+        "rateEntry": null,
+        "rateAuthor": null,
+        "closeEntry": null,
+        "closedOver": "kpiDjGACNsHeHsWKfKFecA",
+        "withdrawn": [],
+        "setAside": [],
+        "balances": {
+          "ApZHVpWh2dPamJ4mU-Yrpg": 0,
+          "ana": 0
+        }
+      }
+    },
+    {
+      "name": "a_verifying_reader_reports_every_payout_of_one_with_no_key",
+      "log": [
+        {
+          "v": 1,
+          "author": "ana",
+          "kind": "createBill",
+          "at": "2026-10-28T19:00:00.000Z",
+          "name": "Dinner",
+          "currency": "EUR",
+          "splitMode": "equal",
+          "creatorKey": "a2tra2tra2tra2tra2tra2tra2tra2tra2tra2tra2s",
+          "nonce": "bm5ubm5ubm5ubm5ubm5ubg",
+          "id": "g0a5mrH6D5nx5bJ7KrgwVA"
+        },
+        {
+          "v": 1,
+          "id": "PTdfEJ_Bx2dEWYejZqabfQ",
+          "author": "ana",
+          "kind": "joinBill",
+          "at": "2026-10-28T19:01:00.000Z",
+          "participant": {
+            "id": "ana",
+            "name": "Ana",
+            "payTo": "u13j3q8q8f9hx2nx0w9l52dqksy4png7fgm0lqjh8ahn9enyvz5z9xnwzdcdjmpf756s2y88rnyr9px4f4k9w03sl6fr4vwsqcvg8ggfjx"
+          }
+        },
+        {
+          "v": 1,
+          "id": "gpIV-G7PFR7ZuWLZrz81CA",
+          "author": "ben",
+          "kind": "joinBill",
+          "at": "2026-10-28T19:02:00.000Z",
+          "participant": {
+            "id": "ben",
+            "name": "Ben",
+            "payouts": [
+              {
+                "type": "swap",
+                "asset": "USDC",
+                "chain": "base",
+                "address": "0xben"
+              },
+              {
+                "type": "zec",
+                "address": "u1nztelxna9h7w0vtpd2xjhxt4lpu8s9cmdl8n8vcr7actf2ny45nd07cy8cyuhuvw3axcp545y0ktq9cezuzx84jyhex8dk4tdvwhu4dl"
+              }
+            ]
+          }
+        },
+        {
+          "v": 1,
+          "id": "ME5cf5VBt-C2teE9lyDk-A",
+          "author": "ben",
+          "kind": "joinBill",
+          "at": "2026-10-28T19:08:00.000Z",
+          "participant": {
+            "id": "ben",
+            "name": "Ben",
+            "payouts": [
+              {
+                "type": "swap",
+                "asset": "USDC",
+                "chain": "pol",
+                "address": "0xben"
+              },
+              {
+                "type": "zec",
+                "address": "u1ddnjsdcpm36r6aq79n3s68shjweksnmwtdltrh046s8m6xcws9ygyawalxx8n6hg6vegk0wh8zjnafxgh6msppjsljvyt0ynece3lvm0"
+              }
+            ]
+          }
+        }
+      ],
+      "billId": "g0a5mrH6D5nx5bJ7KrgwVA",
+      "verifies": [
+        "PTdfEJ_Bx2dEWYejZqabfQ",
+        "g0a5mrH6D5nx5bJ7KrgwVA"
+      ],
+      "expect": {
+        "bill": {
+          "v": 1,
+          "id": "g0a5mrH6D5nx5bJ7KrgwVA",
+          "name": "Dinner",
+          "currency": "EUR",
+          "splitMode": "equal",
+          "participants": [
+            {
+              "id": "ana",
+              "name": "Ana",
+              "payTo": "u13j3q8q8f9hx2nx0w9l52dqksy4png7fgm0lqjh8ahn9enyvz5z9xnwzdcdjmpf756s2y88rnyr9px4f4k9w03sl6fr4vwsqcvg8ggfjx"
+            },
+            {
+              "id": "ben",
+              "name": "Ben",
+              "payouts": [
+                {
+                  "type": "swap",
+                  "asset": "USDC",
+                  "chain": "pol",
+                  "address": "0xben"
+                },
+                {
+                  "type": "zec",
+                  "address": "u1ddnjsdcpm36r6aq79n3s68shjweksnmwtdltrh046s8m6xcws9ygyawalxx8n6hg6vegk0wh8zjnafxgh6msppjsljvyt0ynece3lvm0"
+                }
+              ]
+            }
+          ],
+          "expenses": [],
+          "payments": [],
+          "confirmedPayments": []
+        },
+        "creator": "ana",
+        "identities": {
+          "bound": {
+            "ana": "a2tra2tra2tra2tra2tra2tra2tra2tra2tra2tra2s"
+          }
+        },
+        "replacedAddresses": [
+          {
+            "id": "ben",
+            "from": "0xben",
+            "to": "0xben"
+          },
+          {
+            "id": "ben",
+            "from": "u1nztelxna9h7w0vtpd2xjhxt4lpu8s9cmdl8n8vcr7actf2ny45nd07cy8cyuhuvw3axcp545y0ktq9cezuzx84jyhex8dk4tdvwhu4dl",
+            "to": "u1ddnjsdcpm36r6aq79n3s68shjweksnmwtdltrh046s8m6xcws9ygyawalxx8n6hg6vegk0wh8zjnafxgh6msppjsljvyt0ynece3lvm0"
+          }
+        ],
+        "paymentAuthors": {},
+        "paymentDigests": {},
+        "expenseEntries": {},
+        "expenseAuthors": {},
+        "paymentEntries": {},
+        "amendmentOf": {},
+        "rateEntry": null,
+        "rateAuthor": null,
+        "closeEntry": null,
+        "closedOver": "kpiDjGACNsHeHsWKfKFecA",
+        "withdrawn": [],
+        "setAside": [],
+        "balances": {
+          "ana": 0,
+          "ben": 0
+        }
+      }
+    },
+    {
+      "name": "an_amendment_stating_a_null_id_its_target_leaves_out_renames_it",
+      "log": [
+        {
+          "v": 1,
+          "author": "ana",
+          "kind": "createBill",
+          "at": "2026-10-28T19:00:00.000Z",
+          "name": "Dinner",
+          "currency": "EUR",
+          "splitMode": "equal",
+          "creatorKey": "a2tra2tra2tra2tra2tra2tra2tra2tra2tra2tra2s",
+          "nonce": "bm5ubm5ubm5ubm5ubm5ubg",
+          "id": "g0a5mrH6D5nx5bJ7KrgwVA"
+        },
+        {
+          "v": 1,
+          "id": "PTdfEJ_Bx2dEWYejZqabfQ",
+          "author": "ana",
+          "kind": "joinBill",
+          "at": "2026-10-28T19:01:00.000Z",
+          "participant": {
+            "id": "ana",
+            "name": "Ana",
+            "payTo": "u13j3q8q8f9hx2nx0w9l52dqksy4png7fgm0lqjh8ahn9enyvz5z9xnwzdcdjmpf756s2y88rnyr9px4f4k9w03sl6fr4vwsqcvg8ggfjx"
+          }
+        },
+        {
+          "v": 1,
+          "id": "qDYcwp9eXsPHmyLPeS7tww",
+          "author": "ben",
+          "kind": "joinBill",
+          "at": "2026-10-28T19:02:00.000Z",
+          "participant": {
+            "name": "Ben"
+          }
+        },
+        {
+          "v": 1,
+          "id": "wQhNR0GQFSNuim6Tml52VQ",
+          "author": "ben",
+          "kind": "amendEntry",
+          "at": "2026-10-28T19:06:00.000Z",
+          "targetId": "qDYcwp9eXsPHmyLPeS7tww",
+          "participant": {
+            "id": null,
+            "name": "Ben"
+          }
+        }
+      ],
+      "billId": "g0a5mrH6D5nx5bJ7KrgwVA",
+      "expect": {
+        "bill": {
+          "v": 1,
+          "id": "g0a5mrH6D5nx5bJ7KrgwVA",
+          "name": "Dinner",
+          "currency": "EUR",
+          "splitMode": "equal",
+          "participants": [
+            {
+              "id": "ana",
+              "name": "Ana",
+              "payTo": "u13j3q8q8f9hx2nx0w9l52dqksy4png7fgm0lqjh8ahn9enyvz5z9xnwzdcdjmpf756s2y88rnyr9px4f4k9w03sl6fr4vwsqcvg8ggfjx"
+            }
+          ],
+          "expenses": [],
+          "payments": [],
+          "confirmedPayments": []
+        },
+        "creator": "ana",
+        "identities": {
+          "bound": {}
+        },
+        "replacedAddresses": [],
+        "paymentAuthors": {},
+        "paymentDigests": {},
+        "expenseEntries": {},
+        "expenseAuthors": {},
+        "paymentEntries": {},
+        "amendmentOf": {},
+        "rateEntry": null,
+        "rateAuthor": null,
+        "closeEntry": null,
+        "closedOver": "kpiDjGACNsHeHsWKfKFecA",
+        "withdrawn": [],
+        "setAside": [
+          {
+            "id": "qDYcwp9eXsPHmyLPeS7tww",
+            "code": "bill_missing_entry_payload"
+          },
+          {
+            "id": "wQhNR0GQFSNuim6Tml52VQ",
+            "code": "amend_kind_mismatch"
+          }
+        ],
+        "balances": {
+          "ana": 0
+        }
+      }
+    },
+    {
+      "name": "and_one_stating_an_id_its_target_leaves_out",
+      "log": [
+        {
+          "v": 1,
+          "author": "ana",
+          "kind": "createBill",
+          "at": "2026-10-28T19:00:00.000Z",
+          "name": "Dinner",
+          "currency": "EUR",
+          "splitMode": "equal",
+          "creatorKey": "a2tra2tra2tra2tra2tra2tra2tra2tra2tra2tra2s",
+          "nonce": "bm5ubm5ubm5ubm5ubm5ubg",
+          "id": "g0a5mrH6D5nx5bJ7KrgwVA"
+        },
+        {
+          "v": 1,
+          "id": "PTdfEJ_Bx2dEWYejZqabfQ",
+          "author": "ana",
+          "kind": "joinBill",
+          "at": "2026-10-28T19:01:00.000Z",
+          "participant": {
+            "id": "ana",
+            "name": "Ana",
+            "payTo": "u13j3q8q8f9hx2nx0w9l52dqksy4png7fgm0lqjh8ahn9enyvz5z9xnwzdcdjmpf756s2y88rnyr9px4f4k9w03sl6fr4vwsqcvg8ggfjx"
+          }
+        },
+        {
+          "v": 1,
+          "id": "qDYcwp9eXsPHmyLPeS7tww",
+          "author": "ben",
+          "kind": "joinBill",
+          "at": "2026-10-28T19:02:00.000Z",
+          "participant": {
+            "name": "Ben"
+          }
+        },
+        {
+          "v": 1,
+          "id": "fqVKyd_5nV9saeDnBTN-_g",
+          "author": "ben",
+          "kind": "amendEntry",
+          "at": "2026-10-28T19:06:00.000Z",
+          "targetId": "qDYcwp9eXsPHmyLPeS7tww",
+          "participant": {
+            "id": "ben",
+            "name": "Ben"
+          }
+        }
+      ],
+      "billId": "g0a5mrH6D5nx5bJ7KrgwVA",
+      "expect": {
+        "bill": {
+          "v": 1,
+          "id": "g0a5mrH6D5nx5bJ7KrgwVA",
+          "name": "Dinner",
+          "currency": "EUR",
+          "splitMode": "equal",
+          "participants": [
+            {
+              "id": "ana",
+              "name": "Ana",
+              "payTo": "u13j3q8q8f9hx2nx0w9l52dqksy4png7fgm0lqjh8ahn9enyvz5z9xnwzdcdjmpf756s2y88rnyr9px4f4k9w03sl6fr4vwsqcvg8ggfjx"
+            }
+          ],
+          "expenses": [],
+          "payments": [],
+          "confirmedPayments": []
+        },
+        "creator": "ana",
+        "identities": {
+          "bound": {}
+        },
+        "replacedAddresses": [],
+        "paymentAuthors": {},
+        "paymentDigests": {},
+        "expenseEntries": {},
+        "expenseAuthors": {},
+        "paymentEntries": {},
+        "amendmentOf": {},
+        "rateEntry": null,
+        "rateAuthor": null,
+        "closeEntry": null,
+        "closedOver": "kpiDjGACNsHeHsWKfKFecA",
+        "withdrawn": [],
+        "setAside": [
+          {
+            "id": "fqVKyd_5nV9saeDnBTN-_g",
+            "code": "amend_kind_mismatch"
+          },
+          {
+            "id": "qDYcwp9eXsPHmyLPeS7tww",
+            "code": "bill_missing_entry_payload"
+          }
+        ],
+        "balances": {
+          "ana": 0
+        }
+      }
+    },
+    {
+      "name": "one_leaving_out_the_id_its_target_leaves_out_is_the_amendment",
+      "log": [
+        {
+          "v": 1,
+          "author": "ana",
+          "kind": "createBill",
+          "at": "2026-10-28T19:00:00.000Z",
+          "name": "Dinner",
+          "currency": "EUR",
+          "splitMode": "equal",
+          "creatorKey": "a2tra2tra2tra2tra2tra2tra2tra2tra2tra2tra2s",
+          "nonce": "bm5ubm5ubm5ubm5ubm5ubg",
+          "id": "g0a5mrH6D5nx5bJ7KrgwVA"
+        },
+        {
+          "v": 1,
+          "id": "PTdfEJ_Bx2dEWYejZqabfQ",
+          "author": "ana",
+          "kind": "joinBill",
+          "at": "2026-10-28T19:01:00.000Z",
+          "participant": {
+            "id": "ana",
+            "name": "Ana",
+            "payTo": "u13j3q8q8f9hx2nx0w9l52dqksy4png7fgm0lqjh8ahn9enyvz5z9xnwzdcdjmpf756s2y88rnyr9px4f4k9w03sl6fr4vwsqcvg8ggfjx"
+          }
+        },
+        {
+          "v": 1,
+          "id": "qDYcwp9eXsPHmyLPeS7tww",
+          "author": "ben",
+          "kind": "joinBill",
+          "at": "2026-10-28T19:02:00.000Z",
+          "participant": {
+            "name": "Ben"
+          }
+        },
+        {
+          "v": 1,
+          "id": "Ezt1OSmok1BkJjUJroHB4g",
+          "author": "ben",
+          "kind": "amendEntry",
+          "at": "2026-10-28T19:06:00.000Z",
+          "targetId": "qDYcwp9eXsPHmyLPeS7tww",
+          "participant": {
+            "name": "Benedict"
+          }
+        }
+      ],
+      "billId": "g0a5mrH6D5nx5bJ7KrgwVA",
+      "expect": {
+        "bill": {
+          "v": 1,
+          "id": "g0a5mrH6D5nx5bJ7KrgwVA",
+          "name": "Dinner",
+          "currency": "EUR",
+          "splitMode": "equal",
+          "participants": [
+            {
+              "id": "ana",
+              "name": "Ana",
+              "payTo": "u13j3q8q8f9hx2nx0w9l52dqksy4png7fgm0lqjh8ahn9enyvz5z9xnwzdcdjmpf756s2y88rnyr9px4f4k9w03sl6fr4vwsqcvg8ggfjx"
+            }
+          ],
+          "expenses": [],
+          "payments": [],
+          "confirmedPayments": []
+        },
+        "creator": "ana",
+        "identities": {
+          "bound": {}
+        },
+        "replacedAddresses": [],
+        "paymentAuthors": {},
+        "paymentDigests": {},
+        "expenseEntries": {},
+        "expenseAuthors": {},
+        "paymentEntries": {},
+        "amendmentOf": {
+          "qDYcwp9eXsPHmyLPeS7tww": "Ezt1OSmok1BkJjUJroHB4g"
+        },
+        "rateEntry": null,
+        "rateAuthor": null,
+        "closeEntry": null,
+        "closedOver": "kpiDjGACNsHeHsWKfKFecA",
+        "withdrawn": [],
+        "setAside": [
+          {
+            "id": "Ezt1OSmok1BkJjUJroHB4g",
+            "code": "bill_missing_entry_payload"
+          },
+          {
+            "id": "qDYcwp9eXsPHmyLPeS7tww",
+            "code": "bill_missing_entry_payload"
+          }
+        ],
+        "balances": {
+          "ana": 0
         }
       }
     },

@@ -15,6 +15,10 @@ Breaking, in the invite surface:
   expiry its own parser would refuse rather than emitting a URI no reader
   accepts.
 
+`FoldResult::replaced_addresses` lists every payout an unbound participant's
+new record no longer declares, by slot, asset and chain, where it listed the
+first address alone (§10.3). A bound participant's is unchanged.
+
 Newly exported from the crate root, to match what the Dart package exposes —
 previously `pub` inside their modules and reachable only by spelling the
 module out: the bill model (`Bill`, `Participant`, `Expense`, `PaymentRecord`,

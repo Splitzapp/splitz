@@ -1599,6 +1599,114 @@ CLOSE_CASES = [
 FOLD_CASES += CLOSE_CASES
 
 
+# --- §10.3 step 4: what a rejoin replaces ------------------------------------
+#
+# A participant whose key is not bound has every payout held to the rule the
+# first one is; a bound one, whose record is theirs alone, only the first.
+def paid(*payouts, who="ben", **more):
+    return {"id": who, "name": "Ben", "payouts": list(payouts), **more}
+
+
+def zec(n):
+    return {"type": "zec", "address": ADDRESSES[n]}
+
+
+def swap(chain="base", asset="USDC", address="0xben"):
+    return {"type": "swap", "asset": asset, "chain": chain, "address": address}
+
+
+CASH = {"type": "cash"}
+
+
+def rejoined(before, after):
+    return [C, J_ANA, dict(J_BEN, author=before["id"], participant=before),
+            {"v": 1, "id": "jb2", "author": after["id"], "kind": "joinBill",
+             "at": AT(8), "participant": after}]
+
+
+def rejoin(before, after):
+    return rejoined(before, after), C["id"]
+
+
+def keyed(*payouts):
+    return paid(*payouts, who=BEN_K, identityKey=KEY_B)
+
+
+PAYOUT_CASES = [
+    ("a_second_payout_replaced_is_reported",
+     *rejoin(paid(swap(), zec(1)), paid(swap(), zec(3)))),
+    ("a_swap_moved_to_another_chain_under_one_address_is_reported",
+     *rejoin(paid(swap()), paid(swap(chain="pol")))),
+    ("a_swap_moved_to_another_asset_under_one_address_is_reported",
+     *rejoin(paid(zec(1), swap()), paid(zec(1), swap(asset="USDT")))),
+    ("a_lower_payout_taken_away_is_reported",
+     *rejoin(paid(zec(1), swap()), paid(zec(1)))),
+    ("every_payout_replaced_is_reported",
+     *rejoin(paid(zec(1), swap()), paid(zec(3), swap(address="0xmallory")))),
+    ("a_payout_behind_a_first_with_no_address_is_reported",
+     *rejoin(paid(CASH, zec(1)), paid(CASH, zec(3)))),
+    ("a_pay_to_replaced_by_a_lower_payout_is_reported",
+     *rejoin({"id": "ben", "name": "Ben", "payTo": ADDRESSES[1]},
+             paid(CASH, zec(3)))),
+    ("a_rejoin_with_the_same_payouts_reports_nothing",
+     *rejoin(paid(swap(), zec(1)), paid(swap(), zec(1), note="again"))),
+    ("a_pay_to_written_as_a_payout_reports_nothing",
+     *rejoin({"id": "ben", "name": "Ben", "payTo": ADDRESSES[1]},
+             paid(zec(1)))),
+    ("a_payout_added_below_the_others_reports_nothing",
+     *rejoin(paid(zec(1)), paid(zec(1), swap(), CASH))),
+    ("payouts_reordered_below_the_first_report_nothing",
+     *rejoin(paid(zec(1), swap(), CASH), paid(zec(1), CASH, swap()))),
+    ("a_new_first_payout_reports_the_first_address_alone",
+     *rejoin(paid(zec(1)), paid(swap(), zec(1)))),
+    ("an_amended_join_reports_the_payout_it_was_written_with",
+     [C, J_ANA, dict(J_BEN, participant=paid(swap(), zec(1))),
+      {"v": 1, "id": "ab", "author": "ben", "kind": "amendEntry", "at": AT(8),
+       "targetId": "j2", "participant": paid(swap(), zec(3))}], C["id"]),
+    # The record the amendment corrects never decoded, so its members are
+    # read as they are found.
+    ("an_amended_join_that_never_decoded_reports_what_it_stated",
+     [C, J_ANA,
+      dict(J_BEN, participant=paid(
+          7, {"type": "zec", "address": 9}, {"address": "u1stated"},
+          {"type": ["zec"], "address": ADDRESSES[1]})),
+      {"v": 1, "id": "ab", "author": "ben", "kind": "amendEntry", "at": AT(8),
+       "targetId": "j2", "participant": paid(swap())}], C["id"]),
+    ("a_bound_participants_lower_payouts_are_theirs_to_change",
+     *rejoin(keyed(swap(), zec(1)), keyed(swap(chain="pol"), zec(3))),
+     [0, 1, 2, 3]),
+    ("and_their_first_address_is_reported",
+     *rejoin(keyed(swap(), zec(1)), keyed(swap(address="0xnew"), zec(3))),
+     [0, 1, 2, 3]),
+    ("a_verifying_reader_reports_every_payout_of_one_with_no_key",
+     *rejoin(paid(swap(), zec(1)), paid(swap(chain="pol"), zec(3))),
+     [0, 1]),
+]
+
+FOLD_CASES += PAYOUT_CASES
+
+
+# --- §10.4: an amendment keeps the id its target is about --------------------
+
+J_NOBODY = dict(J_BEN, participant={"name": "Ben"})
+
+
+def amend_nobody(participant):
+    return [C, J_ANA, J_NOBODY,
+            {"v": 1, "id": "an", "author": "ben", "kind": "amendEntry",
+             "at": AT(6), "targetId": "j2", "participant": participant}]
+
+
+FOLD_CASES += [
+    ("an_amendment_stating_a_null_id_its_target_leaves_out_renames_it",
+     amend_nobody({"id": None, "name": "Ben"}), C["id"]),
+    ("and_one_stating_an_id_its_target_leaves_out",
+     amend_nobody({"id": "ben", "name": "Ben"}), C["id"]),
+    ("one_leaving_out_the_id_its_target_leaves_out_is_the_amendment",
+     amend_nobody({"name": "Benedict"}), C["id"]),
+]
+
+
 def main():
     out = []
 
