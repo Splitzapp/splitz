@@ -395,6 +395,111 @@ def a_channel_is_sent_without_being_copied():
             relay.stderr.close()
 
 
+def connections_are_bounded():
+    """At most `max_connections` threads, whatever clients do with their
+    connections: an honest one is answered while the others never finish a
+    request, and is closed at once, not left waiting, while every one held is
+    being answered."""
+    import socket
+    reset(None)
+    server.CHANNELS[CH] = ["Z" * server.MAX_BLOB_CHARS] * 320
+    server.CHANNELS["b" * 64] = [frame("one")]
+    relay = server.Server(("127.0.0.1", 0), server.Relay, 4)
+    errors = []
+    relay.handle_error = lambda *_: errors.append(sys.exc_info()[1])
+    before = threading.active_count()
+    threading.Thread(target=relay.serve_forever, daemon=True).start()
+    opened = []
+
+    def client(sent=b""):
+        c = socket.create_connection(relay.server_address, timeout=10)
+        opened.append(c)
+        c.sendall(sent)
+        return c
+
+    def honest():
+        c = http.client.HTTPConnection(*relay.server_address, timeout=10)
+        try:
+            c.request("GET", f"/c/{'b' * 64}")
+            answer = c.getresponse()
+            return answer.status, json.loads(answer.read())["blobs"]
+        finally:
+            c.close()
+
+    def settled(count):
+        for _ in range(500):
+            if len(relay._open) == count:
+                return True
+            threading.Event().wait(0.01)
+        return False
+
+    head = f"POST /c/{CH} HTTP/1.1\r\nHost: x\r\n".encode()
+    unfinished = {
+        "silent": b"",
+        "half a header": head[:20],
+        "half a body": head + b"Content-Length: 1000\r\n\r\n{",
+        "half a chunk": head + b"Transfer-Encoding: chunked\r\n\r\nff\r\nab",
+        "an oversize body": head + b"Content-Length: 999999999\r\n\r\nab",
+        "a kept connection": f"GET /c/{'b' * 64} HTTP/1.1\r\nHost: x\r\n\r\n".encode(),
+    }
+    try:
+        for name, sent in unfinished.items():
+            for _ in range(20):
+                client(sent)
+            assert honest() == (200, [frame("one")]), name
+            assert len(relay._open) <= 4, name
+        # The accepting thread, four connections, and any being closed.
+        for _ in range(500):
+            if threading.active_count() - before <= 5:
+                break
+            threading.Event().wait(0.01)
+        assert threading.active_count() - before <= 5
+        for c in opened:
+            c.close()
+        assert settled(0)
+
+        # The one awaited longest makes room; one that came later finishes.
+        ask = f"GET /c/{'b' * 64} HTTP/1.1\r\nHost: x\r\n\r\n".encode()
+        waiting = []
+        for n in range(4):
+            waiting.append(client(ask[:20]))
+            assert settled(n + 1)
+        client(ask[:20])
+        assert waiting[0].recv(1) == b""
+        for c in waiting[1:]:
+            c.sendall(ask[20:])
+            assert c.recv(15) == b"HTTP/1.1 200 OK"
+        for c in opened:
+            c.close()
+        assert settled(0)
+
+        # Four clients that ask for 20 MiB and read none of it.
+        answering = [client(f"GET /c/{CH} HTTP/1.1\r\nHost: x\r\n\r\n".encode())
+                     for _ in range(4)]
+        for c in answering:     # the answer has begun
+            assert c.recv(1, socket.MSG_PEEK) == b"H"
+        late = client()
+        late.settimeout(2)      # a hang fails here, before any timeout does
+        try:
+            assert late.recv(1) == b""
+        except ConnectionError:
+            pass
+        # None of the four was cut short for it.
+        for c in answering:
+            assert c.recv(15) == b"HTTP/1.1 200 OK"
+        answering[0].close()
+        assert settled(3)
+        assert honest() == (200, [frame("one")])
+        # Only a client that went away: no fault of the handler's own.
+        assert all(isinstance(e, OSError) for e in errors), errors
+    finally:
+        for c in opened:
+            c.close()
+        relay.shutdown()
+        relay.server_close()
+        reset(None)
+
+
 def binding_needs_no_name_lookup():
     """The relay prints its port once bound, with no reverse DNS lookup of
     the host first: one stalls on some resolvers past a caller's wait."""
@@ -425,6 +530,7 @@ if __name__ == "__main__":
         binding_needs_no_name_lookup,
         a_page_holds_blobs_up_to_its_bound,
         a_channel_is_sent_without_being_copied,
+        connections_are_bounded,
         a_push_carries_enough_work,
         a_body_is_framed_by_digits,
         a_stop_during_a_save_keeps_every_push,

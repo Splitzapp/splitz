@@ -10,12 +10,13 @@ import java.net.URL
 /// the channel's blobs a page at a time.
 ///
 /// The library decides what goes on the wire and what an answer means
-/// (`relayChannelUrl`, `relayPushBatches`, `relayPushBody`, `relayWorkAsked`, `relayPushAnswer`,
-/// `relayPageUrl`, `relayFetchPage`); this class moves the bytes with `HttpURLConnection`,
-/// which every JVM and every Android API level carries. An answer is read
-/// whatever its HTTP status: the body says whether the relay took a push.
+/// (`relayChannelUrl`, `relayPushBatches`, `relayPushBody`, `relayWorkAsked`,
+/// `relayPushAnswer`, `relayPageUrl`, `relayFetchPage`, `openBlobs`); this
+/// class moves the bytes with `HttpURLConnection`, which every JVM and every
+/// Android API level carries. An answer is read whatever its HTTP status: the
+/// body says whether the relay took a push.
 ///
-/// Both calls block, so on Android they run off the main thread. Every
+/// Every call blocks, so on Android they run off the main thread. Every
 /// failure raises `SplitzException.Host`, whose `transient` says whether
 /// retrying later could succeed: a relay that could not be reached, or that
 /// refused or answered with something that is not a channel, is transient; an
@@ -55,18 +56,43 @@ class SplitzRelay(
         relayPushAnswer(exchange("POST", url, relayPushBody(channel, blobs, asked)!!))
     }
 
-    /// Every blob `channel` currently holds, including ones the caller
-    /// already has; merging them is idempotent. Read a page at a time
-    /// (§15.5), from the first until a page names no next.
-    fun fetch(channel: String): List<String> {
-        val held = mutableListOf<String>()
-        var from = 0u
+    /// The blobs `channel` holds from its `from`th on, in order, a page at a
+    /// time (§15.5): each page's are handed to `take`, and the next page is
+    /// asked for only once `take` has returned true.
+    fun fetchPages(channel: String, from: UInt = 0u, take: (List<String>) -> Boolean) {
+        var at = from
         repeat(relayMaxPages().toInt()) {
-            val page = relayFetchPage(exchange("GET", relayPageUrl(origin, channel, from), null), from)
-            held.addAll(page.blobs)
-            from = page.next ?: return held
+            val page = relayFetchPage(exchange("GET", relayPageUrl(origin, channel, at), null), at)
+            if (!take(page.blobs)) return
+            at = page.next ?: return
         }
         throw SplitzException.Host("The relay answered more than ${relayMaxPages()} pages", true)
+    }
+
+    /// The entries the channel of `billId` holds, each once, including ones
+    /// the caller already has; merging them is idempotent. Every page is read
+    /// and opened before the next is asked for, and of the blobs that do not
+    /// open under `billKey` only their number is kept, so whatever a relay
+    /// answers takes one page of memory at most beyond the bill's own entries.
+    /// Under a key that is not this bill's (`foreignKey`) nothing is kept and
+    /// no further page is read.
+    fun pull(billId: String, billKey: String): OpenedBlobs {
+        val entries = LinkedHashSet<String>()
+        var read = 0u
+        var unopenable = 0u
+        var tooNew = 0u
+        var foreignKey = false
+        fetchPages(channelForBill(billId)) { blobs ->
+            val opened = openBlobs(blobs, billId, billKey)
+            read += blobs.size.toUInt()
+            entries.addAll(opened.entries)
+            unopenable += opened.unopenable
+            tooNew += opened.tooNew
+            foreignKey = opened.foreignKey
+            !foreignKey
+        }
+        if (foreignKey) return OpenedBlobs(listOf(), read, 0u, true)
+        return OpenedBlobs(entries.toList(), unopenable, tooNew, false)
     }
 
     private fun exchange(method: String, url: String, body: String?): String {

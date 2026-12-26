@@ -6,11 +6,12 @@
 # RELAY_ORIGIN is the running relay. RELAY_DOWN_ORIGIN is an origin nothing
 # answers, for the lane's "relay is down" case. The relay binds RELAY_PORT,
 # or a port the OS picks when that is unset, and its own first line names the
-# port it bound. The caller kills RELAY_PID on exit, in its own EXIT trap.
+# port it bound. Its pages hold one ordinary blob each, so a channel is read
+# across several. The caller kills RELAY_PID on exit, in its own EXIT trap.
 
 relay_up() {
   local root="$1" work="$2" log="$2/relay.log"
-  python3 "$root/tools/relay/server.py" --port "${RELAY_PORT:-0}" >"$log" 2>&1 &
+  python3 "$root/tools/relay/server.py" --port "${RELAY_PORT:-0}" --page-bytes 1500 >"$log" 2>&1 &
   RELAY_PID=$!
   local i
   for i in $(seq 1 100); do

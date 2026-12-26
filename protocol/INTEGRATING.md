@@ -905,15 +905,22 @@ the binding: the Android module in package `uniffi.splitz_ffi`, the Swift
 package in module `SplitzFFI`, the npm package from its entry point. Sources are
 `tools/package/relay/`; the package scripts copy them in.
 
-| language | construct | push | fetch |
+| language | construct | push | pull |
 |---|---|---|---|
-| Kotlin | `SplitzRelay(origin, timeoutMillis = 30_000)` | `push(channel, blobs)`, blocking | `fetch(channel): List<String>`, blocking |
-| Swift | `try SplitzRelay(origin:session: = .shared)` | `try await push(channel:blobs:)` | `try await fetch(channel:) -> [String]` |
-| JavaScript | `new SplitzRelay(origin, { fetch })` | `await push(channel, blobs)` | `await fetch(channel)` |
+| Kotlin | `SplitzRelay(origin, timeoutMillis = 30_000)` | `push(channel, blobs)`, blocking | `pull(billId, billKey): OpenedBlobs`, blocking |
+| Swift | `try SplitzRelay(origin:session: = .shared)` | `try await push(channel:blobs:)` | `try await pull(billId:billKey:) -> OpenedBlobs` |
+| JavaScript | `new SplitzRelay(origin, { fetch })` | `await push(channel, blobs)` | `await pull(billId, billKey)` |
 
 The channel is `channelForBill(billId)` (`channel_for_bill` in JavaScript).
-Blobs are what `blobsToPush` returns, and what `fetch` returns goes to
-`openBlobs`. The wire is `POST <origin>/c/<channel>` with
+Blobs are what `blobsToPush` returns. `pull` reads the bill's channel and
+answers its entries, for `mergeEntries`, with how many blobs did not open and
+whether the key is the bill's (`foreignKey`, `foreign_key` in JavaScript). It
+opens each page with `openBlobs` before it asks for the next and keeps only
+the entries, so a relay that answers junk without end takes one page of memory
+at most. To read from an index of its own, a wallet calls
+`fetchPages(channel, from, take)` (`fetchPages(channel, take, from)` in
+JavaScript), which hands `take` one page's blobs at a time and stops when it
+answers false. The wire is `POST <origin>/c/<channel>` with
 `{"blobs":[…],"work":"<nonce>"}` and `GET <origin>/c/<channel>?from=<n>`, as
 `tools/relay/server.py` serves it. A fetch is read a page at a time: ask
 `relayPageUrl(origin, channel, 0)`, read the answer with
@@ -926,13 +933,15 @@ that draws. A relay that wants more answers with the base it asks for;
 asks, and the push is stamped once more at that base and sent again. One
 request carries at most 16 MiB: `relayPushBatches(blobs)` groups a longer
 list, in order, and each group is stamped and sent as its own push;
-`relayPushBody` refuses a list that needs more than one. A blob is
-base64url with no padding, and a relay refuses any other. The binding's `relayChannelUrl`, `relayPushBatches`, `relayPushBody`,
-`relayWorkAsked`, `relayPushAnswer`, `relayPageUrl` and `relayFetchPage` decide
-the URL, the body and what an answer means, so every client — and
-`splitz_host`'s `HttpSplitsRelay` — refuses alike. A client written for another
-network route calls those seven directly, and sends them over the route the wallet's own
-traffic takes (§15.5): over Tor when the wallet's Tor is on.
+`relayPushBody` refuses a list that needs more than one. A blob is base64url
+with no padding, and a relay refuses any other. The binding's
+`relayChannelUrl`, `relayPushBatches`, `relayPushBody`, `relayWorkAsked`,
+`relayPushAnswer`, `relayPageUrl` and `relayFetchPage` decide the URL, the body
+and what an answer means, so every client — and `splitz_host`'s
+`HttpSplitsRelay` — refuses alike. A client written for another network route
+calls those seven directly, sends them over the route the wallet's own traffic
+takes (§15.5) — over Tor when the wallet's Tor is on — and opens each page with
+`openBlobs` before it asks for the next, keeping only the entries.
 
 Sync every bill the device holds every `relaySyncSeconds()` (30) seconds for
 as long as your wallet runs, whatever is on screen, and push a write at the
@@ -954,20 +963,21 @@ could succeed:
 
 - transient: the relay could not be reached; it answered with anything but
   `{"ok":true}` to a push — whatever the HTTP status, a 4xx included; it
-  answered a fetch without a `blobs` list, or with something that is not JSON.
+  answered a page without a `blobs` list, or with something that is not JSON.
 - not transient: an origin carrying a query or a fragment, refused at
   construction; a blob over 65536 characters, refused before anything is sent;
   in JavaScript, a runtime with no `fetch` and none passed.
 
 The Kotlin client blocks, so on Android it runs off the main thread. It uses
 `HttpURLConnection`, which API 21 carries; a wallet that sends its traffic over
-another route writes its own client over the five functions above. The Swift
+another route writes its own client over the functions above. The Swift
 client uses the `URLSession` it is given, and the JavaScript one the `fetch` it
 is given, the global one of Node 18 and later by default.
 
 `tools/ffi/kotlin.sh`, `tools/ffi/node.sh` and `tools/ffi/swift.sh` each push a
-bill's sealed log through a live `tools/relay/server.py` with one client, fetch
-it with a second, and open it; each also drives the refusals above.
+bill's sealed log through a live `tools/relay/server.py` with one client and
+pull it with a second, across several pages; each also drives the refusals
+above and a relay that answers pages of junk.
 
 ### Generators
 

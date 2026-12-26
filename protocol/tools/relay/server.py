@@ -27,8 +27,11 @@ most `MAX_BODY_BYTES`; everything held is at most `MAX_HELD_CHARS`, each blob
 counted as its characters and `ROW_CHARS` more. A body
 over the first is refused before it is read and the connection closed; a push
 that would cross the second is refused whole. A connection that sends nothing
-for `--idle-timeout` seconds is closed, so a client that opens connections and
-never finishes a request cannot hold every thread.
+for `--idle-timeout` seconds is closed. At most `--max-connections` are held,
+each a thread: past that, a new one takes the place of the one that has gone
+longest without finishing a request, so clients that open connections and
+never finish one keep nobody else out; and when every one held is being
+answered, the new one is closed at once.
 
 **A push carries work** (SPEC.md §15.5), as the Worker's does: a decimal
 nonce whose SHA-256 over `splitz-relay-work-v1|<channel>|<h>|<nonce>`, `<h>`
@@ -76,11 +79,63 @@ from urllib.parse import parse_qs, urlsplit
 class Server(ThreadingHTTPServer):
     """Binds without HTTPServer.server_bind's socket.getfqdn(host), a reverse
     DNS lookup that can block for tens of seconds before the port is known;
-    server_name is the bound address."""
+    server_name is the bound address.
+
+    Holds at most `max_connections` connections, each a thread. At the bound a
+    new one takes the place of the one a whole request has been awaited from
+    longest; when every one is being answered, the new one is closed at once.
+    """
+
+    def __init__(self, address, handler, max_connections=None):
+        self.max_connections = max_connections or MAX_CONNECTIONS
+        self._slots = threading.Lock()
+        self._open: set[socket.socket] = set()
+        # Those no whole request has come from yet, longest awaited first.
+        self._awaited: "OrderedDict[socket.socket, None]" = OrderedDict()
+        super().__init__(address, handler)
 
     def server_bind(self):
         socketserver.TCPServer.server_bind(self)
         self.server_name, self.server_port = self.server_address[:2]
+
+    def process_request(self, request, client_address):
+        with self._slots:
+            full = len(self._open) >= self.max_connections
+            if full and self._awaited:
+                oldest, _ = self._awaited.popitem(last=False)
+                self._open.discard(oldest)
+                try:    # wakes its thread, which closes it
+                    oldest.shutdown(socket.SHUT_RDWR)
+                except OSError:
+                    pass
+                full = False
+            if not full:
+                self._open.add(request)
+                self._awaited[request] = None
+        if full:
+            self.shutdown_request(request)
+        else:
+            super().process_request(request, client_address)
+
+    def shutdown_request(self, request):
+        with self._slots:
+            self._open.discard(request)
+            self._awaited.pop(request, None)
+        super().shutdown_request(request)
+
+    def awaited(self, request, yes: bool) -> None:
+        """Whether a request is still to come from `request`, or came whole."""
+        with self._slots:
+            if request not in self._open:
+                return
+            if yes:
+                self._awaited[request] = None
+            else:
+                self._awaited.pop(request, None)
+
+
+# Connections held at once, each a thread and at most one body.
+MAX_CONNECTIONS = 64
 
 
 # Mirrored from `HttpSplitsRelay.maxBlobChars`. A bound only one side keeps is
@@ -280,6 +335,10 @@ class TooLarge(Exception):
 class Relay(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
 
+    def handle_one_request(self) -> None:
+        self.server.awaited(self.connection, True)
+        super().handle_one_request()
+
     def _send(self, status: int, payload: dict) -> None:
         body = json.dumps(payload).encode()
         self.send_response(status)
@@ -345,6 +404,7 @@ class Relay(BaseHTTPRequestHandler):
         return parts[1]
 
     def do_GET(self) -> None:  # noqa: N802
+        self.server.awaited(self.connection, False)
         channel = self._channel()
         if channel is None:
             self._send(404, {"error": "not a channel"})
@@ -420,6 +480,7 @@ class Relay(BaseHTTPRequestHandler):
             self.close_connection = True
             self._send(400, {"error": "not a body"})
             return
+        self.server.awaited(self.connection, False)
         channel = self._channel()
         if channel is None:
             self._send(404, {"error": "not a channel"})
@@ -485,6 +546,7 @@ def main() -> None:
     parser.add_argument("--row-chars", type=int, default=ROW_CHARS)
     parser.add_argument("--state-file")
     parser.add_argument("--idle-timeout", type=float, default=30.0)
+    parser.add_argument("--max-connections", type=int, default=MAX_CONNECTIONS)
     parser.add_argument("--legacy-unstamped", action="store_true")
     parser.add_argument("--page-bytes", type=int, default=PAGE_BYTES)
     args = parser.parse_args()
@@ -494,6 +556,8 @@ def main() -> None:
     LEGACY_UNSTAMPED = args.legacy_unstamped
     # Read by the handler's setup: a connection silent this long is closed.
     Relay.timeout = args.idle_timeout
+    if args.max_connections < 1:
+        parser.error("--max-connections is at least 1")
     if args.row_chars < 0:
         parser.error("--row-chars is at least 0")
     MAX_BODY_BYTES, MAX_HELD_CHARS, ROW_CHARS = args.max_body, args.max_held, args.row_chars
@@ -501,7 +565,7 @@ def main() -> None:
     if STATE_FILE is not None and os.path.exists(STATE_FILE):
         load_state(STATE_FILE)
         print(f"loaded {len(CHANNELS)} channels from {STATE_FILE}", flush=True)
-    server = Server((args.host, args.port), Relay)
+    server = Server((args.host, args.port), Relay, args.max_connections)
     # The port actually bound: `--port 0` asks the OS for a free one, and a
     # caller learns which from this line rather than guessing and probing.
     print(f"relay on http://{args.host}:{server.server_address[1]}", flush=True)

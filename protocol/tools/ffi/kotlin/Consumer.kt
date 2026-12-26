@@ -71,6 +71,61 @@ fun refusal(block: () -> Unit): SplitzException.Host? =
 fun entryId(entry: String): String =
     Regex("\"id\":\"([^\"]+)\",\"sig\":").find(entry)!!.groupValues[1]
 
+/// A relay that answers 40 pages of §15.5's shape, each a megabyte of blobs
+/// that carry §11.3's version byte and nobody sealed, then every one of `honest` again. A pull of it reads each
+/// page before the next is asked for and holds only what `honest` opens to.
+fun junkIsNotKept(channel: String, billId: String, billKey: String, entries: List<String>,
+                  honest: List<String>) {
+    val junk = 16
+    val pages = 40
+    var asks = 0
+    val server = com.sun.net.httpserver.HttpServer.create(
+        java.net.InetSocketAddress("127.0.0.1", 0), 0)
+    server.createContext("/c/") { http ->
+        val from = http.requestURI.query.removePrefix("from=").toInt()
+        asks += 1
+        val blobs = List(junk) { "Ag%06d".format(from + it) + "J".repeat(64 * 1024 - 8) } + honest
+        val next = from + blobs.size
+        val more = if (next < pages * blobs.size) ",\"next\":$next" else ""
+        val body = ("{\"blobs\":[" + blobs.joinToString(",") { "\"$it\"" } + "]" + more + "}").toByteArray()
+        http.sendResponseHeaders(200, body.size.toLong())
+        http.responseBody.use { it.write(body) }
+    }
+    server.start()
+    try {
+        val relay = SplitzRelay("http://127.0.0.1:${server.address.port}")
+        var taken = 0
+        var ahead = 0
+        relay.fetchPages(channel) { taken += 1; if (asks != taken) ahead += 1; true }
+        check("no page is asked for before the last is taken", taken == pages && ahead == 0,
+              "$taken pages, $ahead asked ahead")
+        val pulled = relay.pull(billId, billKey)
+        check("a channel of junk leaves the bill's own entries, once each, and a count",
+              pulled.entries.sorted() == openBlobs(honest, billId, billKey).entries.sorted() &&
+                  pulled.unopenable == (junk * pages).toUInt() && !pulled.foreignKey,
+              "${pulled.entries.size} entries, unopenable=${pulled.unopenable}")
+        asks = 0
+        val stranger = newBillKey(RandomBytes(ByteArray(32) { 9 }))
+        val foreign = SplitzRelay("http://127.0.0.1:${server.address.port}")
+        server.removeContext("/c/")
+        val sealed = blobsToPush(entries, stranger)
+        server.createContext("/c/") { http ->
+            asks += 1
+            val from = http.requestURI.query.removePrefix("from=").toInt()
+            val body = ("{\"blobs\":[" + sealed.joinToString(",") { "\"$it\"" } +
+                "],\"next\":${from + sealed.size}}").toByteArray()
+            http.sendResponseHeaders(200, body.size.toLong())
+            http.responseBody.use { it.write(body) }
+        }
+        val refused = foreign.pull(billId, stranger)
+        check("a key that is not the bill's keeps nothing and reads no further",
+              refused == OpenedBlobs(listOf(), sealed.size.toUInt(), 0u, true) && asks == 1,
+              "$refused after $asks")
+    } finally {
+        server.stop(0)
+    }
+}
+
 /// `args` are a running relay's origin and an origin nothing answers.
 fun main(args: Array<String>) {
     val (origin, downOrigin) = args
@@ -145,11 +200,23 @@ fun main(args: Array<String>) {
     val pushed = blobsToPush(ben.entries, billKey)
     benRelay.push(channel, pushed)
     benRelay.push(channel, pushed)
-    val fetched = anaRelay.fetch(channel)
+    val pages = mutableListOf<List<String>>()
+    anaRelay.fetchPages(channel) { pages.add(it) }
+    val fetched = pages.flatten()
     check("another client fetches every blob pushed, once, though it was pushed twice",
-          fetched.sorted() == pushed.sorted(), "${fetched.size} of ${pushed.size}")
-    val opened = openBlobs(fetched, billId, billKey)
-    check("every blob opened", opened.unopenable == 0u, "unopenable=${opened.unopenable}")
+          pages.size > 1 && fetched.sorted() == pushed.sorted(),
+          "${fetched.size} of ${pushed.size} in ${pages.size} pages")
+    val rest = mutableListOf<String>()
+    anaRelay.fetchPages(channel, 1u) { rest.addAll(it) }
+    check("a read from a cursor is what follows it", rest == fetched.drop(1), "${rest.size}")
+    var asked = 0
+    anaRelay.fetchPages(channel) { asked += 1; false }
+    check("a read ends where the caller ends it", asked == 1, "$asked")
+    val opened = anaRelay.pull(billId, billKey)
+    check("every blob opened, across the pages",
+          opened == openBlobs(fetched, billId, billKey) && opened.unopenable == 0u,
+          "unopenable=${opened.unopenable}")
+    junkIsNotKept(channel, billId, billKey, ben.entries, pushed)
     // Merged by entry id: what a blob opens to is the entry, not necessarily
     // the same text, so a round trip adds no entry to the log it came from.
     val roundTrip = mergeEntries(ben.entries, opened.entries)
@@ -160,7 +227,7 @@ fun main(args: Array<String>) {
     ana.entries = mergeEntries(ana.entries, opened.entries).entries
 
     println("a relay that fails says whether retrying could succeed")
-    val down = refusal { SplitzRelay(downOrigin).fetch(channel) }
+    val down = refusal { SplitzRelay(downOrigin).pull(billId, billKey) }
     check("a relay that is down raises, transient", down?.transient == true, "${down?.detail}")
     // a push the client takes, to an origin whose path the relay does not serve
     val notChannel = refusal { SplitzRelay("$origin/elsewhere").push(channel, listOf("x".repeat(55))) }

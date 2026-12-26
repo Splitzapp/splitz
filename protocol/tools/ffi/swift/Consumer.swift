@@ -24,6 +24,35 @@ private let benAddress =
 private let saplingOnly =
     "u187vrwl4ampyxd5m6aj38n4ndkmj8v6gs97hkt23aps3sn5k89a0gk2smluexgdprcrtm56ezc5c7tjwlrnnl79tjtrxmqd42c5mpyz7g"
 
+/// A relay that answers `pages` pages of §15.5's shape, each `junk` blobs of
+/// 64 KiB that carry §11.3's version byte and nobody sealed, then every one of `honest` again.
+final class PagingRelay: URLProtocol {
+    static let pages = 40
+    static var junk = 0
+    static var honest: [String] = []
+    static var asks = 0
+
+    override class func canInit(with request: URLRequest) -> Bool { true }
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+    override func stopLoading() {}
+    override func startLoading() {
+        PagingRelay.asks += 1
+        let from = Int(request.url!.query!.dropFirst("from=".count))!
+        let blobs = (0..<PagingRelay.junk).map {
+            String(format: "Ag%06d", from + $0) + String(repeating: "J", count: 64 * 1024 - 8)
+        } + PagingRelay.honest
+        let next = from + blobs.count
+        let more = next < PagingRelay.pages * blobs.count ? ",\"next\":\(next)" : ""
+        let body = "{\"blobs\":[" + blobs.map { "\"\($0)\"" }.joined(separator: ",") + "]\(more)}"
+        client?.urlProtocol(
+            self, didReceive: HTTPURLResponse(
+                url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!,
+            cacheStoragePolicy: .notAllowed)
+        client?.urlProtocol(self, didLoad: Data(body.utf8))
+        client?.urlProtocolDidFinishLoading(self)
+    }
+}
+
 /// One device: its log, its clock, its randomness, and the key it signs with.
 final class Device {
     private let seedByte: Int
@@ -168,11 +197,49 @@ func run(origin: String, downOrigin: String) async throws {
     let pushed = try blobsToPush(entries: ben.entries, billKey: billKey)
     try await benRelay.push(channel: channel, blobs: pushed)
     try await benRelay.push(channel: channel, blobs: pushed)
-    let fetched = try await anaRelay.fetch(channel: channel)
+    var pages: [[String]] = []
+    try await anaRelay.fetchPages(channel: channel) { pages.append($0); return true }
+    let fetched = Array(pages.joined())
     check("another client fetches every blob pushed, once, though it was pushed twice",
-          fetched.sorted() == pushed.sorted(), "\(fetched.count) of \(pushed.count)")
-    let opened = openBlobs(blobs: fetched, billId: billId, billKey: billKey)
-    check("every blob opened", opened.unopenable == 0, "unopenable=\(opened.unopenable)")
+          pages.count > 1 && fetched.sorted() == pushed.sorted(),
+          "\(fetched.count) of \(pushed.count) in \(pages.count) pages")
+    var rest: [String] = []
+    try await anaRelay.fetchPages(channel: channel, from: 1) { rest += $0; return true }
+    check("a read from a cursor is what follows it", rest == Array(fetched.dropFirst()), "\(rest.count)")
+    var asked = 0
+    try await anaRelay.fetchPages(channel: channel) { _ in asked += 1; return false }
+    check("a read ends where the caller ends it", asked == 1, "\(asked)")
+    let opened = try await anaRelay.pull(billId: billId, billKey: billKey)
+    check("every blob opened, across the pages",
+          opened == openBlobs(blobs: fetched, billId: billId, billKey: billKey) && opened.unopenable == 0,
+          "unopenable=\(opened.unopenable)")
+
+    let paging = URLSessionConfiguration.ephemeral
+    paging.protocolClasses = [PagingRelay.self]
+    let hostile = try SplitzRelay(origin: "http://paging.example", session: URLSession(configuration: paging))
+    (PagingRelay.junk, PagingRelay.honest, PagingRelay.asks) = (16, pushed, 0)
+    var taken = 0
+    var ahead = 0
+    try await hostile.fetchPages(channel: channel) { _ in
+        taken += 1
+        if PagingRelay.asks != taken { ahead += 1 }
+        return true
+    }
+    check("no page is asked for before the last is taken", taken == PagingRelay.pages && ahead == 0,
+          "\(taken) pages, \(ahead) asked ahead")
+    let pulled = try await hostile.pull(billId: billId, billKey: billKey)
+    check("a channel of junk leaves the bill's own entries, once each, and a count",
+          pulled.entries == openBlobs(blobs: pushed, billId: billId, billKey: billKey).entries
+            && pulled.unopenable == UInt32(16 * PagingRelay.pages) && !pulled.foreignKey,
+          "\(pulled.entries.count) entries, unopenable=\(pulled.unopenable)")
+    let other = try newBillKey(entropy: RandomBytes(bytes: Data(repeating: 9, count: 32)))
+    let strangers = try blobsToPush(entries: ben.entries, billKey: other)
+    (PagingRelay.junk, PagingRelay.honest, PagingRelay.asks) = (0, strangers, 0)
+    let foreign = try await hostile.pull(billId: billId, billKey: other)
+    check("a key that is not the bill's keeps nothing and reads no further",
+          foreign == OpenedBlobs(entries: [], unopenable: UInt32(strangers.count), tooNew: 0, foreignKey: true)
+            && PagingRelay.asks == 1,
+          "\(foreign) after \(PagingRelay.asks)")
     // Merged by entry id: what a blob opens to is the entry, not necessarily
     // the same text, so a round trip adds no entry to the log it came from.
     let roundTrip = try mergeEntries(held: ben.entries, incoming: opened.entries)
@@ -183,7 +250,7 @@ func run(origin: String, downOrigin: String) async throws {
     ana.entries = try mergeEntries(held: ana.entries, incoming: opened.entries).entries
 
     print("a relay that fails says whether retrying could succeed")
-    let down = await refusal { _ = try await SplitzRelay(origin: downOrigin).fetch(channel: channel) }
+    let down = await refusal { _ = try await SplitzRelay(origin: downOrigin).pull(billId: billId, billKey: billKey) }
     check("a relay that is down raises, transient", down?.transient == true, down?.detail ?? "nil")
     // a push the client takes, to an origin whose path the relay does not serve
     let notChannel = await refusal {

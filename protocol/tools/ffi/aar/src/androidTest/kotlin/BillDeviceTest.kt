@@ -68,7 +68,6 @@ import uniffi.splitz_ffi.newBillKey
 import uniffi.splitz_ffi.obligationOf
 import uniffi.splitz_ffi.obligationVia
 import uniffi.splitz_ffi.shortForm
-import uniffi.splitz_ffi.openBlobs
 import uniffi.splitz_ffi.ownPaymentWithdrawalRefusal
 import uniffi.splitz_ffi.parseAmountIn
 import uniffi.splitz_ffi.parseSignedAmountIn
@@ -221,11 +220,12 @@ class BillTest {
         val blobs = blobsToPush(ben.entries, billKey)
         relay.push(channel, blobs)
         relay.push(channel, blobs)
-        val fetched = relay.fetch(channel)
+        val fetched = mutableListOf<String>()
+        relay.fetchPages(channel) { fetched.addAll(it) }
         check("the relay holds each blob once, though it was pushed twice",
               fetched.size == blobs.size && fetched.toSet() == blobs.toSet(),
               "${fetched.size} of ${blobs.size}")
-        val opened = openBlobs(fetched, billId, billKey)
+        val opened = relay.pull(billId, billKey)
         check("every blob opened", opened.unopenable == 0u, "unopenable=${opened.unopenable}")
         ana.entries = mergeEntries(ana.entries, opened.entries).entries
 

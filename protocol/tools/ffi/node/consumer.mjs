@@ -4,6 +4,8 @@
 // library the facts it owns. Nothing calls back into JavaScript: §15's seven
 // interfaces would be seven sets of callbacks across a foreign boundary, and
 // this is the language with no static types to catch one going wrong.
+import { isDeepStrictEqual } from "node:util";
+
 import * as splitz from "./splitz_ffi.js";
 import { load } from "./splitz_ffi-ffi.js";
 import { SplitzRelay } from "./splitz_relay.js";
@@ -153,12 +155,58 @@ const anaRelay = new SplitzRelay(origin);
 const pushed = splitz.blobs_to_push(ben.entries, billKey);
 await benRelay.push(channel, pushed);
 await benRelay.push(channel, pushed);
-const fetched = await anaRelay.fetch(channel);
+const pages = [];
+await anaRelay.fetchPages(channel, (blobs) => { pages.push(blobs); });
+const fetched = pages.flat();
 check("another client fetches every blob pushed, once, though it was pushed twice",
-      JSON.stringify([...fetched].sort()) === JSON.stringify([...pushed].sort()),
-      `${fetched.length} of ${pushed.length}`);
-const opened = splitz.open_blobs(fetched, billId, billKey);
-check("every blob opened", Number(opened.unopenable) === 0, `unopenable=${opened.unopenable}`);
+      pages.length > 1 &&
+        JSON.stringify([...fetched].sort()) === JSON.stringify([...pushed].sort()),
+      `${fetched.length} of ${pushed.length} in ${pages.length} pages`);
+const rest = [];
+await anaRelay.fetchPages(channel, (blobs) => { rest.push(...blobs); }, 1);
+check("a read from a cursor is what follows it",
+      JSON.stringify(rest) === JSON.stringify(fetched.slice(1)), `${rest.length}`);
+let asked = 0;
+await anaRelay.fetchPages(channel, async () => { asked += 1; return false; });
+check("a read ends where the caller ends it", asked === 1, `${asked}`);
+const opened = await anaRelay.pull(billId, billKey);
+check("every blob opened, across the pages",
+      isDeepStrictEqual(opened, { ...splitz.open_blobs(fetched, billId, billKey) }) &&
+        opened.unopenable === 0,
+      `unopenable=${opened.unopenable}`);
+
+// A relay that answers 40 pages of §15.5's shape, each a megabyte of blobs
+// that carry §11.3's version byte and nobody sealed, then every blob of `honest` again. A pull of it reads each
+// page before the next is asked for and holds only what `honest` opens to.
+let asks = 0;
+const paging = (perPage, honest, total) => new SplitzRelay(origin, {
+  fetch: async (url) => {
+    asks += 1;
+    const from = Number(new URL(url).searchParams.get("from"));
+    const blobs = Array.from({ length: perPage },
+      (_, i) => "Ag" + String(from + i).padStart(6, "0") + "J".repeat(64 * 1024 - 8)).concat(honest);
+    const next = from + blobs.length;
+    const body = JSON.stringify(next < total * blobs.length ? { blobs, next } : { blobs });
+    return { text: async () => body };
+  },
+});
+let taken = 0;
+let ahead = 0;
+await paging(16, pushed, 40).fetchPages(channel, () => { taken += 1; if (asks !== taken) ahead += 1; });
+check("no page is asked for before the last is taken", taken === 40 && ahead === 0,
+      `${taken} pages, ${ahead} asked ahead`);
+const pulled = await paging(16, pushed, 40).pull(billId, billKey);
+check("a channel of junk leaves the bill's own entries, once each, and a count",
+      isDeepStrictEqual(pulled.entries, splitz.open_blobs(pushed, billId, billKey).entries) &&
+        pulled.unopenable === 16 * 40 && pulled.foreign_key === false,
+      `${pulled.entries.length} entries, unopenable=${pulled.unopenable}`);
+const strangers = splitz.blobs_to_push(ben.entries, stranger);
+asks = 0;
+const foreign = await paging(0, strangers, 40).pull(billId, stranger);
+check("a key that is not the bill's keeps nothing and reads no further",
+      isDeepStrictEqual(foreign,
+        { entries: [], unopenable: strangers.length, too_new: 0, foreign_key: true }) && asks === 1,
+      `${JSON.stringify(foreign)} after ${asks}`);
 // Merged by entry id: what a blob opens to is the entry, not necessarily the
 // same text, so a round trip adds no entry to the log it came from.
 const roundTrip = splitz.merge_entries(ben.entries, opened.entries);
@@ -169,7 +217,7 @@ check("to the entries ben holds",
 ana.entries = splitz.merge_entries(ana.entries, opened.entries).entries;
 
 console.log("a relay that fails says whether retrying could succeed");
-const down = await refusal(() => new SplitzRelay(downOrigin).fetch(channel));
+const down = await refusal(() => new SplitzRelay(downOrigin).pull(billId, billKey));
 check("a relay that is down raises, transient", down?.transient === true, `${down?.detail}`);
 // a push the client takes, to an origin whose path the relay does not serve
 const notChannel = await refusal(() => new SplitzRelay(`${origin}/elsewhere`).push(channel, ["x".repeat(55)]));
