@@ -916,7 +916,14 @@ in ZEC or cash instead, and offers nothing else. With one it offers
    is empty, followed by `:` and the request id, with the zatoshi asked for,
    the bill's rate at the send and `swapRecordNote`, and clears the send. A
    reference the wallet repeats on another request gets its own record; a
-   send already recorded under its id is cleared without another. Declined
+   send already recorded under its id is cleared without another. A bill
+   that does not take the record (its creator took the payer or the payee
+   off it, §10.8, or its log will not read here) keeps the send as refused,
+   with everything the record needs: the settle screen says the wallet sent
+   it and why it is not on the bill, each sync tries the record again before
+   it pushes, and the person can forget it after a dialog. The wallet's
+   later answers are read meanwhile; a settle-up whose bill will not read is
+   held the same way, as a transaction the wallet is asked about. Declined
    and not built clear it, so the debt stays owed, unless the wallet named
    its transaction before (step 4). Built, not sent keeps it with the
    deposit the wallet named. A wallet that ends the pairing in doubt names

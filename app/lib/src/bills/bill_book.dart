@@ -595,6 +595,7 @@ class SwapSend {
     this.reference,
     this.owed = '',
     this.quoted = '',
+    this.refused,
   });
 
   final String billId;
@@ -637,6 +638,18 @@ class SwapSend {
   final String quoted;
   WalletQuote get quote => WalletQuote(owed, quoted);
 
+  /// Why the bill does not take this send's payment record, once the wallet
+  /// said it sent the deposit; null otherwise. The send is then kept with
+  /// what the record needs, and tried again after each sync
+  /// ([BillBook._recordRefused]).
+  final String? refused;
+
+  /// What a [refused] send means for the person.
+  String get refusedWords =>
+      'Your wallet sent this swap, but the bill does not take its record: '
+      '$refused Splitz keeps it here and adds it once the bill does. '
+      'Don\'t pay this again.';
+
   /// The id a swap payment record is written under: the provider's
   /// reference, or the deposit address when that is its id (SWAP §2).
   String? get paymentReference {
@@ -671,6 +684,7 @@ class SwapSend {
     String? depositMemo,
     String? reference,
     String? quoted,
+    String? refused,
   }) => SwapSend(
     billId: billId, to: to, minor: minor, zatoshi: zatoshi, rate: rate,
     asset: asset, chain: chain, recipient: recipient, at: at, owed: owed,
@@ -684,7 +698,12 @@ class SwapSend {
     depositMemo: depositMemo ?? this.depositMemo,
     reference: reference ?? this.reference,
     quoted: quoted ?? this.quoted,
+    refused: refused ?? this.refused,
   );
+
+  /// This send, broadcast by the wallet, whose record the bill refuses for
+  /// [why].
+  SwapSend refusedFor(String why) => _with(refused: why);
 
   SwapSend sealed(String requestId, String? session, String? code) =>
       _with(requestId: requestId, session: session, code: code);
@@ -738,6 +757,7 @@ class SwapSend {
     if (reference != null) 'reference': reference,
     if (owed.isNotEmpty) 'owed': owed,
     if (quoted.isNotEmpty) 'quoted': quoted,
+    if (refused != null) 'refused': refused,
   });
 
   /// Null for anything this version did not write.
@@ -776,6 +796,7 @@ class SwapSend {
         reference: opt('reference'),
         owed: opt('owed') ?? '',
         quoted: opt('quoted') ?? '',
+        refused: opt('refused'),
       );
     } on Object {
       return null;
@@ -2574,13 +2595,49 @@ class BillBook extends ChangeNotifier {
     await refresh();
   }
 
+  /// Records [send], which the wallet broadcast, and clears it
+  /// ([_writeSwapRecord]). When the bill does not take the record (its creator
+  /// took this device or the payee off it, or its log will not read), the
+  /// send is kept as [SwapSend.refused] instead: the answer is then held here
+  /// and does not hold back the wallet's later ones.
+  Future<void> _recordSwapSend(SwapSend send) async {
+    final why = await _unrecordable(() => _writeSwapRecord(send));
+    if (why == null) return;
+    _heard.remove(send.billId);
+    await _keepSwapSend(send.refusedFor(why));
+  }
+
+  /// Runs [record]; why the bill does not take it, or null when it did. What
+  /// else fails, such as a full disk, is thrown: the wallet's answer is then
+  /// read again.
+  Future<String?> _unrecordable(Future<void> Function() record) async {
+    try {
+      await record();
+      return null;
+    } on BillRefusal catch (e) {
+      return e.words;
+    } on protocol.SplitError catch (e) {
+      return _words(e.code);
+    } on BillStorageUnreadable {
+      return 'This bill cannot be read on this device.';
+    }
+  }
+
+  /// Tries the record of each [SwapSend.refused] send again, once a pull may
+  /// have changed its bill.
+  Future<void> _recordRefused() async {
+    for (final s in _swapSends.values.toList()) {
+      if (s?.refused != null) await _recordSwapSend(s!);
+    }
+  }
+
   /// Writes [send]'s payment record, then clears it. The record is written
   /// whether or not the bill still asks for it: the deposit left the wallet.
   /// Its id is the wallet's reference, or the deposit address, then `:` and
   /// the request id: a reference the wallet repeats on another request gets
   /// its own record, and a send already recorded under its id (an answer
   /// read again after the clear failed) is cleared without a second record.
-  Future<void> _recordSwapSend(SwapSend send) async {
+  Future<void> _writeSwapRecord(SwapSend send) async {
     final ref = send.paymentReference!;
     final id = '$ref:${send.requestId ?? send.at}';
     final recorded = (await _fold(send.billId))
@@ -2594,27 +2651,32 @@ class BillBook extends ChangeNotifier {
     }
     // Before the record: once that is written, this answer is not read again.
     final quote = send.quote;
+    final key = splitz.authoredId(me, id);
     if (quote.shortBy != null) {
-      final key = splitz.authoredId(me, id);
       await _storage.write(_quoteKey(key), quote.encode());
       _quotes[key] = quote;
     }
-    await _write(send.billId, [
-      await _signed(
-        send.billId,
-        splitz.recordPayment(
-          host: _host,
-          paymentId: id,
-          to: send.to,
-          amount: send.minor,
-          method: swapMethod,
-          reference: ref,
-          zatoshi: send.zatoshi,
-          paidAtRate: protocol.rateToJson(send.rate),
-          note: swapRecordNote(send.asset, send.chain),
+    try {
+      await _write(send.billId, [
+        await _signed(
+          send.billId,
+          splitz.recordPayment(
+            host: _host,
+            paymentId: id,
+            to: send.to,
+            amount: send.minor,
+            method: swapMethod,
+            reference: ref,
+            zatoshi: send.zatoshi,
+            paidAtRate: protocol.rateToJson(send.rate),
+            note: swapRecordNote(send.asset, send.chain),
+          ),
         ),
-      ),
-    ]);
+      ]);
+    } on BillRefusal {
+      if (_quotes.remove(key) != null) await _storage.delete(_quoteKey(key));
+      rethrow;
+    }
     _heard.remove(send.billId);
     await _dropSwapSend(send.billId);
   }
@@ -2626,13 +2688,14 @@ class BillBook extends ChangeNotifier {
   /// broadcast without naming its deposit, one it named a transaction for
   /// and then said it never built or received, one sent over a pairing this
   /// device no longer holds, or one sealed by a session state that was not
-  /// saved before the app stopped, which the current pairing never sent. A
+  /// saved before the app stopped, which the current pairing never sent, or
+  /// one the wallet sent whose record the bill refuses. A
   /// send waiting on the current pairing, or built and not sent on it, is
   /// resolved only by the wallet's answer.
   bool swapSendClearable(String billId) {
     if (!_swapSends.containsKey(billId)) return false;
     final s = _swapSends[billId];
-    if (s == null || s.requestId == null) return true;
+    if (s == null || s.requestId == null || s.refused != null) return true;
     if (_swapLost.contains(s.requestId)) return true;
     final current = _connect?.sessionId;
     if (current == null || s.session != current) return true;
@@ -2645,7 +2708,8 @@ class BillBook extends ChangeNotifier {
   final Set<String> _swapLost = {};
 
   /// Clears [billId]'s held swap send on the person's word that the wallet
-  /// did not send its deposit, when [swapSendClearable]. Nothing is
+  /// did not send its deposit, or that they give up a [SwapSend.refused]
+  /// one's record, when [swapSendClearable]. Nothing is
   /// recorded, so the debt is owed again; if the deposit did go, paying
   /// again pays twice.
   Future<void> clearSwapSend(String billId) => _guard(() async {
@@ -3032,10 +3096,19 @@ class BillBook extends ChangeNotifier {
     String txid, {
     bool next = false,
   }) async {
-    final (log, answered) = await _verifiedLog(billId);
-    final records = await _sends.recordsFor(_host, log, note, txid);
-    answered();
-    await _store.merge(billId, records);
+    final why = await _unrecordable(() async {
+      final (log, answered) = await _verifiedLog(billId);
+      final records = await _sends.recordsFor(_host, log, note, txid);
+      answered();
+      await _store.merge(billId, records);
+    });
+    if (why != null) {
+      // Held with its transaction: asked about again, and recorded then.
+      await _keepLink(billId, link.answered(WalletAnswer.builtUnsent, txid: txid));
+      _heard[billId] = 'Your wallet sent this payment, but the bill does not '
+          'take its record: $why Don\'t pay this again.';
+      return;
+    }
     await _rememberSent(txid, link.session);
     await _sends.resolve(billId, seen: note);
     _heard.remove(billId);
@@ -3223,6 +3296,9 @@ class BillBook extends ChangeNotifier {
           RequestState.expired => WalletAnswer.expired,
           _ => WalletAnswer.unknown,
         });
+      // The wallet said before that it sent this one.
+      case RequestState.builtUnsent when send.refused != null:
+        return;
       case RequestState.builtUnsent:
         await _keepSwapSend(named);
         _swapLost.remove(send.requestId);
@@ -3377,7 +3453,7 @@ class BillBook extends ChangeNotifier {
       // Only a deposit the wallet said it built and has not sent: asking
       // about a request still on its way would have it answered unknown,
       // and then refused when it arrives (CONNECT §6.4 state 6).
-      if (!connect.answersQueries || s.answer != WalletAnswer.builtUnsent) continue;
+      if (!connect.answersQueries || s.answer != WalletAnswer.builtUnsent || s.refused != null) continue;
       final n = _asks[s.requestId!] ?? 0;
       if (n >= maxAsks) continue;
       _asks[s.requestId!] = n + 1;
@@ -3504,6 +3580,8 @@ class BillBook extends ChangeNotifier {
         failed ??= _syncWords(e);
       }
     }
+    // Before the pushes, so a record a bill takes again goes out with them.
+    await _recordRefused();
     for (final MapEntry(key: id, value: channel) in held.entries) {
       try {
         await sync.push(id, held: channel);

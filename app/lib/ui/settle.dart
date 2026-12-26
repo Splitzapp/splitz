@@ -775,6 +775,7 @@ class _SettleScreenState extends State<SettleScreen> with BillActions {
         'A swap from this bill was being sent to '
             'your wallet when the app stopped. Check your wallet before paying '
             'this again.',
+      SwapSend(refused: _?) => s.refusedWords,
       SwapSend(answer: WalletAnswer.builtUnsent, depositUnnamed: true) =>
         s.builtWords,
       SwapSend(answer: WalletAnswer.builtUnsent) =>
@@ -809,7 +810,7 @@ class _SettleScreenState extends State<SettleScreen> with BillActions {
             TextButton(
               key: const Key('swapHeldClear'),
               onPressed: () => _clearSwap(v),
-              child: const Text('It was not sent'),
+              child: Text(s?.refused == null ? 'It was not sent' : 'Forget this swap'),
             ),
         ],
       ),
@@ -845,13 +846,17 @@ class _SettleScreenState extends State<SettleScreen> with BillActions {
   }
 
   Future<void> _clearSwap(BillView v) async {
+    final sent = book.swapSendOf(v.id)?.refused != null;
     final yes = await showDialog<bool>(
       context: context,
       builder: (c) => AlertDialog(
-        title: const Text('Clear this swap?'),
-        content: const Text(
-          'Only if your wallet shows no deposit for it. If the deposit was '
-          'sent and you pay again, they are paid twice.',
+        title: Text(sent ? 'Forget this swap?' : 'Clear this swap?'),
+        content: Text(
+          sent
+              ? 'Your wallet sent it. The bill will never show it, and if you '
+                    'pay this again, they are paid twice.'
+              : 'Only if your wallet shows no deposit for it. If the deposit was '
+                    'sent and you pay again, they are paid twice.',
         ),
         actions: [
           TextButton(
