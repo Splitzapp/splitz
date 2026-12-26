@@ -39,6 +39,16 @@ abstract interface class SplitsRelay {
   Future<List<String>> fetchFrom(String channel, int from);
 }
 
+/// A [SplitsRelay] that answers a channel in parts, so a reader holds one
+/// part at a time however much the relay answers. [SplitsSync.pull] reads a
+/// relay this way when it can.
+abstract interface class PagedSplitsRelay implements SplitsRelay {
+  /// What [fetchFrom] answers, in order, one page after another. A page is
+  /// fetched once the one before it has been taken; cancelling fetches no
+  /// more.
+  Stream<List<String>> fetchPages(String channel, int from);
+}
+
 /// Raised when the relay could not be reached, refused, or answered with
 /// something that is not a channel.
 ///
@@ -147,7 +157,7 @@ typedef JsonGet = Future<String> Function(Uri url);
 /// same network route as the rest of the wallet. On a build that routes through
 /// Tor it goes over Tor and fails closed while Tor is starting or broken,
 /// instead of being the one path that quietly leaves in the clear.
-class HttpSplitsRelay implements SplitsRelay {
+class HttpSplitsRelay implements PagedSplitsRelay {
   /// [origin] is a scheme, a host and an optional path. A query or a fragment
   /// is refused: the channel is appended to the path, and an origin carrying
   /// either would address something else entirely.
@@ -358,10 +368,15 @@ class HttpSplitsRelay implements SplitsRelay {
   @override
   Future<List<String>> fetch(String channel) => fetchFrom(channel, 0);
 
+  /// Holds the whole answer; [fetchPages] holds one page of it.
   @override
-  Future<List<String>> fetchFrom(String channel, int from) async {
+  Future<List<String>> fetchFrom(String channel, int from) async => [
+    await for (final page in fetchPages(channel, from)) ...page,
+  ];
+
+  @override
+  Stream<List<String>> fetchPages(String channel, int from) async* {
     if (from < 0) throw ArgumentError.value(from, 'from', 'is negative');
-    final held = <String>[];
     for (var pages = 0; ; pages++) {
       if (pages == maxPages) {
         throw const SplitsRelayException(
@@ -376,9 +391,9 @@ class HttpSplitsRelay implements SplitsRelay {
         throw SplitsRelayException('Could not reach the relay: $e');
       }
       final page = fetchPage(body, from);
-      held.addAll(page.blobs);
+      yield page.blobs;
       final next = page.next;
-      if (next == null) return held;
+      if (next == null) return;
       from = next;
     }
   }

@@ -363,11 +363,14 @@ void main() {
       expect((pulled.tooNew, pulled.unopenable), (0, 1));
     });
 
-    test('every blob the channel returned is in channel', () async {
-      final (_, other, pulled) = await pulledWith(protocol.sealedVersion + 1);
-      expect(pulled.channel, hasLength(2));
-      expect(pulled.channel, contains(other));
-    });
+    test(
+      'channel lists the blobs that opened, not one no build here opens',
+      () async {
+        final (_, other, pulled) = await pulledWith(protocol.sealedVersion + 1);
+        expect(pulled.channel, hasLength(1));
+        expect(pulled.channel, isNot(contains(other)));
+      },
+    );
   });
 
   test('the channel is the bill id\'s hash, never the id', () {

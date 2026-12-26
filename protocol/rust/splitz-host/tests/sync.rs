@@ -280,10 +280,10 @@ fn a_frame_of_version_zero_or_one_is_not_too_new() {
 }
 
 #[test]
-fn a_pull_lists_every_blob_the_channel_returned() {
+fn a_pull_lists_the_blobs_that_opened_and_no_other() {
     let (other, pulled) = pulled_with_version(splitz_core::SEALED_VERSION + 1);
-    assert_eq!(pulled.channel.len(), 2);
-    assert!(pulled.channel.contains(&other));
+    assert_eq!(pulled.channel.len(), 1);
+    assert!(!pulled.channel.contains(&other));
 }
 
 #[test]

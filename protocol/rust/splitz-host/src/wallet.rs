@@ -237,6 +237,25 @@ pub trait SplitsRelay {
         let skip = usize::try_from(from).unwrap_or(usize::MAX);
         Ok(self.fetch(channel)?.into_iter().skip(skip).collect())
     }
+
+    /// What [`Self::fetch_from`] answers, in order, handed to `take` one page
+    /// after another, so a reader holds one page at a time however much the
+    /// relay answers. A page is fetched once the one before it has been taken;
+    /// `take` answering false fetches no more. By default the whole answer is
+    /// one page, [`Self::fetch`]'s when `from` is 0.
+    fn fetch_pages(
+        &self,
+        channel: &str,
+        from: u64,
+        take: &mut dyn FnMut(Vec<String>) -> Result<bool>,
+    ) -> Result<()> {
+        let page = if from == 0 {
+            self.fetch(channel)?
+        } else {
+            self.fetch_from(channel, from)?
+        };
+        take(page).map(|_| ())
+    }
 }
 
 /// A source of ZEC prices.

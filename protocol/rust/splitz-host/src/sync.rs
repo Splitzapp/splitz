@@ -33,8 +33,9 @@ pub struct SyncResult {
     /// reads (§11.3, `sealed_future_version`): somebody on the bill runs a
     /// newer app, and this one needs an update to see what they wrote.
     pub too_new: usize,
-    /// Every blob this pull read, opened or not: what
-    /// [`SplitsSync::push_except`] need not send again. With [`SyncCursors`],
+    /// Every blob this pull read that opened: what
+    /// [`SplitsSync::push_except`] need not send again, since this device
+    /// seals nothing it cannot open. With [`SyncCursors`],
     /// only what arrived since the previous pull, the earlier blobs being
     /// known to the cursors.
     pub channel: BTreeSet<String>,
@@ -254,48 +255,50 @@ impl<'a> SplitsSync<'a> {
                 base = None;
             }
         }
-        let blobs = match &base {
-            None => self.relay.fetch(&channel)?,
-            Some(b) if b.count == 0 => self.relay.fetch_from(&channel, 0)?,
-            Some(b) => {
-                let tail = self.relay.fetch_from(&channel, b.count - 1)?;
-                if !tail.is_empty() && tail.first() == b.last.as_ref() {
-                    tail.into_iter().skip(1).collect()
-                } else if !tail.is_empty() && tail.first() == b.first.as_ref() {
-                    // A relay that ignores `from` answers the whole channel (§15.5).
-                    let n = b.count as usize;
-                    if tail.len() >= n && Some(&tail[n - 1]) == b.last.as_ref() {
-                        tail.into_iter().skip(n).collect()
+        let mut read = Reading::new(&key);
+        let mut whole = base.is_none();
+        if let Some(known) = base.clone() {
+            let from = known.count.saturating_sub(1);
+            let mut first = known.count > 0;
+            self.relay.fetch_pages(&channel, from, &mut |page| {
+                let mut skip = 0;
+                if std::mem::take(&mut first) {
+                    if !page.is_empty() && page.first() == known.last.as_ref() {
+                        skip = 1;
+                    } else if !page.is_empty() && page.first() == known.first.as_ref() {
+                        // A relay that ignores `from` answers the whole channel (§15.5).
+                        let n = known.count as usize;
+                        if page.len() >= n && Some(&page[n - 1]) == known.last.as_ref() {
+                            skip = n;
+                        } else {
+                            base = None;
+                        }
                     } else {
-                        base = None;
-                        tail
+                        whole = true;
+                        return Ok(false);
                     }
-                } else {
-                    base = None;
-                    self.relay.fetch(&channel)?
                 }
-            }
-        };
-
-        let mut unopenable = 0;
-        let mut too_new = 0;
-        let mut entries = Vec::new();
-        for blob in &blobs {
-            // A frame from a later format is not a wrong key: the person needs
-            // an update, not a new invite (§11.3).
-            if let Err(e) = parse_sealed_frame(blob) {
-                if e.code == code::SEALED_FUTURE_VERSION {
-                    too_new += 1;
-                    continue;
-                }
-            }
-            match Sealing.open(blob, &key) {
-                Ok(entry) => entries.push(entry),
-                // A foreign or altered blob is skipped rather than failing the
-                // whole sync, so one bad blob cannot strand a bill.
-                Err(_) => unopenable += 1,
-            }
+                read.add(&page[skip..]);
+                Ok(true)
+            })?;
         }
+        if whole {
+            base = None;
+            self.relay.fetch_pages(&channel, 0, &mut |page| {
+                read.add(&page);
+                Ok(true)
+            })?;
+        }
+        let Reading {
+            entries,
+            opened,
+            count,
+            unopenable,
+            too_new,
+            first,
+            last,
+            ..
+        } = read;
 
         refuse_foreign_key(self.keys, bill_id, &key, &entries)?;
 
@@ -320,12 +323,12 @@ impl<'a> SplitsSync<'a> {
                 refused: merged.refused,
                 unopenable,
                 too_new,
-                channel: blobs.into_iter().collect(),
+                channel: opened,
             });
         };
         let now = now.unwrap_or_else(SystemTime::now);
         let mut seen = base.as_ref().map(|b| b.seen.clone()).unwrap_or_default();
-        seen.extend(blobs.iter().map(|b| digest(b)));
+        seen.extend(opened.iter().map(|b| digest(b)));
         let mut refused = base.as_ref().map(|b| b.refused.clone()).unwrap_or_default();
         refused.extend(merged.refused);
         // In the order a merge of the whole channel gives them (§10.2).
@@ -337,15 +340,9 @@ impl<'a> SplitsSync<'a> {
         let cursor = Cursor {
             key,
             whole_at: base.as_ref().map_or(now, |b| b.whole_at),
-            count: base.as_ref().map_or(0, |b| b.count) + blobs.len() as u64,
-            first: base
-                .as_ref()
-                .and_then(|b| b.first.clone())
-                .or_else(|| blobs.first().cloned()),
-            last: blobs
-                .last()
-                .cloned()
-                .or_else(|| base.as_ref().and_then(|b| b.last.clone())),
+            count: base.as_ref().map_or(0, |b| b.count) + count,
+            first: base.as_ref().and_then(|b| b.first.clone()).or(first),
+            last: last.or_else(|| base.as_ref().and_then(|b| b.last.clone())),
             seen,
             unopenable: base.as_ref().map_or(0, |b| b.unopenable) + unopenable,
             too_new: base.as_ref().map_or(0, |b| b.too_new) + too_new,
@@ -356,7 +353,7 @@ impl<'a> SplitsSync<'a> {
             refused: cursor.refused.clone(),
             unopenable: cursor.unopenable,
             too_new: cursor.too_new,
-            channel: blobs.into_iter().collect(),
+            channel: opened,
         };
         cursors.lock().insert(bill_id.to_owned(), cursor);
         Ok(result)
@@ -378,6 +375,67 @@ impl<'a> SplitsSync<'a> {
                 kind: SyncFailure::NoKey,
                 message: format!("No key for {bill_id}; it cannot be synced"),
             }),
+        }
+    }
+}
+
+/// What one pull keeps of the blobs it reads: each one that opens under the
+/// bill's key, once, and of the rest only how many there were. A relay cannot
+/// make a blob that opens, so what it answers beyond the bill's own entries
+/// takes no memory once its page has been read.
+struct Reading<'a> {
+    key: &'a str,
+    entries: Vec<Value>,
+    opened: BTreeSet<String>,
+    count: u64,
+    unopenable: usize,
+    too_new: usize,
+    first: Option<String>,
+    last: Option<String>,
+}
+
+impl<'a> Reading<'a> {
+    fn new(key: &'a str) -> Self {
+        Self {
+            key,
+            entries: Vec::new(),
+            opened: BTreeSet::new(),
+            count: 0,
+            unopenable: 0,
+            too_new: 0,
+            first: None,
+            last: None,
+        }
+    }
+
+    fn add(&mut self, page: &[String]) {
+        let Some(last) = page.last() else { return };
+        self.count += page.len() as u64;
+        if self.first.is_none() {
+            self.first = page.first().cloned();
+        }
+        self.last = Some(last.clone());
+        for blob in page {
+            if self.opened.contains(blob) {
+                continue;
+            }
+            // A frame from a later format is not a wrong key: the person needs
+            // an update, not a new invite (§11.3).
+            if let Err(e) = parse_sealed_frame(blob) {
+                if e.code == code::SEALED_FUTURE_VERSION {
+                    self.too_new += 1;
+                    continue;
+                }
+            }
+            match Sealing.open(blob, self.key) {
+                Ok(entry) => {
+                    self.entries.push(entry);
+                    self.opened.insert(blob.clone());
+                }
+                // A foreign or altered blob is skipped rather than failing the
+                // whole sync, so one bad blob cannot strand a bill.
+                Err(_) => self.unopenable += 1,
+            }
         }
     }
 }
@@ -408,4 +466,24 @@ fn refuse_foreign_key(
         return Err(HostError::ForeignKey(bill_id.to_owned()));
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_blob_read_twice_is_kept_once() {
+        let key = splitz_core::zip321::base64url(&[7; 32]);
+        let blob = Sealing
+            .seal(&serde_json::json!({ "id": "a", "kind": "x" }), &key)
+            .unwrap();
+        let mut read = Reading::new(&key);
+        read.add(&[blob.clone(), blob.clone()]);
+        read.add(std::slice::from_ref(&blob));
+        assert_eq!(
+            (read.entries.len(), read.opened.len(), read.count),
+            (1, 1, 3)
+        );
+    }
 }

@@ -167,51 +167,42 @@ class SplitsSync {
             (await _store.read(billId)).isEmpty)) {
       base = null;
     }
-    List<String> blobs;
-    if (base == null) {
-      blobs = await _relay.fetch(channel);
-    } else if (base.count == 0) {
-      blobs = await _relay.fetchFrom(channel, 0);
-    } else {
-      final tail = await _relay.fetchFrom(channel, base.count - 1);
-      if (tail.isNotEmpty && tail.first == base.last) {
-        blobs = tail.sublist(1);
-      } else if (tail.isNotEmpty && tail.first == base.first) {
-        // A relay that ignores `from` answers the whole channel (§15.5).
-        if (tail.length >= base.count && tail[base.count - 1] == base.last) {
-          blobs = tail.sublist(base.count);
-        } else {
-          base = null;
-          blobs = tail;
+    final read = _Reading(_sealing, key);
+    var whole = base == null;
+    if (base != null) {
+      final known = base;
+      var first = true;
+      await for (var page in _pages(
+        channel,
+        known.count == 0 ? 0 : known.count - 1,
+      )) {
+        if (first && known.count > 0) {
+          if (page.isNotEmpty && page.first == known.last) {
+            page = page.sublist(1);
+          } else if (page.isNotEmpty && page.first == known.first) {
+            // A relay that ignores `from` answers the whole channel (§15.5).
+            if (page.length >= known.count &&
+                page[known.count - 1] == known.last) {
+              page = page.sublist(known.count);
+            } else {
+              base = null;
+            }
+          } else {
+            whole = true;
+            break;
+          }
         }
-      } else {
-        base = null;
-        blobs = await _relay.fetch(channel);
+        first = false;
+        await read.add(page);
       }
     }
-
-    var unopenable = 0;
-    var tooNew = 0;
-    final entries = <Map<String, dynamic>>[];
-    for (final blob in blobs) {
-      // A frame from a later format is not a wrong key: the person needs an
-      // update, not a new invite (§11.3).
-      try {
-        protocol.parseSealedFrame(blob);
-      } on protocol.SplitError catch (e) {
-        if (e.code == protocol.SplitCode.sealedFutureVersion) {
-          tooNew++;
-          continue;
-        }
-      }
-      try {
-        entries.add(await _sealing.open(blob, key));
-      } on SealingException {
-        // A foreign or altered blob is skipped rather than failing the whole
-        // sync, so one bad blob cannot strand a bill.
-        unopenable++;
+    if (whole) {
+      base = null;
+      await for (final page in _pages(channel, null)) {
+        await read.add(page);
       }
     }
+    final entries = read.entries;
 
     await _refuseForeignKey(billId, key, entries);
 
@@ -238,20 +229,20 @@ class SplitsSync {
       return SyncResult(
         entries: merged.entries,
         refused: merged.refused,
-        unopenable: unopenable,
-        tooNew: tooNew,
-        channel: blobs.toSet(),
+        unopenable: read.unopenable,
+        tooNew: read.tooNew,
+        channel: read.opened,
       );
     }
     final cursor = _Cursor(
       key: key,
       wholeAt: base?.wholeAt ?? now!,
-      count: (base?.count ?? 0) + blobs.length,
-      first: base?.first ?? (blobs.isNotEmpty ? blobs.first : null),
-      last: blobs.isNotEmpty ? blobs.last : base?.last,
-      seen: (base?.seen ?? <String>{})..addAll(blobs.map(_digest)),
-      unopenable: (base?.unopenable ?? 0) + unopenable,
-      tooNew: (base?.tooNew ?? 0) + tooNew,
+      count: (base?.count ?? 0) + read.count,
+      first: base?.first ?? read.first,
+      last: read.last ?? base?.last,
+      seen: (base?.seen ?? <String>{})..addAll(read.opened.map(_digest)),
+      unopenable: (base?.unopenable ?? 0) + read.unopenable,
+      tooNew: (base?.tooNew ?? 0) + read.tooNew,
       // In the order a merge of the whole channel gives them (§10.2).
       refused: [...?base?.refused, ...merged.refused]
         ..sort((a, b) {
@@ -265,8 +256,21 @@ class SplitsSync {
       refused: cursor.refused,
       unopenable: cursor.unopenable,
       tooNew: cursor.tooNew,
-      channel: blobs.toSet(),
+      channel: read.opened,
     );
+  }
+
+  /// [channel] from its [from]th blob, or whole when null: a page at a time
+  /// from a [PagedSplitsRelay], and as one page from any other.
+  Stream<List<String>> _pages(String channel, int? from) async* {
+    final relay = _relay;
+    if (relay is PagedSplitsRelay) {
+      yield* relay.fetchPages(channel, from ?? 0);
+    } else {
+      yield from == null
+          ? await relay.fetch(channel)
+          : await relay.fetchFrom(channel, from);
+    }
   }
 
   Future<String> _requireKey(String billId) async {
@@ -288,6 +292,53 @@ class SplitsSync {
       );
     }
     return key;
+  }
+}
+
+/// What one pull keeps of the blobs it reads: each one that opens under the
+/// bill's key, once, and of the rest only how many there were. A relay cannot
+/// make a blob that opens, so what it answers beyond the bill's own entries
+/// takes no memory once its page has been read.
+class _Reading {
+  _Reading(this._sealing, this._key);
+
+  final SplitsSealing _sealing;
+  final String _key;
+
+  final entries = <Map<String, dynamic>>[];
+  final opened = <String>{};
+  int count = 0;
+  int unopenable = 0;
+  int tooNew = 0;
+  String? first;
+  String? last;
+
+  Future<void> add(List<String> page) async {
+    if (page.isEmpty) return;
+    count += page.length;
+    first ??= page.first;
+    last = page.last;
+    for (final blob in page) {
+      if (opened.contains(blob)) continue;
+      // A frame from a later format is not a wrong key: the person needs an
+      // update, not a new invite (§11.3).
+      try {
+        protocol.parseSealedFrame(blob);
+      } on protocol.SplitError catch (e) {
+        if (e.code == protocol.SplitCode.sealedFutureVersion) {
+          tooNew++;
+          continue;
+        }
+      }
+      try {
+        entries.add(await _sealing.open(blob, _key));
+        opened.add(blob);
+      } on SealingException {
+        // A foreign or altered blob is skipped rather than failing the whole
+        // sync, so one bad blob cannot strand a bill.
+        unopenable++;
+      }
+    }
   }
 }
 
@@ -374,8 +425,8 @@ class SyncResult {
   /// app, and this one needs an update to see what they wrote.
   final int tooNew;
 
-  /// Every blob this pull read, opened or not: what [SplitsSync.push] need
-  /// not send again. With [SyncCursors], only what arrived since the previous
+  /// Every blob this pull read that opened: what [SplitsSync.push] need not
+  /// send again, since this device seals nothing it cannot open. With [SyncCursors], only what arrived since the previous
   /// pull, the earlier blobs being known to the cursors.
   final Set<String> channel;
 }

@@ -3605,9 +3605,14 @@ with the channel's first blob is the whole channel from a relay that ignored
 the query, and is read as one. Anything else — the channel was dropped and
 begun again — and a changed bill key, a bill of which nothing is held, and a
 day since the channel was last read whole, each mean a read of the whole
-channel. Blobs seen in the channel are not pushed again. The cursors live only
-in memory, so the first sync after a start reads every channel whole. The
-relay clients beside the bindings read whole channels.
+channel. Blobs that opened are not pushed again. With or without cursors, a
+host's sync opens each page before it asks for the next and keeps only the
+blobs that open under the bill's key, each once, with a count of the rest
+(`PagedSplitsRelay` / `fetch_pages`): a relay cannot make one that opens, so
+what it answers beyond the bill's own entries takes one page of memory at
+most, whatever it answers. The cursors live only in memory, so the first sync
+after a start reads every channel whole. The relay clients beside the bindings
+read whole channels.
 
 **A push carries work, not a name.** Nothing a relay is sent says who sent
 it, and a relay MUST NOT be asked to count anything by the sender's address.

@@ -434,8 +434,22 @@ impl SplitsRelay for HttpSplitsRelay<'_> {
         self.fetch_from(channel, 0)
     }
 
+    /// Holds the whole answer; [`Self::fetch_pages`] holds one page of it.
     fn fetch_from(&self, channel: &str, from: u64) -> Result<Vec<String>, HostError> {
         let mut held = Vec::new();
+        self.fetch_pages(channel, from, &mut |page| {
+            held.extend(page);
+            Ok(true)
+        })?;
+        Ok(held)
+    }
+
+    fn fetch_pages(
+        &self,
+        channel: &str,
+        from: u64,
+        take: &mut dyn FnMut(Vec<String>) -> Result<bool, HostError>,
+    ) -> Result<(), HostError> {
         let mut from = from;
         for _ in 0..Self::MAX_PAGES {
             let answer = self
@@ -443,10 +457,10 @@ impl SplitsRelay for HttpSplitsRelay<'_> {
                 .get(&Self::page_url(&self.origin, channel, from)?)
                 .map_err(|e| Self::not_reached(&e))?;
             let page = Self::fetch_page(&answer, from)?;
-            held.extend(page.blobs);
+            let more = take(page.blobs)?;
             match page.next {
-                None => return Ok(held),
-                Some(next) => from = next,
+                Some(next) if more => from = next,
+                _ => return Ok(()),
             }
         }
         Err(relay_error(
