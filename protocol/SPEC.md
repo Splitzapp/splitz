@@ -2880,6 +2880,11 @@ nothing to omit.
 - Every output to a transparent address (§9.1), and that the payment is
   public on chain, once for each such output — every output of the request
   handed to the wallet, a swap's deposit (§14.10) as much as a debt's.
+- For every rerouted payment (§6.3), each debt it covers that is owed to
+  somebody other than its payee: to whom, and how much. Payments the bill
+  records between other people decide who a payer is asked to pay, and a
+  participant can write both sides of one, so a line that names only the
+  payee hides that the debt was somebody else's.
 - Every recipient paid more than the debts the bill records explain, and that
   it is so (§6): a refund somebody else attributed to the payer is the one
   thing coverage cannot account for.
@@ -2912,7 +2917,9 @@ wallet's words that it was (given under `replaced_address`, and found once
 for each such participant: a name is on every review that pays its holder
 and says nothing about a change), every participant a
 pending payment is owed to or went to, every recipient the payer chose to pay
-by a lower preference with the wallet's words for it, every recipient paid
+by a lower preference with the wallet's words for it, for every debt a
+rerouted payment covers that is owed to somebody else that person's name and
+the amount (`fiatFigure` / `fiat_figure`), every recipient paid
 more than the bill's debts explain with the wallet's words for that, every
 recipient paid at a transparent address with the wallet's words that the
 payment is public (given as `publicWords` / `public_words`, and found once

@@ -291,6 +291,15 @@ Boundaries: (B1) offer channel A→W; (B2) device ↔ relay over Tor+TLS;
   however many blobs it carries. A push also costs its work (SPEC §15.5);
   a fetch costs nothing, so the request bound is the one a stranger can
   exhaust.
+- **G11 Payments steered by invented members** (SPEC §6.3, §10.5): joining a
+  bill costs nothing, so one person can add members of their own, record
+  payments to them and confirm those as them. The fold takes the
+  confirmations, the balances move, and netting can ask an honest payer to
+  pay that person what they owe somebody else. The amount a payer owes does
+  not change, only to whom it goes. The payer's line names each person whose
+  debt the payment covers, the amount, and whom to ask (APP §4,
+  `BillView.reroutedWords`; SPEC §14.2). Nothing refuses it: honest netting
+  gives the same plan.
 
 ## 7. Open questions for the auditor
 

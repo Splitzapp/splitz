@@ -1470,7 +1470,10 @@ Cai pays $162.50 in ONE transaction:
 ```
 
 A bill that shows only the result cannot explain why someone owes $100 to a
-person who never lent them money.
+person who never lent them money. Name each other person whose debt a rerouted
+payment covers, with the amount, on the payer's own line (§14.2):
+`checkPayerReview` / `check_payer_review` answers a `rerouted` finding for one
+the review leaves out.
 
 **Show the part nothing explains.** `Settlement.unexplained` is the amount no
 direct debt of the payer's accounts for. §4 admits a negative expense, so a

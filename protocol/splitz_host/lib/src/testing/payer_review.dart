@@ -58,6 +58,10 @@ enum ReviewRule {
   /// Every recipient paid by a preference other than their first (§14.8).
   lowerPreference,
 
+  /// Every debt a rerouted payment covers that is owed to somebody other than
+  /// its payee (§6.3): to whom, and how much.
+  rerouted,
+
   /// Every recipient paid more than the debts the bill records explain (§6).
   unexplained,
 
@@ -100,9 +104,13 @@ class ReviewFinding {
 /// currency's major units, `.` as the decimal point and every fractional
 /// digit its ISO 4217 exponent gives (`51234` EUR is `512.34`). A currency the
 /// register gives no exponent is shown as its minor units unchanged.
-String rateFigure(splitz.ExchangeRate rate) {
-  final units = rate.minorUnitsPerZec;
-  final exponent = currencyExponent(rate.currency) ?? 0;
+String rateFigure(splitz.ExchangeRate rate) =>
+    fiatFigure(rate.minorUnitsPerZec, rate.currency);
+
+/// [units] minor units of [currency] as a review screen shows them, written
+/// as [rateFigure] writes a rate.
+String fiatFigure(int units, String currency) {
+  final exponent = currencyExponent(currency) ?? 0;
   if (exponent == 0) return '$units';
   final digits = units.abs().toString().padLeft(exponent + 1, '0');
   final whole = digits.substring(0, digits.length - exponent);
@@ -221,6 +229,27 @@ List<ReviewFinding> checkPayerReview({
       lowerWords.isEmpty ? 'lower_preference' : lowerWords,
       lowerWords.isNotEmpty && text.contains(lowerWords),
     );
+  }
+
+  for (final s in obligation.settlements) {
+    if (!s.isRerouted) continue;
+    for (final c in s.covers) {
+      if (c.to == s.to) continue;
+      final owed = name(c.to);
+      need(
+        ReviewRule.rerouted,
+        'whose debt the payment to ${name(s.to)} covers',
+        owed,
+        text.contains(owed),
+      );
+      final figure = fiatFigure(c.amount, folded.bill.currency);
+      need(
+        ReviewRule.rerouted,
+        'how much owed to $owed the payment to ${name(s.to)} covers',
+        figure,
+        _showsNumber(text, figure),
+      );
+    }
   }
 
   for (final s in obligation.settlements) {

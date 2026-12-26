@@ -41,8 +41,7 @@ String? billCurrencyFrom(String typed) {
 
 /// [minor] units of [currency] written in major units as `rateFigure`
 /// writes a figure, then the code: `1234` USD is `12.34 USD`.
-String fiatText(int minor, String currency) =>
-    '${rateFigure(protocol.ExchangeRate(currency: currency, minorUnitsPerZec: minor, at: ''))} $currency';
+String fiatText(int minor, String currency) => '${fiatFigure(minor, currency)} $currency';
 
 /// [rate] as a review screen shows it: `1 ZEC = 1391.88 USD`.
 String rateText(protocol.ExchangeRate rate) =>
@@ -494,6 +493,11 @@ class DebtLine {
   final String to;
   final int minor;
 }
+
+/// [names] as a sentence lists them: `A, B and C`.
+String _listed(List<String> names) => names.length < 2
+    ? names.join()
+    : '${names.sublist(0, names.length - 1).join(', ')} and ${names.last}';
 
 /// A payee paid more than the debts the bill records explain: their name,
 /// that part in the bill's minor units, and who wrote the refunds behind it
@@ -978,6 +982,23 @@ class BillView {
       );
     }
     return out;
+  }
+
+  /// What this device's payment to [payee] covers when it is rerouted (SPEC
+  /// §6.3), in words: every debt it settles, to whom and how much. Null for a
+  /// payment that covers only what is owed to the payee.
+  String? reroutedWords(String payee) {
+    final s = (owed?.settlements ?? const <protocol.Settlement>[])
+        .where((s) => s.to == payee && s.isRerouted)
+        .firstOrNull;
+    if (s == null) return null;
+    final covers = [
+      for (final c in s.covers) '${nameOf(c.to)} (${fiatText(c.amount, currency)})',
+    ];
+    final others = {for (final c in s.covers) if (c.to != payee) nameOf(c.to)};
+    return 'This covers what you owe ${_listed(covers)}. The bill combines '
+        'payments, so you pay ${nameOf(payee)} instead. If you did not expect '
+        'that, ask ${_listed([...others])} first.';
   }
 
   /// Each payee this device pays more than the debts the bill records

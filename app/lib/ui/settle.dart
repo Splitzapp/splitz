@@ -313,6 +313,7 @@ class _SettleScreenState extends State<SettleScreen> with BillActions {
                         detail: '${zecText(d.zat)} to ${shortForm(d.address)}',
                         detailKey: Key('toPay$i'),
                         figure: fiatText(d.minor, cur),
+                        below: _rerouted(v, d.id),
                       ),
                     for (final (i, d) in v.swapsToPay.indexed)
                       PayRow(
@@ -325,6 +326,7 @@ class _SettleScreenState extends State<SettleScreen> with BillActions {
                             'by a swap from ZEC',
                         detailKey: Key('swapTo$i'),
                         figure: fiatText(d.minor, cur),
+                        below: _rerouted(v, d.id),
                         onTap: status == SendStatus.none && !swapHeld && payable
                             ? () => _openSwap(v, d)
                             : null,
@@ -338,6 +340,7 @@ class _SettleScreenState extends State<SettleScreen> with BillActions {
                         detail: '${d.to} asked for cash',
                         detailKey: Key('cashTo$i'),
                         figure: fiatText(d.minor, cur),
+                        below: _rerouted(v, d.id),
                         onTap: status == SendStatus.none && !swapHeld && payable
                             ? () => _paidCash(v, d)
                             : null,
@@ -547,6 +550,13 @@ class _SettleScreenState extends State<SettleScreen> with BillActions {
       ],
     );
   }
+
+  /// Whose debts the payment to [payee] covers, under its row, when not only
+  /// theirs.
+  List<Widget> _rerouted(BillView v, String payee) => [
+    if (v.reroutedWords(payee) case final words?)
+      Note(words, textKey: Key('rerouted-$payee')),
+  ];
 
   List<Widget> _rateSection(BillView v) {
     final live = v.liveRateText;

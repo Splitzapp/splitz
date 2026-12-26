@@ -57,6 +57,9 @@ pub enum ReviewRule {
     Awaiting,
     /// Every recipient paid by a preference other than their first (§14.8).
     LowerPreference,
+    /// Every debt a rerouted payment covers that is owed to somebody other
+    /// than its payee (§6.3): to whom, and how much.
+    Rerouted,
     /// Every recipient paid more than the debts the bill records explain
     /// (§6).
     Unexplained,
@@ -90,8 +93,13 @@ pub struct ReviewFinding {
 /// digit its ISO 4217 exponent gives (`51234` EUR is `512.34`). A currency the
 /// register gives no exponent is shown as its minor units unchanged.
 pub fn rate_figure(rate: &ExchangeRate) -> String {
-    let units = rate.minor_units_per_zec;
-    let exponent = currency_exponent(&rate.currency).unwrap_or(0) as usize;
+    fiat_figure(rate.minor_units_per_zec, &rate.currency)
+}
+
+/// `units` minor units of `currency` as a review screen shows them, written
+/// as [`rate_figure`] writes a rate.
+pub fn fiat_figure(units: i64, currency: &str) -> String {
+    let exponent = currency_exponent(currency).unwrap_or(0) as usize;
     if exponent == 0 {
         return units.to_string();
     }
@@ -249,6 +257,26 @@ pub fn check_payer_review(
             },
             !lower_words.is_empty() && text.contains(lower_words),
         );
+    }
+
+    for s in obligation.settlements.iter().filter(|s| s.is_rerouted()) {
+        for c in s.covers.iter().filter(|c| c.to != s.to) {
+            let (payee, owed) = (name(&s.to), name(&c.to));
+            need(
+                ReviewRule::Rerouted,
+                format!("whose debt the payment to {payee} covers"),
+                owed.clone(),
+                text.contains(&owed),
+            );
+            let figure = fiat_figure(c.amount, &folded.bill.currency);
+            let shown = shows_number(&text, &figure);
+            need(
+                ReviewRule::Rerouted,
+                format!("how much owed to {owed} the payment to {payee} covers"),
+                figure,
+                shown,
+            );
+        }
     }
 
     for s in &obligation.settlements {

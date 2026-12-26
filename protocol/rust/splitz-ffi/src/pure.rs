@@ -2312,6 +2312,7 @@ fn review_finding(f: splitz_host::ReviewFinding) -> ffi::ReviewFinding {
             splitz_host::ReviewRule::ReplacedAddress => ffi::ReviewRule::ReplacedAddress,
             splitz_host::ReviewRule::Awaiting => ffi::ReviewRule::Awaiting,
             splitz_host::ReviewRule::LowerPreference => ffi::ReviewRule::LowerPreference,
+            splitz_host::ReviewRule::Rerouted => ffi::ReviewRule::Rerouted,
             splitz_host::ReviewRule::Unexplained => ffi::ReviewRule::Unexplained,
             splitz_host::ReviewRule::PublicOutput => ffi::ReviewRule::PublicOutput,
             splitz_host::ReviewRule::Rate => ffi::ReviewRule::Rate,

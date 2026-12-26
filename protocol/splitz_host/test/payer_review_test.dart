@@ -457,6 +457,103 @@ void main() {
     expect(unexplained(['Ana'], ''), [(ReviewRule.unexplained, 'unexplained')]);
   });
 
+  group(
+    'a rerouted payment names each debt it covers that is somebody else\'s',
+    () {
+      // Ben owes Ana 60.00. Dan, whom Ben never owed, paid [danPaid] for Ana.
+      List<(ReviewRule, String)> rerouted(
+        List<String> shown, {
+        int danPaid = 0,
+      }) {
+        final hosts = {
+          for (final n in ['ana', 'ben', 'dan']) n: FakeHost(me: n),
+        };
+        final ana = hosts['ana']!;
+        final folded =
+            (splitz.BillLog(ana)..add([
+                  splitz.createBill(
+                    host: ana,
+                    name: 'Dinner',
+                    currency: 'EUR',
+                    creatorKey: fakeKey('ana'),
+                  ),
+                  for (final MapEntry(:key, :value) in hosts.entries)
+                    splitz.joinBill(
+                      host: value,
+                      name: '${key[0].toUpperCase()}${key.substring(1)}',
+                      payTo: key == 'ben' ? ben1 : 'u1${key}0000000000000',
+                    ),
+                  splitz.addExpense(
+                    host: ana,
+                    expenseId: 'e1',
+                    paidBy: 'ana',
+                    amount: 6000,
+                    split: {
+                      'type': 'exact',
+                      'amounts': {'ben': 6000},
+                    },
+                  ),
+                  if (danPaid > 0)
+                    splitz.addExpense(
+                      host: hosts['dan']!,
+                      expenseId: 'e2',
+                      paidBy: 'dan',
+                      amount: danPaid,
+                      split: {
+                        'type': 'exact',
+                        'amounts': {'ana': danPaid},
+                      },
+                    ),
+                  splitz.setRate(
+                    host: ana,
+                    currency: 'EUR',
+                    minorUnitsPerZec: 51234,
+                  ),
+                ]))
+                .fold();
+        return [
+          for (final f in checkPayerReview(
+            obligation: splitz.obligationFor(hosts['ben']!, folded)!,
+            folded: folded,
+            visibleText: shown,
+            reasonWords: const {},
+          ))
+            if (f.rule == ReviewRule.rerouted) (f.rule, f.expected),
+        ];
+      }
+
+      test('all of it owed to another', () {
+        expect(rerouted(['Dan 60.00'], danPaid: 6000), [
+          (ReviewRule.rerouted, 'Ana'),
+        ]);
+        expect(rerouted(['Dan', 'Ana'], danPaid: 6000), [
+          (ReviewRule.rerouted, '60.00'),
+        ]);
+        expect(
+          rerouted(['Dan', 'covers Ana (60.00 EUR)'], danPaid: 6000),
+          isEmpty,
+        );
+      });
+
+      test('a figure inside a longer one is not it', () {
+        expect(rerouted(['Ana (160.00 EUR)'], danPaid: 6000), [
+          (ReviewRule.rerouted, '60.00'),
+        ]);
+      });
+
+      test('part of it: the payment to the payee they owe needs nothing', () {
+        expect(rerouted(['Dan', 'Ana'], danPaid: 2000), [
+          (ReviewRule.rerouted, '20.00'),
+        ]);
+        expect(rerouted(['Dan', 'Ana 20.00'], danPaid: 2000), isEmpty);
+      });
+
+      test('a payment that covers only its payee\'s debts needs nothing', () {
+        expect(rerouted(const []), isEmpty);
+      });
+    },
+  );
+
   test('a short form is one the check counts as shown', () {
     expect(shortForm('ab'), 'ab');
     expect(shortForm('123456789012'), '123456789012');

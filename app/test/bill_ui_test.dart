@@ -18,6 +18,7 @@ import 'package:splitz_host/splitz_host.dart';
 import 'bill_book_test.dart' show AddedPerson, bobIsOwed, seeded, txA;
 import 'fixtures.dart';
 import 'new_bill_flow.dart';
+import 'swap_test.dart' show usdcBase;
 
 String textOf(WidgetTester t, Key k) => (t.widget(find.byKey(k)) as Text).data!;
 
@@ -54,6 +55,13 @@ class _SendOut extends BillBook {
   _SendOut({required super.storage, required super.secrets});
   @override
   bool sendOut(String billId) => true;
+}
+
+/// Somebody with a key of their own, who writes what they like.
+class SigningPerson extends AddedPerson {
+  SigningPerson(super.me, this.sign);
+  @override
+  final splitz.SignEntry sign;
 }
 
 void main() {
@@ -763,6 +771,86 @@ void main() {
           '10.00 USD of what you pay Cat is $unexplainedWords: a refund written by Bob moves it onto you.');
       expect(findings(t, v), isEmpty);
       expect(findings(t, v, withWords: false), [ReviewRule.unexplained, ReviewRule.unexplained]);
+    });
+
+    // Ann paid 110.00: Bob, who holds this device, owes her 100.00 and Mal
+    // 10.00. Mal then adds four people of her own, records 40.00 paid to
+    // each and confirms them as them.
+    Future<(BillBook, String)> steered(SecretStore secrets, protocol.Payout malPayout, {bool attack = true}) async {
+      final storage = InMemoryBillStorage();
+      final book = BillBook(storage: storage, secrets: secrets);
+      await book.load();
+      final id = await book.createBill(
+          name: 'Trip', myName: 'Bob', currency: 'USD', people: [('Ann', orchardUa2), ('Mal', orchardUa4)]);
+      await book.setRate(billId: id, typed: '1391.88');
+      await book.setPayout(billId: id, id: 'mal', payout: malPayout);
+      final store = BillStore(storage);
+      await store.merge(id, [
+        splitz.addExpense(host: AddedPerson('ann'), expenseId: 'd', paidBy: 'ann', amount: 11000, split: {
+          'type': 'exact',
+          'amounts': {book.me: 10000, 'mal': 1000},
+        }),
+      ]);
+      if (attack) {
+        final signer = SplitsSigner();
+        for (var i = 0; i < 4; i++) {
+          final seed = List.filled(32, 50 + i);
+          final guest = SigningPerson(await signer.participantIdFromSeed(seed), signer.signerFor(seed));
+          Future<Map<String, dynamic>> signed(Map<String, dynamic> e) =>
+              splitz.signEntry(host: guest, entry: e, billId: id);
+          await store.merge(id, [
+            await signed(splitz.joinBill(
+                host: guest,
+                name: 'Guest$i',
+                payTo: orchardUa2,
+                identityKey: await signer.publicKeyFromSeed(seed))),
+            splitz.recordPayment(
+                host: AddedPerson('mal'), paymentId: 'p$i', to: guest.me, amount: 4000, method: 'cash'),
+          ]);
+          await book.refresh();
+          await store.merge(id, [
+            await signed(splitz.confirmPayment(
+                host: guest,
+                paymentId: 'mal:p$i',
+                method: 'recipientConfirmed',
+                record: book.view(id)!.folded.paymentDigests['mal:p$i']!)),
+          ]);
+        }
+      }
+      await book.refresh();
+      return (book, id);
+    }
+
+    for (final (lane, payout) in [
+      ('ZEC', const protocol.Payout(type: 'zec', address: orchardUa4)),
+      ('a swap', usdcBase),
+      ('cash', const protocol.Payout(type: 'cash')),
+    ]) {
+      testWidgets('a payment steered to somebody else, paid in $lane, says whose debt it covers', (t) async {
+        tall(t);
+        final (book, id) = (await t.runAsync(() async => steered(await seeded(), payout)))!;
+        final v = book.view(id)!;
+        expect(v.owed!.settlements.map((s) => (s.to, s.amount, s.isRerouted, s.unexplained)), [('mal', 10000, true, 0)]);
+        await showSettle(t, book, id);
+        expect(
+          textOf(t, const Key('rerouted-mal')),
+          'This covers what you owe Ann (100.00 USD). The bill combines payments, so you pay Mal instead. '
+          'If you did not expect that, ask Ann first.',
+        );
+        expect(findings(t, v).where((r) => r == ReviewRule.rerouted), isEmpty);
+      });
+    }
+
+    testWidgets('paid straight to the person owed, nothing is said of rerouting', (t) async {
+      tall(t);
+      final (book, id) = (await t.runAsync(() async => steered(
+          await seeded(), const protocol.Payout(type: 'zec', address: orchardUa4), attack: false)))!;
+      final v = book.view(id)!;
+      expect(v.owed!.settlements.map((s) => (s.to, s.amount, s.isRerouted)), [('ann', 10000, false)]);
+      await showSettle(t, book, id);
+      expect(find.byKey(const Key('rerouted-ann')), findsNothing);
+      expect(find.textContaining('This covers what you owe'), findsNothing);
+      expect(findings(t, v), isEmpty);
     });
 
     testWidgets('an ordinary debt says nothing of the kind', (t) async {

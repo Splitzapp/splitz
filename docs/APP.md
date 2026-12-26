@@ -450,6 +450,10 @@ Before the settle button, the bill screen shows, from `BillView`:
 - every recipient the request cannot carry, with the reason
   (`BillView.unpayable`), who is left out of the request and still owed;
 - every debt paid and awaiting confirmation (`PayerObligation.awaiting`);
+- under a payment that is rerouted (`Settlement.isRerouted`, SPEC §6.3),
+  whoever it goes to and however it is paid: every debt it covers, to whom
+  and how much, that the bill combines payments, and whom to ask when that
+  was not expected (`BillView.reroutedWords`);
 - every recipient paid more than the debts the bill records explain, with
   that part (`Settlement.unexplained`, SPEC §6.3), and, only when negative
   expenses account for it, that a refund moves it onto the payer and who

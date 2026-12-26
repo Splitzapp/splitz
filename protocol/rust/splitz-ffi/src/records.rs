@@ -465,6 +465,9 @@ pub enum ReviewRule {
     Awaiting,
     /// Every recipient paid by a preference other than their first (§14.8).
     LowerPreference,
+    /// Every debt a rerouted payment covers that is owed to somebody other
+    /// than its payee (§6.3): to whom, and how much.
+    Rerouted,
     /// Every recipient paid more than the debts the bill records explain
     /// (§6).
     Unexplained,

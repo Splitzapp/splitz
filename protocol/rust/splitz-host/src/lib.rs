@@ -60,8 +60,8 @@ pub use naming::{
     display_name_of, display_names, display_text, name_skeleton, shared_names, short_id,
 };
 pub use payer_review::{
-    check_payee_review, check_payer_review, rate_figure, short_form, ReviewFinding, ReviewRule,
-    REPLACED_ADDRESS_WORDS,
+    check_payee_review, check_payer_review, fiat_figure, rate_figure, short_form, ReviewFinding,
+    ReviewRule, REPLACED_ADDRESS_WORDS,
 };
 pub use payouts::{payout_fallback, ranked_payouts, PayoutFallback};
 pub use pending_sends::{

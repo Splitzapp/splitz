@@ -15,6 +15,7 @@
 
 # --- a refusal is a thrown exception in Dart and a returned error in Rust ---
 dart::SealingException   # Rust returns `HostError::Sealing`. One enum for every refusal this layer makes, because a Rust caller matches on it rather than catching by type.
+dart::PagedSplitsRelay       # `SplitsRelay::fetch_pages`: a Rust trait gives the method a default, so every relay has it; Dart's interface cannot, so a relay that reads by page says so by this type.
 dart::SplitsRelayException  # `HostError::Relay { transient }` — §15.5's "could retrying succeed" is a field there and a constructor argument here.
 dart::SplitsSyncException   # `HostError::Sync`.
 dart::SwapException         # `HostError::Swap { transient }`.

@@ -565,6 +565,71 @@ fn a_payment_the_bill_does_not_explain_names_who_and_says_so() {
     assert_eq!(unexplained(&["Ana"], ""), vec!["unexplained".to_owned()]);
 }
 
+/// What a review of Ben's payments leaves out about rerouting, when it shows
+/// `shown`. Ben owes Ana 60.00; Dan, whom Ben never owed, paid `dan_paid` for
+/// Ana.
+fn rerouted(shown: &[&str], dan_paid: i64) -> Vec<String> {
+    let minute = Cell::new(0);
+    let host = |me: &'static str| Host {
+        me,
+        minute: &minute,
+        counter: Cell::new(me.as_bytes()[0]),
+    };
+    let (ana, ben, dan) = (host("ana"), host("ben"), host("dan"));
+    let key = base64url_no_pad(&(0..CREATOR_KEY_BYTES as u8).collect::<Vec<u8>>());
+    let owed_by = |who: &str, amount: i64| json!({"type": "exact", "amounts": {who: amount}});
+    let mut entries = vec![
+        create_bill(&ana, "Dinner", "EUR", "equal", &key, None).unwrap(),
+        join_bill(&ana, Some("Ana"), Some("u1ana0000000000000"), None, None).unwrap(),
+        join_bill(&ben, Some("Ben"), Some(BEN), None, None).unwrap(),
+        join_bill(&dan, Some("Dan"), Some("u1dan0000000000000"), None, None).unwrap(),
+        add_expense(&ana, "e1", "ana", 6000, owed_by("ben", 6000), None).unwrap(),
+        set_rate(&ana, "EUR", 51_234, None).unwrap(),
+    ];
+    if dan_paid > 0 {
+        let split = owed_by("ana", dan_paid);
+        entries.push(add_expense(&dan, "e2", "dan", dan_paid, split, None).unwrap());
+    }
+    let mut log = BillLog::new(&ana);
+    log.add(entries).unwrap();
+    let folded = log.fold().unwrap();
+    let owed = obligation_via(&ben, &folded, &BTreeMap::new())
+        .unwrap()
+        .unwrap();
+    let shown: Vec<String> = shown.iter().map(|s| s.to_string()).collect();
+    let none = BTreeMap::new();
+    check_payer_review(
+        &owed,
+        &folded,
+        &shown,
+        &none,
+        &BTreeMap::new(),
+        "",
+        "",
+        "",
+        &[],
+    )
+    .unwrap()
+    .into_iter()
+    .filter(|f| f.rule == ReviewRule::Rerouted)
+    .map(|f| f.expected)
+    .collect()
+}
+
+#[test]
+fn a_rerouted_payment_names_each_debt_it_covers_that_is_somebody_elses() {
+    assert_eq!(rerouted(&["Dan 60.00"], 6000), ["Ana"]);
+    assert_eq!(rerouted(&["Dan", "Ana"], 6000), ["60.00"]);
+    assert!(rerouted(&["Dan", "covers Ana (60.00 EUR)"], 6000).is_empty());
+    // A figure inside a longer one is not it.
+    assert_eq!(rerouted(&["Ana (160.00 EUR)"], 6000), ["60.00"]);
+    // Part of it: the payment to the payee they owe needs nothing.
+    assert_eq!(rerouted(&["Dan", "Ana"], 2000), ["20.00"]);
+    assert!(rerouted(&["Dan", "Ana 20.00"], 2000).is_empty());
+    // A payment that covers only its payee's debts needs nothing.
+    assert!(rerouted(&[], 0).is_empty());
+}
+
 #[test]
 fn a_short_form_is_whole_or_ten_characters_and_an_ellipsis() {
     use splitz_host::short_form;
