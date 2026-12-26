@@ -137,9 +137,8 @@ void main() {
         'Waiting for Test Wallet to confirm the connection');
     await shot(t, '30-wallet-unconfirmed');
     await t.runAsync(w.confirm);
-    await pumpUntilTrue(t, 'the wallet confirmed', () => !c.awaitingWallet);
-    await wait(t);
-    expect(textOf(t, const Key('walletName')), contains('Test Wallet connected'));
+    await pumpUntilTrue(t, 'the screen says the wallet is connected',
+        () => textOf(t, const Key('walletName')).contains('Test Wallet connected'));
 
     await settleScreen(t, c, book, id);
     await tapShown(t, find.byKey(const Key('settleUp')));
