@@ -523,11 +523,49 @@ class PayLine {
 /// A debt this device owes to somebody whose first payout is not ZEC: who,
 /// what it settles in the bill's currency, and the payout they asked for.
 class OtherLaneLine {
-  const OtherLaneLine(this.id, this.to, this.minor, this.payout);
+  const OtherLaneLine(
+    this.id,
+    this.to,
+    this.minor,
+    this.payout,
+    this.rate,
+    this.zat,
+  );
   final String id;
   final String to;
   final int minor;
   final protocol.Payout payout;
+
+  /// The bill's rate, and [minor] in zatoshi at it: what a swap sends. Null
+  /// when the debt is past what one amount can price.
+  final protocol.ExchangeRate rate;
+  final int? zat;
+
+  /// Whether [other] asks for the same payment: the debt, the payout, the
+  /// rate and the ZEC.
+  bool sameAs(OtherLaneLine other) =>
+      id == other.id &&
+      minor == other.minor &&
+      payout.type == other.payout.type &&
+      payout.asset == other.payout.asset &&
+      payout.chain == other.payout.chain &&
+      payout.address == other.payout.address &&
+      rate.currency == other.rate.currency &&
+      rate.minorUnitsPerZec == other.rate.minorUnitsPerZec &&
+      zat == other.zat;
+}
+
+/// The line [u] is on [bill], owed to the person shown as [to].
+OtherLaneLine otherLaneLine(protocol.Unpayable u, protocol.Bill bill, String to) {
+  final rate = bill.rate!;
+  int? zat;
+  try {
+    zat = protocol.fiatToZatoshi(u.minorUnits, rate, amountCurrency: bill.currency);
+  } on protocol.SplitError {
+    zat = null;
+  }
+  final payout = bill.participant(u.id)!.payouts.first;
+  return OtherLaneLine(u.id, to, u.minorUnits, payout, rate, zat);
 }
 
 /// A debt owed in another asset, sent to the paired wallet as a swap
@@ -977,12 +1015,7 @@ class BillView {
   List<OtherLaneLine> _lines(splitz.SettleLane lane) => [
     for (final u in owed?.unpayable ?? const <protocol.Unpayable>[])
       if (_otherLane(u) == lane)
-        OtherLaneLine(
-          u.id,
-          nameOf(u.id),
-          u.minorUnits,
-          bill.participant(u.id)!.payouts.first,
-        ),
+        otherLaneLine(u, bill, nameOf(u.id)),
   ];
 
   /// What this device owes to people paid by a swap into another asset
@@ -2405,16 +2438,15 @@ class BillBook extends ChangeNotifier {
   /// ([onSwapResult]) records the payment or clears it. Returns words for
   /// a refusal, or null once the request is with the wallet.
   ///
-  /// [shownMinor] and [shownPayout] are the debt and payout (asset, chain
-  /// and address) the person was shown; after the pull and the close, any
-  /// of them that differs is refused before anything is sent (SPEC §14.2, "What was shown
-  /// is what is sent"), as [settleUp] checks its reviewed request.
+  /// [shown] is the line the person was shown; after the pull and the
+  /// close, a debt, payout, rate or ZEC amount that differs from it is
+  /// refused before anything is sent (SPEC §14.2, "What was shown is what is
+  /// sent"), as [settleUp] checks its reviewed request.
   Future<String?> swapThroughWallet({
     required String billId,
     required String to,
     required ConnectController connect,
-    int? shownMinor,
-    protocol.Payout? shownPayout,
+    OtherLaneLine? shown,
   }) async {
     if (!connect.takesSwaps) {
       return 'The connected wallet does not pay people in other currencies.';
@@ -2433,12 +2465,7 @@ class BillBook extends ChangeNotifier {
         final folded = await _closedFold(billId);
         final (_, u, who) = _otherLaneDebt(folded, to, splitz.SettleLane.swap);
         final payout = who.payouts.first;
-        if ((shownMinor != null && u.minorUnits != shownMinor) ||
-            (shownPayout != null &&
-                (payout.type != shownPayout.type ||
-                    payout.asset != shownPayout.asset ||
-                    payout.chain != shownPayout.chain ||
-                    payout.address != shownPayout.address))) {
+        if (shown != null && !shown.sameAs(otherLaneLine(u, folded.bill, shown.to))) {
           throw const BillRefusal('The bill changed. Check the amounts.');
         }
         final asset = _swapTokenOf(payout);
@@ -2722,7 +2749,8 @@ class BillBook extends ChangeNotifier {
   ) async {
     if (connect.phase != Phase.paired) return 'Pair a wallet first.';
     if (connect.requestRefusal case final why?) return why;
-    if (await _sends.of(billId) != null) {
+    // A swap still out pays a debt this request may carry again (§14.8).
+    if (_swapSends.containsKey(billId) || await _sends.of(billId) != null) {
       return 'An earlier send from this bill is not resolved yet.';
     }
     // The request is worked out under the paired wallet's address rules; a

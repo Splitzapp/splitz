@@ -192,7 +192,7 @@ void main() {
     expect(book.view(id)!.swapsToPay.single.minor, 1500);
     expect(
         await book.swapThroughWallet(
-            billId: id, to: 'bob', connect: c, shownMinor: shown.minor, shownPayout: shown.payout),
+            billId: id, to: 'bob', connect: c, shown: shown),
         'The bill changed. Check the amounts.');
     expect(await w.tryEvent(), isNull, reason: 'nothing reached the wallet');
     expect(book.swapSendHeld(id), isFalse);
@@ -210,7 +210,7 @@ void main() {
     );
     expect(
         await book.swapThroughWallet(
-            billId: id, to: 'bob', connect: c, shownMinor: shown.minor, shownPayout: shown.payout),
+            billId: id, to: 'bob', connect: c, shown: shown),
         'The bill changed. Check the amounts.');
     expect(await w.tryEvent(), isNull);
     c.dispose();
@@ -230,7 +230,7 @@ void main() {
     expect(book.view(id)!.swapsToPay.single.payout.address, shown.payout.address);
     expect(
         await book.swapThroughWallet(
-            billId: id, to: 'bob', connect: c, shownMinor: shown.minor, shownPayout: shown.payout),
+            billId: id, to: 'bob', connect: c, shown: shown),
         'The bill changed. Check the amounts.');
     expect(await w.tryEvent(), isNull);
     expect(book.swapSendHeld(id), isFalse);
@@ -240,11 +240,17 @@ void main() {
   test('a payout that differs from the shown one only in asset is refused', () async {
     final (c, book, id, w) = await paired();
     final shown = book.view(id)!.swapsToPay.single;
-    final reshown = protocol.Payout(
-        type: shown.payout.type, asset: 'USDT', chain: shown.payout.chain, address: shown.payout.address);
+    final reshown = OtherLaneLine(
+        shown.id,
+        shown.to,
+        shown.minor,
+        protocol.Payout(
+            type: shown.payout.type, asset: 'USDT', chain: shown.payout.chain, address: shown.payout.address),
+        shown.rate,
+        shown.zat);
     expect(
         await book.swapThroughWallet(
-            billId: id, to: 'bob', connect: c, shownMinor: shown.minor, shownPayout: reshown),
+            billId: id, to: 'bob', connect: c, shown: reshown),
         'The bill changed. Check the amounts.');
     expect(await w.tryEvent(), isNull);
     c.dispose();
@@ -454,7 +460,7 @@ void main() {
     final shown = book.view(id)!.swapsToPay.single;
     expect(
         await book.swapThroughWallet(
-            billId: id, to: 'bob', connect: c, shownMinor: shown.minor, shownPayout: shown.payout),
+            billId: id, to: 'bob', connect: c, shown: shown),
         isNull);
     final req = await w.nextSwapRequest();
     expect((req.payment.zat, req.payment.recipient), (718453, shown.payout.address));
@@ -1094,7 +1100,9 @@ void main() {
     test('the lock is let go after a refusal and after a send', () async {
       final (c, book, id, w) = await paired();
       // refused inside the lock: the amount shown is not the debt
-      expect(await book.swapThroughWallet(billId: id, to: 'bob', connect: c, shownMinor: 1),
+      final d = book.view(id)!.swapsToPay.single;
+      final other = OtherLaneLine(d.id, d.to, 1, d.payout, d.rate, d.zat);
+      expect(await book.swapThroughWallet(billId: id, to: 'bob', connect: c, shown: other),
           'The bill changed. Check the amounts.');
       expect(await book.swapThroughWallet(billId: id, to: 'bob', connect: c), isNull);
       final req = await w.nextSwapRequest();

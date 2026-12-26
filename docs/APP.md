@@ -893,11 +893,15 @@ in ZEC or cash instead, and offers nothing else. With one it offers
    The wallet chooses the provider, takes the quote, pays the
    deposit and holds the refund; it shows the quote and deposit address on
    its own approval screen. The sheet says the deposit and the payout are
-   each public on their chain. The sheet's header and the request read the
-   line as the book asks for it now (`SwapSheet._line`), so a debt or payout
-   a sync changed while the sheet was open is the one shown and sent.
-2. A `SwapSend` is stored before the request is sealed and holds the bill
-   (`_refuseWhileSending`) until the wallet's answer resolves it, so a
+   each public on their chain, and shows the ZEC the wallet is asked for, the
+   rate it is priced at and the rate's warnings (§14.2). The sheet reads the
+   line as the book asks for it now (`SwapSheet._line`), so what a sync
+   changed while it was open is what is shown; a debt, payout, rate or ZEC
+   amount that differs from the shown line at the send is refused
+   (`OtherLaneLine.sameAs`).
+2. A `SwapSend` is stored before the request is sealed and holds the bill,
+   a ZEC settle-up and a cash record included
+   (`_refuseWhileSending`, `_settleUp`) until the wallet's answer resolves it, so a
    deposit the wallet sends always has a record of the debt it settles. One
    that was stored without its request id, or that will not read, reads as
    interrupted; the person clears it ("It was not sent", `clearSwapSend`)

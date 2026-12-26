@@ -278,7 +278,7 @@ class _SettleScreenState extends State<SettleScreen> with BillActions {
         final payments = v.plan.length;
         return Scaffold(
           appBar: AppBar(title: const Text('Settle up')),
-          bottomNavigationBar: _actions(v, status, paired),
+          bottomNavigationBar: _actions(v, status, paired, swapHeld),
           body: ListView(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
             children: [
@@ -331,14 +331,14 @@ class _SettleScreenState extends State<SettleScreen> with BillActions {
                       ),
                     for (final (i, d) in v.cashToPay.indexed)
                       PayRow(
-                        key: status == SendStatus.none && payable
+                        key: status == SendStatus.none && !swapHeld && payable
                             ? Key('payCash$i')
                             : null,
                         title: 'You → ${d.to}',
                         detail: '${d.to} asked for cash',
                         detailKey: Key('cashTo$i'),
                         figure: fiatText(d.minor, cur),
-                        onTap: status == SendStatus.none && payable
+                        onTap: status == SendStatus.none && !swapHeld && payable
                             ? () => _paidCash(v, d)
                             : null,
                       ),
@@ -509,8 +509,9 @@ class _SettleScreenState extends State<SettleScreen> with BillActions {
   /// The button at the foot: pay everyone through the paired wallet. ZEC
   /// and USDC are paid only from a connected wallet; with none, the button
   /// starts connecting one and returns to home, where the pairing shows.
-  Widget? _actions(BillView v, SendStatus status, bool paired) {
-    if (status != SendStatus.none) return null;
+  /// None while a send from the bill is unresolved, a swap's included (§14.8).
+  Widget? _actions(BillView v, SendStatus status, bool paired, bool swapHeld) {
+    if (status != SendStatus.none || (paired && swapHeld)) return null;
     if (!paired && v.toPay.isEmpty && v.swapsToPay.isEmpty) return null;
     if (paired && v.toPay.isEmpty) return null;
     final refused = paired ? widget.controller.requestRefusal : null;
@@ -1186,8 +1187,7 @@ class _SwapSheetState extends State<SwapSheet> {
       billId: widget.bill.id,
       to: d.id,
       connect: c,
-      shownMinor: d.minor,
-      shownPayout: d.payout,
+      shown: d,
     );
     if (why != null) throw BillRefusal(why);
     if (mounted) Navigator.of(context).pop(true);
@@ -1232,6 +1232,19 @@ class _SwapSheetState extends State<SwapSheet> {
                 key: const Key('swapFor'),
                 textAlign: TextAlign.center,
               ),
+              if (d.zat case final zat?)
+                Text(
+                  '${zecText(zat)} at ${rateText(d.rate)}',
+                  key: const Key('swapZec'),
+                  textAlign: TextAlign.center,
+                ),
+              for (final (i, w)
+                  in (widget.book.view(v.id) ?? v).rateWarnings.indexed)
+                NoticeCard(
+                  textKey: Key('swapRateWarning$i'),
+                  message: w,
+                  error: true,
+                ),
               if (wallet != null) ...[
                 Note(
                   '$wallet swaps your ZEC and pays ${d.to} the '
