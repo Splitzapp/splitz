@@ -118,6 +118,12 @@ lane "protocol-rust" bash -c "set -e; cd '$p/rust'; cargo fmt -- --check; \
 # The rust-version every crate declares, built from the lockfile.
 lane "protocol-rust-minimum" bash -c "cd '$p/rust' && \
   cargo +1.88 build --locked -p splitz-core -p splitz-host -p splitz-ffi"
+# Every crate the lockfile names, against the advisory database and deny.toml's
+# licence, duplicate and source rules. Both fetch the database; cargo-deny and
+# cargo-audit must be installed.
+lane "protocol-rust-deny" bash -c "cd '$p/rust' && cargo deny check"
+# RUSTSEC-2026-0620: deny.toml says why it does not reach these crates.
+lane "protocol-rust-audit" bash -c "cd '$p/rust' && cargo audit -q --ignore RUSTSEC-2026-0620"
 lane "protocol-differential" bash -c "set -e; cd '$p/dart'; dart pub get; cd '$p'; \
   python3 tools/differential/test_generate.py; python3 tools/relay/test_server.py; \
   for s in 1 2 3 4 5 6 7; do tools/differential/run.sh \$s 1200; done"

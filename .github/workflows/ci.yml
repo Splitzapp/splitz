@@ -38,6 +38,7 @@ jobs:
           - '^protocol-host$'
           - '^protocol-rust$'
           - '^protocol-rust-minimum$'
+          - '^protocol-rust-(deny|audit)$'
           - '^protocol-differential$'
           - '^protocol-host-differential$'
           - '^protocol-bindings-kotlin$'
@@ -61,6 +62,9 @@ jobs:
           rustup toolchain install "$RUST_VERSION" --profile minimal --component clippy,rustfmt
           rustup default "$RUST_VERSION"
           rustup toolchain install 1.88 --profile minimal
+      - if: contains(matrix.lanes, 'audit')
+        timeout-minutes: 20
+        run: cargo install --locked cargo-deny@0.22.1 cargo-audit@0.22.2
       - run: splitz/ci.sh
         env:
           CI_LANES: ${{ matrix.lanes }}
