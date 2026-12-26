@@ -5,6 +5,7 @@ Ordered by events rather than sleeps, against the module's own `flush`.
 
 Usage: python3 tools/relay/test_server.py
 """
+import http.client
 import json
 import os
 import signal
@@ -342,6 +343,58 @@ def a_page_holds_blobs_up_to_its_bound():
     assert server.page(full, 0)["next"] == 127
 
 
+def a_channel_is_sent_without_being_copied():
+    """§15.5's answers, whole and by page: the bytes `json.dumps` writes, and
+    twelve clients that ask for a large channel and read nothing hold no copy
+    of it here."""
+    here = os.path.dirname(os.path.abspath(__file__))
+    big = [f"{i:08d}" + "Z" * (server.MAX_BLOB_CHARS - 8) for i in range(320)]
+    held = {CH: big, "b" * 64: [frame("one")], "c" * 64: [frame(str(i)) for i in range(2500)]}
+    with tempfile.TemporaryDirectory() as d:
+        state = os.path.join(d, "s.json")
+        with open(state, "w", encoding="utf-8") as f:
+            json.dump(held, f)
+        relay = subprocess.Popen(
+            [sys.executable, os.path.join(here, "server.py"), "--port", "0", "--state-file", state],
+            stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+        )
+        try:
+            # A relay that loaded a store says so before it names its origin.
+            origin = next(w for line in relay.stdout for w in line.split() if w.startswith("http://"))
+
+            def get(path):
+                with urllib.request.urlopen(origin + path, timeout=20) as answer:
+                    return answer.read()
+
+            for channel in (*held, "d" * 64):
+                blobs = held.get(channel, [])
+                assert get(f"/c/{channel}") == json.dumps({"blobs": blobs}).encode()
+                for start in (0, 1, len(blobs), len(blobs) + 5):
+                    want = json.dumps(server.page(blobs, start)).encode()
+                    assert get(f"/c/{channel}?from={start}") == want, (channel[0], start)
+
+            def rss():
+                return int(subprocess.check_output(["ps", "-o", "rss=", "-p", str(relay.pid)])) >> 10
+
+            host, port = origin.split("//")[1].split(":")
+            for query in ("", "?from=0"):
+                before = rss()
+                waiting = []
+                for _ in range(12):
+                    c = http.client.HTTPConnection(host, int(port), timeout=20)
+                    c.request("GET", f"/c/{CH}{query}")
+                    waiting.append((c, c.getresponse()))
+                grown = rss() - before
+                for c, _ in waiting:
+                    c.close()
+                assert grown < 32, f"{query or 'whole'}: {grown} MiB for 12 unread answers"
+        finally:
+            relay.kill()
+            relay.wait()
+            relay.stdout.close()
+            relay.stderr.close()
+
+
 def binding_needs_no_name_lookup():
     """The relay prints its port once bound, with no reverse DNS lookup of
     the host first: one stalls on some resolvers past a caller's wait."""
@@ -371,6 +424,7 @@ if __name__ == "__main__":
     for test in (
         binding_needs_no_name_lookup,
         a_page_holds_blobs_up_to_its_bound,
+        a_channel_is_sent_without_being_copied,
         a_push_carries_enough_work,
         a_body_is_framed_by_digits,
         a_stop_during_a_save_keeps_every_push,

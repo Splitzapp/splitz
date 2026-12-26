@@ -115,6 +115,9 @@ CHUNK_SIZE = re.compile(rb"[0-9A-Fa-f]{1,16}")
 # much of it is read.
 LINE_BYTES = 1024
 
+# How much of a channel's answer is encoded before it is written to the client.
+SEND_BYTES = 64 * 1024
+
 # Everything held, across every channel. A push that would cross it is refused
 # whole rather than half-stored.
 MAX_HELD_CHARS = 512 * 1024 * 1024
@@ -285,6 +288,33 @@ class Relay(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
+    def _send_blobs(self, answer: dict) -> None:
+        """Answers 200 with `answer`, whose `blobs` may be a whole channel.
+
+        The same bytes `_send` writes, encoded as they are sent, so a client
+        that asks for a large channel and does not read it holds about
+        `SEND_BYTES` and one blob here, not a copy of the channel.
+        """
+        blobs = answer["blobs"]
+        rest = {k: v for k, v in answer.items() if k != "blobs"}
+        tail = b"]" + (b", " + json.dumps(rest).encode()[1:] if rest else b"}")
+        head = b'{"blobs": ['
+        length = len(head) + len(tail) + 2 * max(len(blobs) - 1, 0)
+        length += sum(len(json.dumps(b)) for b in blobs)
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(length))
+        self.end_headers()
+        part = bytearray(head)
+        for i, blob in enumerate(blobs):
+            if i:
+                part += b", "
+            part += json.dumps(blob).encode()
+            if len(part) >= SEND_BYTES:
+                self.wfile.write(part)
+                part.clear()
+        self.wfile.write(part + tail)
+
     def _linger(self) -> None:
         """Lets a client still sending an oversize body read the refusal.
 
@@ -323,13 +353,13 @@ class Relay(BaseHTTPRequestHandler):
         with LOCK:
             blobs = list(CHANNELS.get(channel, []))
         if "from" not in query:
-            self._send(200, {"blobs": blobs})
+            self._send_blobs({"blobs": blobs})
             return
         given = query["from"]
         if len(given) != 1 or not PAGE_FROM.fullmatch(given[0]):
             self._send(400, {"error": "not a page"})
             return
-        self._send(200, page(blobs, int(given[0])))
+        self._send_blobs(page(blobs, int(given[0])))
 
     def _line(self) -> bytes:
         """One line of a chunked body, at most `LINE_BYTES` with its newline,
