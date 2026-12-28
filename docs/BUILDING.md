@@ -40,8 +40,9 @@ flutter run --dart-define=SPLITZ_KEYS_HASH=<keys_hash>
 
 ## Make a release build
 
-It pays with real money and needs your own servers. The top of
-`app/tool/release.sh` says how.
+It pays with real money. You name the zeconnect mailbox and relay it uses, which
+pass encrypted messages between Splitz and the wallet. The top of
+`app/tool/release.sh` lists the settings.
 
 ## What is tested
 
