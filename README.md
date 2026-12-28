@@ -24,8 +24,10 @@ https://github.com/user-attachments/assets/1d1866e9-2de1-4517-a205-1997aeec91cf
 Splitz connects to your wallet over
 [zeconnect](https://github.com/zeconnect/zeconnect), a post-quantum encrypted
 session. Each payment request opens on the wallet's own approval screen. A
-payment counts once the person paid confirms it. Paying needs a wallet that
-supports zeconnect.
+payment counts once the person paid confirms it.
+
+No released wallet supports zeconnect yet. You can try it with the
+[test wallet](https://github.com/zeconnect/zeconnect-test-wallet).
 
 ## Note
 

@@ -46,8 +46,8 @@ pass encrypted messages between Splitz and the wallet. The top of
 
 ## What is tested
 
-- **Every push:** the bill protocol in Dart and Rust against each other, every
-  rule in its spec, and the app.
+- **Every push:** the bill protocol in Dart and Rust, against each other and
+  against its spec, and the app.
 - **On an Android emulator:** connecting a wallet, paying, sharing a bill, and
   Tor.
 - **With real money, in small amounts:** a development build of Vizor paid

@@ -1,15 +1,15 @@
 # Try it on testnet
 
-Pay a shared bill with free test coins. You need a phone with Android 11 or
-later (64-bit ARM).
+Pay a shared bill with free test coins. You need a 64-bit phone with
+Android 11 or later.
 
 1. **Install both apps:**
    [the test wallet](https://github.com/zeconnect/zeconnect-test-wallet/releases/download/testnet-1/zeconnect-test-wallet.apk)
    and
    [Splitz Testnet](https://github.com/Splitzapp/splitz/releases/download/testnet-1/splitz-testnet.apk).
    If Android asks, allow your browser to install apps.
-2. **Make a wallet.** Open **zeconnect test**, tap **Get started** (again if
-   nothing happens) and choose a passcode.
+2. **Make a wallet.** Open **zeconnect test**, tap **Get started** (tap again
+   if nothing happens) and choose a passcode.
 3. **Get coins.** Tap **Receive your first ZEC**, **Receive TAZ**, **Copy
    shielded address**. Paste it at <https://faucet.testnet.valargroup.dev/> and
    request coins. When they show on Home, wait 5 minutes more.
@@ -18,10 +18,11 @@ later (64-bit ARM).
    and earlier both apps show a code instead: if it is the same, tap **The codes
    match** in both.
 5. **Make a bill.** In Splitz, tap **Start a bill**, fill it in and tap **Create
-   bill**. Tap **Add someone**, enter Bob, paste your own wallet address as
-   Bob's, and tap **Save**.
-6. **Add what Bob paid.** Tap **Add expense**, enter dinner and 2, choose Bob
-   under **Paid by**, and tap **Add**. Then open the ⋯ menu and tap **Close for
+   bill**. Tap **Add someone**, enter Bob and tap **Add**. When Splitz asks how
+   Bob is paid, paste the same wallet address, so the coins come back to you, and
+   tap **Save**.
+6. **Add an expense.** Tap **Add expense**, enter Dinner and 2, choose Bob under
+   **Paid by**, and tap **Add**. Then open the ⋯ menu and tap **Close for
    settling**.
 7. **Pay.** Tap **Settle up**, then **Review payment**, and in the wallet
    **Approve and send**. Back in Splitz, tap **Confirm for Bob**.
