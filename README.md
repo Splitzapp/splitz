@@ -27,7 +27,7 @@ session. Each payment request opens on the wallet's own approval screen. A
 payment counts once the person paid confirms it. Paying needs a wallet that
 supports zeconnect.
 
-## Good to Know
+## Note
 
 - This code has not had an external audit.
 - A USDC swap deposit is public on chain.

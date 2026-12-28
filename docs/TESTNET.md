@@ -31,7 +31,7 @@ The bill now says "You owe nothing on this bill."
 **"Insufficient balance"?** The coins need more time. Tap **Tell Splitz it
 cannot be paid**, wait a few minutes, and tap **Review payment** again.
 
-**Good to know**
+**Note**
 
 - The wallet is an unofficial Vizor wallet. Never enter the recovery phrase of
   a real one.
