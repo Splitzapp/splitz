@@ -14,7 +14,10 @@ Two apps are used:
 
 ## 1. Make a wallet
 
-1. Install both apps.
+1. On the phone, download and install both apps. Android may ask you to allow
+   your browser to install apps.
+   - [zeconnect test](https://github.com/zeconnect/zeconnect-test-wallet/releases/download/testnet-1/zeconnect-test-wallet.apk)
+   - [Splitz Testnet](https://github.com/Splitzapp/splitz/releases/download/testnet-1/splitz-testnet.apk)
 2. Open **zeconnect test** and tap **Get started**. If nothing happens, the
    app is still starting: tap again.
 3. Choose a 6-digit passcode, twice.
@@ -37,6 +40,10 @@ Two apps are used:
    "Connect Splitz to the test wallet?". Tap **Approve**.
 3. Splitz comes back and shows "Post-quantum session" and "zeconnect test
    wallet connected". There is no code to type or scan.
+
+On Android 13 and earlier, the phone cannot tell the wallet which app opened
+it, so step 2 shows a 6-digit code instead of **Approve**. Splitz shows a code
+too. If the two are the same, tap **The codes match** in both apps.
 
 ## 4. Make a bill
 

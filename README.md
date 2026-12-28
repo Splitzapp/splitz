@@ -37,6 +37,11 @@ Open the pairing offer in the wallet and check that both screens show the
 same 6-digit code. After that, the wallet gets each payment request on its
 own approval screen.
 
+## Try It
+
+[Try it on testnet](docs/TESTNET.md): download two Android apps and pay a shared
+bill with test coins that have no value.
+
 ## Build From Source
 
 Builds on macOS. Needs Flutter (Dart 3.11.4 or later), Rust with the iOS
