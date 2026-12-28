@@ -331,8 +331,8 @@ try {
 } catch (e) { strangerVia = e.code; }
 check("choosing a payout for somebody not on the bill is refused",
       strangerVia === "unknown_participant", `${strangerVia}`);
-check("a long value is shown by its first ten characters, a short one whole",
-      splitz.short_form("u1abcdefghijklmnopqrstuvwxyz") === "u1abcdefgh…" &&
+check("a long value is shown by its first twenty characters, a short one whole",
+      splitz.short_form("u1abcdefghijklmnopqrstuvwxyz") === "u1abcdefghijklmnopqr…" &&
         splitz.short_form("u1ab") === "u1ab",
       splitz.short_form("u1abcdefghijklmnopqrstuvwxyz"));
 check("ben has an obligation", owed !== undefined, owed?.request?.uri ?? "none");

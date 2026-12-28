@@ -2214,7 +2214,7 @@ pub fn rate_figure(rate: ffi::ExchangeRate) -> String {
 /// The strings are joined with a line break and each fact is looked for as a
 /// case-sensitive substring: an amount as [`render_amount`] writes it with no
 /// digit touching it, the rate as [`rate_figure`] writes it, an address whole
-/// or by a prefix of at least 10 characters that stops on a character that is
+/// or by a prefix of at least 20 characters that stops on a character that is
 /// not an ASCII letter or digit. Findings come in the order of §14.2's list.
 ///
 /// Refused when the entries do not read or fold, and when `obligation` is not
@@ -2966,7 +2966,7 @@ pub fn memo_txids(facts: HostFacts, bills: Vec<ffi::HeldBill>) -> Result<Vec<Str
 
 /// `value` — an address or a reference — as a narrow review screen may show
 /// it and `check_payer_review` / `check_payee_review` still count it as shown:
-/// whole, or its first 10 characters and an ellipsis (§14.2).
+/// whole, or its first 20 characters and an ellipsis (§14.2).
 #[uniffi::export]
 pub fn short_form(value: String) -> String {
     splitz_host::short_form(&value)

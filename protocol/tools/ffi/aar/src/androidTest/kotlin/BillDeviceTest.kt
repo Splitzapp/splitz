@@ -289,8 +289,8 @@ class BillTest {
         } catch (e: SplitzException.Protocol) { e.code }
         check("choosing a payout for somebody not on the bill is refused",
               strangerVia == "unknown_participant", "$strangerVia")
-        check("a long value is shown by its first ten characters, a short one whole",
-              shortForm("u1abcdefghijklmnopqrstuvwxyz") == "u1abcdefgh…" && shortForm("u1ab") == "u1ab",
+        check("a long value is shown by its first twenty characters, a short one whole",
+              shortForm("u1abcdefghijklmnopqrstuvwxyz") == "u1abcdefghijklmnopqr…" && shortForm("u1ab") == "u1ab",
               shortForm("u1abcdefghijklmnopqrstuvwxyz"))
         check("ben has an obligation", owed != null, owed?.request?.uri ?: "none")
         val refund = addExpenseEntry(ana.facts(), billId, "r9", ben.me, -1000L,

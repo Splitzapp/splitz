@@ -111,7 +111,7 @@ const screen = [
   'Dan', // awaiting
   '512.34', // rate figure
   '0.07807316', // Ben's output
-  'u1ben11111…', // Ben's address, the first 10 characters
+  'u1ben111111111111111…', // Ben's address, the first 20 characters
   '0.01951829', // Eve's output
   eve, // Eve's address, whole
 ];
@@ -187,19 +187,25 @@ void main() {
     );
   });
 
-  test('a different address sharing the first ten characters is not '
-      'shown', () {
+  test('an address cut below twenty characters, or a different one sharing '
+      'them, is not shown', () {
     final b = bill();
-    final shown = [...screen]..[7] = 'u1ben1111122222…';
-    expect(
-      checkPayerReview(
-        obligation: b.obligation,
-        folded: b.folded,
-        visibleText: shown,
-        reasonWords: reasons,
-      ).map((f) => f.expected),
-      [ben],
-    );
+    for (final line in [
+      'u1ben11111111111111122222…',
+      'u1ben11111…',
+      'u1ben11111111111111…',
+    ]) {
+      expect(
+        checkPayerReview(
+          obligation: b.obligation,
+          folded: b.folded,
+          visibleText: [...screen]..[7] = line,
+          reasonWords: reasons,
+        ).map((f) => f.expected),
+        [ben],
+        reason: line,
+      );
+    }
   });
 
   test('a payee with no bound key is named whichever payout changed', () {
@@ -346,7 +352,7 @@ void main() {
     const payeeScreen = [
       'Ana sent 0.07807316 ZEC',
       'at 512.34 EUR a ZEC',
-      'tx 1a2b3c4d5e6f…c4d5e6f809',
+      'tx 1a2b3c4d5e6f708192a3…c4d5e6f809',
     ];
     List<(ReviewRule, String)> payee(
       protocol.PaymentRecord p,
@@ -367,20 +373,23 @@ void main() {
 
     test('a reference prefix counts characters, not UTF-16 units or bytes', () {
       const none = 'ZEC and rate: not recorded';
-      final fifteen = 'é' * 15;
-      final swap = record('swap', reference: fifteen);
-      expect(payee(swap, ['ref ${'é' * 5}… ok', none], 'not recorded'), [
-        (ReviewRule.payeeReference, fifteen),
+      final thirty = 'é' * 30;
+      final swap = record('swap', reference: thirty);
+      expect(payee(swap, ['ref ${'é' * 10}… ok', none], 'not recorded'), [
+        (ReviewRule.payeeReference, thirty),
       ]);
       expect(
-        payee(swap, ['ref ${'é' * 10}… ok', none], 'not recorded'),
+        payee(swap, ['ref ${'é' * 20}… ok', none], 'not recorded'),
         isEmpty,
       );
-      final mixed = record('swap', reference: 'abcdefghiéxyzxyz');
-      expect(payee(mixed, ['ref abcdefghié…', none], 'not recorded'), isEmpty);
-      final emoji = record('swap', reference: '${'😀' * 12}x');
-      expect(payee(emoji, ['ref ${'😀' * 5}…', none], 'not recorded'), [
-        (ReviewRule.payeeReference, '${'😀' * 12}x'),
+      final mixed = record('swap', reference: 'abcdefghijklmnopqrséxyzxyz');
+      expect(
+        payee(mixed, ['ref abcdefghijklmnopqrsé…', none], 'not recorded'),
+        isEmpty,
+      );
+      final emoji = record('swap', reference: '${'😀' * 24}x');
+      expect(payee(emoji, ['ref ${'😀' * 10}…', none], 'not recorded'), [
+        (ReviewRule.payeeReference, '${'😀' * 24}x'),
       ]);
     });
 
@@ -405,9 +414,9 @@ void main() {
       },
     );
 
-    test('a different reference sharing its first ten characters is not '
+    test('a different reference sharing its first twenty characters is not '
         'shown', () {
-      expect(payee(zec, [...payeeScreen]..[2] = 'tx 1a2b3c4d5e00…'), [
+      expect(payee(zec, [...payeeScreen]..[2] = 'tx 1a2b3c4d5e6f708192a300…'), [
         (ReviewRule.payeeReference, txid),
       ]);
     });
@@ -592,13 +601,14 @@ void main() {
 
   test('a short form is one the check counts as shown', () {
     expect(shortForm('ab'), 'ab');
-    expect(shortForm('123456789012'), '123456789012');
-    expect(shortForm('1234567890123'), '1234567890…');
-    expect(shortForm('😀' * 13), '${'😀' * 10}…');
+    expect(shortForm('1' * 22), '1' * 22);
+    expect(shortForm('1' * 23), '${'1' * 20}…');
+    expect(shortForm('😀' * 23), '${'😀' * 20}…');
     // The review screen drew Ben's address short, and nothing is missing.
     final b = bill();
     final shown = [
-      for (final line in screen) line == 'u1ben11111…' ? shortForm(ben) : line,
+      for (final line in screen)
+        line == 'u1ben111111111111111…' ? shortForm(ben) : line,
     ];
     expect(
       checkPayerReview(

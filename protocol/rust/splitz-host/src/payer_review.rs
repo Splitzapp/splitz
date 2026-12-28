@@ -26,10 +26,10 @@
 //!   the decimal point, no grouping), not touching a digit on either side and
 //!   not followed by `.` and a digit, so `0.1` is not found inside `0.12`.
 //! - The rate is [`rate_figure`]'s text, under the same digit rule.
-//! - An address is shown whole, or by a prefix of at least 10 characters that
+//! - An address is shown whole, or by a prefix of at least 20 characters that
 //!   ends where the text stops agreeing with the address on a character that
 //!   is not an ASCII letter or digit — an ellipsis, a space, the end of a
-//!   line. A different address sharing the first 10 characters does not
+//!   line. A different address sharing the first 20 characters does not
 //!   count.
 //!
 //! **What this cannot see.** Substrings prove a fact is on the screen, not
@@ -391,7 +391,7 @@ pub fn check_payer_review(
 ///
 /// Each of the record's ZEC, rate and reference that it carries must be shown:
 /// the ZEC as [`render_amount`] writes it, the rate as [`rate_figure`] writes
-/// it, the reference whole or by a prefix of at least 10 characters, under
+/// it, the reference whole or by a prefix of at least 20 characters, under
 /// the same matching as [`check_payer_review`]. A `shieldedZec` or `swap`
 /// record missing one must show `absent_words`, the wallet's words for a
 /// figure the record does not carry; empty words are then a finding. A `cash`
@@ -472,8 +472,9 @@ fn shows_number(text: &str, number: &str) -> bool {
     })
 }
 
-/// The shortest prefix of an address a screen may show in its place.
-const ADDRESS_PREFIX_LENGTH: usize = 10;
+/// The shortest prefix of an address a screen may show in its place: ZIP 316
+/// requires at least the first 20 characters of a Unified Address.
+const ADDRESS_PREFIX_LENGTH: usize = 20;
 
 /// `value` — an address or a reference — as a narrow screen may show it and
 /// these checks still count it as shown (§14.2): whole when it is at most two
@@ -490,7 +491,7 @@ pub fn short_form(value: &str) -> String {
     )
 }
 
-/// True when `address` occurs in `text` whole, or as a prefix of at least 10
+/// True when `address` occurs in `text` whole, or as a prefix of at least 20
 /// characters that stops agreeing with it on a character that is not an
 /// ASCII letter or digit.
 ///

@@ -14,7 +14,8 @@ be read as in RFC 2119.
 ## 1. Scope and conformance
 
 An implementation is conformant when it reproduces every case in `vectors/`.
-Each vector file pins one part of this document:
+These vector files pin one part of this document each; `vectors/README.md` lists
+the rest:
 
 | File | Section |
 |---|---|
@@ -44,8 +45,9 @@ means the data is damaged. A reader that returns either for both sends half its
 users to the wrong fix.
 
 This document specifies computation and encoding. Transport, encryption,
-storage, key management, address validation, transaction construction and
-signing are the wallet's; §13 lists them so they are not mistaken for
+storage, key management, transaction construction and
+signing are the wallet's. §8.6 says how an address is read; whether to pay it
+stays the wallet's decision; §13 lists them so they are not mistaken for
 omissions. §14 states what this protocol nonetheless requires of a host, and
 §15 specifies the seam through which a wallet supplies the rest. Conformance
 with §15 is a separate claim from conformance with the corpus: a wallet may
@@ -764,9 +766,10 @@ main and test prefixes of `tex` and `unified` the same way. Base58Check is the l
 first four of SHA-256d over the rest; any other decoded length is refused.
 
 **Bech32 and Bech32m** (ZIP 173, BIP 350) are read in lower case only. ZIP 173
-has an encoder write lower case, and the decoder librustzcash wallets use
-refuses upper case, so an address accepted here in upper case could be written
-into a request a payer's wallet cannot read. The prefix is everything before
+has an encoder write lower case, and the decoder of librustzcash before
+`zcash_address` 0.15 refuses upper case, so an address accepted here in upper
+case could be written into a request a payer's wallet cannot read. ZIP 320 has
+a reader accept an all-upper-case `tex` address; this protocol refuses it. The prefix is everything before
 the last `1`; the checksum MUST verify under the constant the kind requires —
 a Sapling address under Bech32m, or a TEX or Unified Address under Bech32, is
 refused. The 5-bit groups regroup into bytes, and the bits left over MUST
@@ -934,8 +937,8 @@ lowest level among them — except the creator above level 0, while another
 member of the group is below level 3 — and the shown strings are taken again.
 It ends when every member of every such group is at level 3; ids are unique
 on a bill, so the shown strings are then pairwise distinct. Eight characters:
-a key's id is a digest (§10.7), and matching eight of its characters takes
-2^48 tries where four take 2^24. A skeleton (`nameSkeleton` /
+a key's id is a digest (§10.7) whose last character carries 2 bits, so matching
+its last eight characters takes 2^44 tries where four take 2^20. A skeleton (`nameSkeleton` /
 `name_skeleton`) is the text with, in this order:
 
 1. Greek and Cyrillic capitals that render as a Latin capital mapped to that
@@ -1296,7 +1299,7 @@ said something else.
 
 Deriving the id closes that by construction rather than by a rule. Two entries
 share an id only if they agree in every member the digest covers, so §10.2
-rule 2 no longer decides what an entry says; it decides only between encodings
+rule 3 no longer decides what an entry says; it decides only between encodings
 of one entry. Changing any member yields a different id, which is a **new**
 entry the fold applies on its own terms and §10.4 and §10.8 can withdraw,
 rather than a silent substitution for an existing one.
@@ -1351,13 +1354,11 @@ refused before it reaches a log: `joinBill` needs `participant`, `addExpense`
 `expense`, `recordPayment` `payment`, `confirmPayment` `confirmation`, `setRate`
 `rate`, `closeBill` `close`, and `voidEntry` and `amendEntry` a `targetId`.
 
-**Admitting one is not the harmless no-op it appears to be.** Removing a member
-makes an entry's canonical encoding sort *higher* than the same entry with it:
-at the removed key's position the shorter form holds the next key, or `}`, both
-of which are greater. §10.2 therefore keeps the stripped copy. Anyone holding
-the invite can re-push a copy of an entry with one member removed and take the
-expense, payment or withdrawal it carried off the bill, on every device, with
-nothing set aside to show for it.
+**Admitting one is not a harmless no-op.** Removing a member makes an entry's
+canonical encoding sort *higher* than the same entry with it, so a stripped
+copy that reached §10.2 under the same id would replace the genuine one. §9.5
+refuses such a copy too, because its id no longer matches its content; this
+rule refuses it first, and says what is missing.
 
 **An entry's `v`, when present, MUST be an integer from 1 to 2^63 − 1**,
 refused with `bill_type_error`. §9.5 leaves `v` out of the id, so a copy carrying any
@@ -1459,7 +1460,8 @@ that needs no prior acquaintance to check. Every other entry is checked
 against the key §10.7 binds to its author: an entry by a participant whose key
 is bound applies only from a copy that verifies against it, and an unsigned
 copy never speaks for them. An entry by a participant whose key is not bound
-is admitted as written.
+is admitted as written, except a `setRate` (above) and the confirmations
+§10.5 names.
 
 A `createBill` entry additionally carries `creatorKey` and `nonce`, and its `id`
 MUST be their derivation (§9.4).
@@ -1533,15 +1535,9 @@ anyone holding the invite can already append entries without limit.
 does not carry the payload its kind uses is refused at ingress and never
 enters the union.
 
-This is not tidiness. Removing a payload member makes an entry's canonical
-encoding sort **higher** than the same entry with it: at the removed key's
-position the shorter form holds the next key or `}`, and both are greater than
-`,`. Rule 2 therefore prefers a stripped copy over the genuine entry every
-time. Anyone holding the invite could re-push a copy of an entry with its
-payload removed and take the expense, payment or withdrawal it carried off the
-bill, on every device, with nothing set aside to show for it. Signing does not
-stop it: a stripped copy carrying any signature ties rule 1 and wins rule 2,
-and setting the forgery aside afterwards does not restore what it displaced.
+A stripped copy sorts higher than the genuine entry, so rule 3 would prefer it.
+§9.5 refuses it as well, since removing a payload changes the digest its id
+must be; neither check relies on the other.
 
 A reader MUST apply §10.1 to every entry before merging it, and MUST report
 what it refused.
@@ -1795,9 +1791,9 @@ invite is the trust boundary and it is handed out at a table.
 
 **This is not authentication on its own.** `author` is an unauthenticated
 string, so a participant holding the invite can set it to anyone's id and these
-rules pass. §9.4 is the one place the protocol binds a key: it fixes which
-entry opens the bill, and so which name, currency and default split the bill
-has. It says nothing about who wrote any other entry.
+rules pass. §9.4 binds the creator's key: it fixes which entry opens the bill,
+and so which name, currency and default split the bill has. It says nothing
+about who wrote any other entry; §10.7 binds participants' keys.
 
 What these rules remove is **the silent case**. Without them, appending one
 `joinBill` naming another participant's id and carrying your own address
@@ -1828,7 +1824,7 @@ entry carries the second kind.
   "v": 1, "id": "c1", "author": "ana", "kind": "confirmPayment",
   "at": "2026-10-28T19:34:00.000Z",
   "confirmation": {
-    "paymentId": "ben:p1", "method": "recipientConfirmed",
+    "paymentId": "ben:p1", "record": "<digest>", "method": "recipientConfirmed",
     "reference": "…", "note": "counted it"
   }
 }
@@ -1880,7 +1876,7 @@ transaction learns that one happened, not that it was this debt, and a
 **shielded payment is invisible to everyone but the person paid** — which is
 most of what this protocol settles.
 
-A confirmation of a payment on a chain MUST carry the `reference` it was
+An `onChain` confirmation MUST carry the `reference` it was
 checked against (`confirmation_missing_reference`): one saying a payment is on
 a chain without saying where contains no chain.
 
@@ -1964,8 +1960,8 @@ entry. The signature is Ed25519
 (RFC 8032) over that message. Both the 32-byte public key and the 64-byte
 signature are unpadded base64url.
 
-**Canonical, not the encoder's own order.** This is the one place a document's
-bytes are compared rather than its fields, so key order stops being
+**Canonical, not the encoder's own order.** Here, as wherever this document
+takes a digest, a document's bytes are compared rather than its fields, so key order stops being
 presentational and becomes part of the message. Dart's maps iterate in
 insertion order and `serde_json`'s in sorted order; an implementation signing
 its own encoder's output signs a different message from one that sorts, and the
@@ -2068,8 +2064,8 @@ live set §10.3 folds.
   so an unsigned copy, or one signed with any other key, never speaks for
   them.
 
-**An unbound identity is admitted unverified**, exactly as if this section did
-not exist: a participant somebody else added, who has no key, or one who has
+**An unbound identity is admitted unverified**, except for a `setRate` (§10.1)
+and the confirmations §10.5 names: a participant somebody else added, who has no key, or one who has
 published none. §10.4's rules then bind the honest and inconvenience nobody
 else, and a wallet that wants them to mean something has every participant
 publish a key on joining.
@@ -2113,7 +2109,7 @@ back is the figure the bill shows.
 | `recordPayment` | its author, **or either participant the payment names** |
 | `joinBill` | the creator, **or that participant themselves** — and only under the rule below |
 | `setRate` | its author, **or the bill's creator** |
-| `createBill`, `confirmPayment`, `amendEntry`, `voidEntry` | its author |
+| `createBill`, `closeBill`, `confirmPayment`, `amendEntry`, `voidEntry` | its author |
 
 Anything else is set aside with `unauthorized_entry`.
 
@@ -2124,8 +2120,8 @@ bill's id is the digest of the entry that states their key (§9.4, §10.7). A
 withdrawal is visible in the log and the expense is re-addable, so the cost of
 a wrong one is low — which is not true of the next two.
 
-**Why the creator, for a rate.** The latest `setRate` by §10.2's order
-decides, and `at` is whatever its author wrote: one dated a year ahead
+**Why the creator, for a rate.** While the creator has set no rate, the latest
+`setRate` by §10.2's order decides, and `at` is whatever its author wrote: one dated a year ahead
 outranks every correction until its author takes it back. The creator is the
 one participant every reader can verify, and a rate taken back is visible and
 set again in one entry.
@@ -2731,8 +2727,10 @@ the same channel, and a relay that only ever sees traffic cannot run it
 backwards.
 
 **What a relay is not told, and what it still learns.** It never sees a name,
-an amount or an address. It does see how many blobs a channel holds, which bucket each fell in, and
-when each changed — which is a count of entries and a rhythm of activity. A wallet that needs more than that needs a different transport, and
+an amount or an address. It does see how many blobs a channel holds, which
+bucket each fell in, and when each is written and read — a count of entries and
+a rhythm of activity — and the network address a request comes from, unless the
+route hides it. By timing it can tell which channels one device reads. A wallet that needs more than that needs a different transport, and
 this protocol does not specify one.
 
 **A blob that does not open** — wrong key, altered bytes, or a plaintext that
@@ -2886,8 +2884,8 @@ breaks these sends money to the wrong place or sends it twice.
   never while folding: §10.2 orders a log by instant, so a fold that consulted
   a clock would return different bills for one entry set.
 - **Unpredictable randomness** for §9.4's nonce. A bill's id is the digest of
-  the entry that opened it, so two bills opened in the same second by the same
-  participant are one bill unless the nonce cannot be guessed.
+  the entry that opened it, so two bills with the same name, currency, split and
+  instant by the same participant are one bill if their nonces repeat.
 - **A way to send** a §8 payment request, answering as §14.3 requires.
 - **Optionally a signature and a verifier** over §10.6's message. A host that
   supplies neither leaves every participant unauthenticated, which §10.7
@@ -2956,7 +2954,8 @@ the request pays beyond the obligation, as a swap's deposit — with those
 words once more, the rate figure, and each output's ZEC amount and address.
 
 **An address or a reference counts as shown** when the text holds it whole,
-or holds its first 10 characters and then stops agreeing with it on a
+or holds its first 20 characters, the least ZIP 316 lets a shortened Unified
+Address show, and then stops agreeing with it on a
 character that is not an ASCII letter or digit — an ellipsis, a space, the end
 of the line. A character is a Unicode scalar value (§2.3): counting UTF-8
 bytes or UTF-16 units gives two answers for one screen.
@@ -3482,8 +3481,8 @@ The device itself: who it speaks as, what it can spend, where its secrets go.
   and MUST NOT be read while folding: §10.2 orders a log by instant, so a fold
   that consulted a clock would answer differently for one unchanged entry set.
 - `randomBytes` MUST be unpredictable. §9.4 derives a bill's id from a nonce,
-  so two bills opened in the same second by the same participant are one bill
-  when it can be guessed.
+  so two bills with the same name, currency, split and instant by the same
+  participant are one bill if their nonces repeat.
 
 ### 15.2 `WalletSender`
 
@@ -3493,7 +3492,9 @@ The device itself: who it speaks as, what it can spend, where its secrets go.
   broadcast a **single** transaction paying every output in it. One transaction
   per recipient is a different thing: it costs a fee and a proof each, and it
   lets a payer stop after the second while the bill records the first two as
-  settled.
+  settled. A `tex` output (§8.6) is never put in a request with others: ZIP 320
+  has it paid from transparent funds alone, which from a shielded balance takes
+  two transactions.
 - `send` MUST report which of §14.3's three outcomes occurred rather than
   returning a transaction id or raising. Where an implementation distinguishes
   a refusal it chose from one the network gave, both are §14.3's second
@@ -3502,8 +3503,8 @@ The device itself: who it speaks as, what it can spend, where its secrets go.
   for the third outcome when the wallet knows the transaction it built. On
   success it becomes the reference of the payment entry §10.5 records, so the
   record of a payment and the transaction that made it carry one identifier.
-  On the third it is recorded nowhere; it is what a person looks up to learn
-  which way the send went.
+  On the third it goes in no payment record, only in §14.3's note; it is what a
+  person looks up to learn which way the send went.
 - `payToAddress` MAY be absent. A participant with no address is reported under
   §8.5 and MUST NOT be dropped from a request, so absence is a state to show
   and not an error.
@@ -3574,8 +3575,7 @@ left before dessert and cannot be handed a code across the table.
   Every participant knows the bill id and so derives the same channel, and an
   observer of relay traffic alone cannot run it back to the id.
 - A relay holds no key. Every blob it carries is a §11.3 sealed entry and is
-  opaque to it. What it may observe is the minimum: that a channel has blobs,
-  how large they are, and when they last changed. It MUST NOT be given anything
+  opaque to it. §11.3 says what it still observes. It MUST NOT be given anything
   from which it can learn who owes whom.
 - `push` MUST be idempotent: pushing a blob a channel already holds changes
   nothing, so a retry after a dropped connection cannot create a duplicate.
@@ -3623,7 +3623,7 @@ page: the channel's blobs in the order they first arrived, starting at the
 `n`th (0-based), as `{"blobs":[…],"next":<m>}`. A page takes blobs in order
 while each one's characters plus 3 — its quotes and a comma — total at most
 8,388,608 (8 MiB), and always takes at least one when any remain, so an answer
-is at most 8,388,648 bytes however large the channel grows. `next` is the
+written without spaces is at most 8,388,648 bytes however large the channel grows. `next` is the
 index after the page's last blob, and is absent from the last page; `from`
 past the end answers no blobs and no `next`. `n` is 1 to 20 decimal digits,
 and anything else is answered 400. A client reads from `from=0` until an
@@ -3768,8 +3768,8 @@ Settles a debt whose payout is owed in some asset other than ZEC.
 - `statusOf` reports whether the swap is in flight, delivered, or will not
   complete. A transaction hash it reports is on the **destination** chain, and
   MUST NOT be recorded as the §10.5 payment for a debt settled on this one.
-- A provider a build has not configured MUST raise and say why. Every operation
-  failing loudly is the alternative to a swap that silently does nothing.
+- A provider a build has not configured lists no assets, and MUST raise and say
+  why on `quote` and `statusOf`, so that no swap silently does nothing.
 - A deposit MUST NOT be sent until the quote is checked again against the bill
   as the device holds it at that moment, and it is refused when the quote has
   expired; when its deposit needs a memo, which a payment request cannot
@@ -3786,8 +3786,8 @@ Settles a debt whose payout is owed in some asset other than ZEC.
   quote's deposit address for the quote's zatoshi, with the note §14.3 asks
   for written first and carrying the swap, so its record can be written after
   a restart from the note alone (`swapDeposit` / `swap_deposit`). Its record
-  is a `swap` payment whose id and `reference` are the provider's reference,
-  stating the zatoshi sent, the bill's rate as `paidAtRate`, and a `note`
+  is a `swap` payment whose id is `<payer>:<reference>` and whose `reference` is
+  the provider's reference, stating the zatoshi sent, the bill's rate as `paidAtRate`, and a `note`
   naming the asset and chain and, when the quote stated a floor, the least the
   recipient is guaranteed (`swapRecordNote` / `swap_record_note`; the binding
   writes the whole entry with `swap_payment_entry`).

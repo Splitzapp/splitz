@@ -149,16 +149,16 @@ fn reasons() -> BTreeMap<String, String> {
 /// One line per fact, so taking a line away takes exactly one fact away.
 fn screen() -> Vec<String> {
     [
-        "Cat",             // unpayable: who
-        "has no address",  // unpayable: why
-        "Ben",             // replaced address: whose
-        "address changed", // replaced address: that it changed
-        "Dan",             // awaiting
-        "512.34",          // rate figure
-        "0.07807316",      // Ben's output
-        "u1ben11111…",     // Ben's address, the first 10 characters
-        "0.01951829",      // Eve's output
-        EVE,               // Eve's address, whole
+        "Cat",                   // unpayable: who
+        "has no address",        // unpayable: why
+        "Ben",                   // replaced address: whose
+        "address changed",       // replaced address: that it changed
+        "Dan",                   // awaiting
+        "512.34",                // rate figure
+        "0.07807316",            // Ben's output
+        "u1ben111111111111111…", // Ben's address, the first 20 characters
+        "0.01951829",            // Eve's output
+        EVE,                     // Eve's address, whole
     ]
     .map(str::to_owned)
     .to_vec()
@@ -254,13 +254,20 @@ fn an_amount_inside_a_longer_number_is_not_shown() {
 }
 
 #[test]
-fn a_different_address_sharing_the_first_ten_characters_is_not_shown() {
-    let mut shown = screen();
-    shown[7] = "u1ben1111122222…".to_owned();
-    assert_eq!(
-        found(&shown, &reasons()),
-        [(ReviewRule::Output, BEN.to_owned())]
-    );
+fn an_address_cut_below_twenty_characters_or_one_sharing_them_is_not_shown() {
+    for line in [
+        "u1ben11111111111111122222…",
+        "u1ben11111…",
+        "u1ben11111111111111…",
+    ] {
+        let mut shown = screen();
+        shown[7] = line.to_owned();
+        assert_eq!(
+            found(&shown, &reasons()),
+            [(ReviewRule::Output, BEN.to_owned())],
+            "{line}"
+        );
+    }
 }
 
 #[test]
@@ -435,7 +442,7 @@ fn payee_screen() -> Vec<String> {
     [
         "Ana sent 0.07807316 ZEC",
         "at 512.34 EUR a ZEC",
-        "tx 1a2b3c4d5e6f…c4d5e6f809",
+        "tx 1a2b3c4d5e6f708192a3…c4d5e6f809",
     ]
     .map(str::to_owned)
     .to_vec()
@@ -477,7 +484,7 @@ fn a_payee_screen_showing_the_records_figures_passes_and_each_missing_one_is_nam
 fn a_different_reference_sharing_its_first_ten_characters_is_not_shown() {
     let zec = record("shieldedZec", Some(7_807_316), true, Some(TXID));
     let mut shown = payee_screen();
-    shown[2] = "tx 1a2b3c4d5e00…".to_owned();
+    shown[2] = "tx 1a2b3c4d5e6f708192a300…".to_owned();
     assert_eq!(
         payee(&zec, &shown, ""),
         [(ReviewRule::PayeeReference, TXID.to_owned())]
@@ -518,30 +525,30 @@ const NONE: &str = "ZEC and rate: not recorded";
 
 #[test]
 fn a_reference_prefix_counts_characters_not_bytes() {
-    let fifteen = "é".repeat(15);
-    let swap = record("swap", None, false, Some(&fifteen));
-    let five = vec![format!("ref {}… ok", "é".repeat(5)), NONE.to_owned()];
-    assert_eq!(
-        payee(&swap, &five, "not recorded"),
-        [(ReviewRule::PayeeReference, fifteen.clone())]
-    );
+    let thirty = "é".repeat(30);
+    let swap = record("swap", None, false, Some(&thirty));
     let ten = vec![format!("ref {}… ok", "é".repeat(10)), NONE.to_owned()];
-    assert_eq!(payee(&swap, &ten, "not recorded"), []);
-    let mixed = record("swap", None, false, Some("abcdefghiéxyzxyz"));
+    assert_eq!(
+        payee(&swap, &ten, "not recorded"),
+        [(ReviewRule::PayeeReference, thirty.clone())]
+    );
+    let twenty = vec![format!("ref {}… ok", "é".repeat(20)), NONE.to_owned()];
+    assert_eq!(payee(&swap, &twenty, "not recorded"), []);
+    let mixed = record("swap", None, false, Some("abcdefghijklmnopqrséxyzxyz"));
     assert_eq!(
         payee(
             &mixed,
-            &["ref abcdefghié…".to_owned(), NONE.to_owned()],
+            &["ref abcdefghijklmnopqrsé…".to_owned(), NONE.to_owned()],
             "not recorded"
         ),
         []
     );
-    let emoji_ref = format!("{}x", "😀".repeat(12));
+    let emoji_ref = format!("{}x", "😀".repeat(24));
     let emoji = record("swap", None, false, Some(&emoji_ref));
     assert_eq!(
         payee(
             &emoji,
-            &[format!("ref {}…", "😀".repeat(5)), NONE.to_owned()],
+            &[format!("ref {}…", "😀".repeat(10)), NONE.to_owned()],
             "not recorded"
         ),
         [(ReviewRule::PayeeReference, emoji_ref.clone())]
@@ -669,16 +676,16 @@ fn a_rerouted_payment_names_each_debt_it_covers_that_is_somebody_elses() {
 }
 
 #[test]
-fn a_short_form_is_whole_or_ten_characters_and_an_ellipsis() {
+fn a_short_form_is_whole_or_twenty_characters_and_an_ellipsis() {
     use splitz_host::short_form;
     assert_eq!(short_form("ab"), "ab");
-    assert_eq!(short_form("123456789012"), "123456789012");
-    assert_eq!(short_form("1234567890123"), "1234567890…");
+    assert_eq!(short_form(&"1".repeat(22)), "1".repeat(22));
+    assert_eq!(short_form(&"1".repeat(23)), format!("{}…", "1".repeat(20)));
     assert_eq!(
-        short_form(&"😀".repeat(13)),
-        format!("{}…", "😀".repeat(10))
+        short_form(&"😀".repeat(23)),
+        format!("{}…", "😀".repeat(20))
     );
-    assert_eq!(short_form(BEN), format!("{}…", &BEN[..10]));
+    assert_eq!(short_form(BEN), format!("{}…", &BEN[..20]));
 }
 
 #[test]

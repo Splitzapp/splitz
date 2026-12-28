@@ -366,8 +366,8 @@ func run(origin: String, downOrigin: String) async throws {
     } catch SplitzError.Protocol(let code, _) { strangerVia = code }
     check("choosing a payout for somebody not on the bill is refused",
           strangerVia == "unknown_participant", strangerVia ?? "nil")
-    check("a long value is shown by its first ten characters, a short one whole",
-          shortForm(value: "u1abcdefghijklmnopqrstuvwxyz") == "u1abcdefgh…"
+    check("a long value is shown by its first twenty characters, a short one whole",
+          shortForm(value: "u1abcdefghijklmnopqrstuvwxyz") == "u1abcdefghijklmnopqr…"
             && shortForm(value: "u1ab") == "u1ab",
           shortForm(value: "u1abcdefghijklmnopqrstuvwxyz"))
     check("ben has an obligation", owed != nil, owed?.request.uri ?? "none")

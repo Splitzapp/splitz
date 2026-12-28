@@ -2,8 +2,8 @@
 
 The whole surface is four steps: net the bill, plan the settlement, price it,
 render one payer's obligation as a payment request. `settleBill` does the first
-two of those and `renderObligation` the last two, so the shortest wallet makes
-two calls.
+two of those and `renderObligation` the last two. A wallet that pays uses
+`obligationFor` instead, which also leaves out what was already paid.
 
 There are two imports, and a wallet usually wants both. The protocol —
 `package:splitz_core/splitz_core.dart`, `splitz_core::` — is what this page's first two
@@ -17,8 +17,21 @@ A wallet in Kotlin, Swift or JavaScript reaches the same protocol through
 `splitz-ffi`, which is those two layers across a foreign function boundary.
 See **Kotlin, Dart and JavaScript**.
 
-How to add the dependency, by git and pinned to a commit, is in the README
-under **Use It in a Wallet**.
+Neither package is published to a registry. Add them by git, pinned to a commit:
+
+```yaml
+dependencies:
+  splitz_core:
+    git:
+      url: https://github.com/Splitzapp/splitz.git
+      path: protocol/dart
+      ref: <commit>
+```
+
+```toml
+[dependencies]
+splitz_core = { package = "splitz-core", git = "https://github.com/Splitzapp/splitz", rev = "<commit>" }
+```
 
 ## Dart
 
@@ -115,6 +128,7 @@ void main() {
         zatoshi: fiatToZatoshi(settlement.amount, rate),
         fiat: FiatPrice(bill.currency, settlement.amount),
         label: bill.participant(settlement.to)?.name,
+        memo: billMemo(bill.id), // ties the payment to the bill (§8.5)
       ),
     );
     paidTo.add(settlement);
@@ -179,7 +193,9 @@ void main() {
 ## Rust
 
 ```rust file=rust/splitz-core/examples/integrating.rs
-use splitz_core::{decode_bill, fiat_to_zatoshi, is_payable_address, render_uri, settle_bill};
+use splitz_core::{
+    bill_memo, decode_bill, fiat_to_zatoshi, is_payable_address, render_uri, settle_bill,
+};
 use splitz_core::{FiatPrice, RateRounding, Zip321Payment, DEFAULT_EXACT_LIMIT};
 
 fn main() -> splitz_core::Result<()> {
@@ -231,6 +247,7 @@ fn main() -> splitz_core::Result<()> {
                 minor_units: settlement.amount,
             }),
             label: Some(who.name.clone()),
+            memo: Some(bill_memo(&bill.id)), // ties the payment to the bill (§8.5)
             ..Default::default()
         });
     }
@@ -423,7 +440,8 @@ outcomes are a sealed class hierarchy and Rust's are one enum.
 
 A wallet in a third language reaches the same protocol through `splitz-ffi`, a
 cdylib with a uniffi binding generated from it. Build it, generate the module
-for your language, and link the library:
+for your language, and link the library. In `rust/` (`.dylib` is macOS; it is
+`.so` on Linux):
 
 ```
 cargo build -p splitz-ffi --release
@@ -482,7 +500,8 @@ otherwise write for itself, each pure and each run by the four consumers
 | `agreedPrice(first, second, toleranceBp)` | the one price two markets' answers stand for, or none when they differ by more than `toleranceBp` basis points of the lower (§15.6) |
 
 Ask both for USD and pass the two readings (none for a failed read) to
-`agreedPrice` with 200; ask Coinbase alone for every other currency. The HTTP is yours; the binding writes each request
+`agreedPrice` with 200, Coinbase's first and Binance's second in every wallet,
+since the second is the one it answers; ask Coinbase alone for every other currency. The HTTP is yours; the binding writes each request
 and reads each answer. `RandomBytes`, `InviteExpiry` and the three-field
 `Delta` are records rather than a bare byte string, flag or tagged enum
 because not every generator lowers those correctly.
@@ -597,7 +616,8 @@ a wallet ships.
 
 Cross-compiling for a phone is `tools/package/ios.sh` and
 `tools/package/android.sh`. The first writes
-`dist/ios/splitz_ffi.xcframework` — a device slice and a fat simulator slice,
+`dist/ios/SplitzFFI/splitz_ffiFFI.xcframework` — a device slice, a macOS slice
+and a fat simulator slice,
 which cannot be one archive because both are arm64 and `lipo` refuses two
 slices of one architecture. The second writes `dist/android/jniLibs/<abi>/`
 for `arm64-v8a`, `armeabi-v7a`, `x86_64` and `x86`, against NDK API 21.
@@ -965,7 +985,7 @@ could succeed:
   `{"ok":true}` to a push — whatever the HTTP status, a 4xx included; it
   answered a page without a `blobs` list, or with something that is not JSON.
 - not transient: an origin carrying a query or a fragment, refused at
-  construction; a blob over 65536 characters, refused before anything is sent;
+  construction; a badly formed channel or blob; a blob over 65536 characters, refused before anything is sent;
   in JavaScript, a runtime with no `fetch` and none passed.
 
 The Kotlin client blocks, so on Android it runs off the main thread. It uses
@@ -1026,7 +1046,7 @@ MUST: checking an address is for the network the wallet is on and is
    of the message: a signature made on one bill does not verify on another,
    so verify on the bill being folded, never on one taken from the entry.
 
-   **Hand the verifier to the fold**: `foldLog(entries, verify: ...)` takes a
+   **Hand the verifier to the fold**: `foldLog(entries, billId: billId, verify: ...)` takes a
    `bool Function(entry, key)`. With one, a `createBill` whose signature fails
    opens no bill (§10.1), an entry by a participant whose key is bound applies
    only from a copy that verifies against that key, and
@@ -1080,14 +1100,15 @@ same debt appears in the next plan.
 outcomes, not two (§14.3), and the third — built, not yet on the network — may
 still land. `settle` records nothing for it, so the debt stays in the plan and
 a second tap sends it again. Write down what the request carried
-(`PayerObligation.carriedTo` / `carried_to()`) **before** calling the wallet,
+(`PayerObligation.carriedTo`, `carriedZatoshi` and `rate`; `carried_to()` in
+Rust) **before** calling the wallet,
 keep it across a restart, and refuse another send from that bill until the
 person says which way it went. `PendingSends` (Dart and Rust host) does exactly
 this over your `BillStorage`: `begin` before the wallet is called, `end` with
 the outcome, `recordsFor` when a person says the transaction landed, and
 `resolve` once the records are on the bill. A note it cannot read still
-blocks. If the transaction turns up, `recordSend` / `record_send` writes the
-same records `settle` would have, so a payee confirms the same payment either
+blocks. If the transaction turns up, `recordSend` / `record_send`, given all
+three, writes the same records `settle` would have, so a payee confirms the same payment either
 way.
 
 A wallet on the binding keeps the note as one string per bill, in its own
@@ -1128,6 +1149,13 @@ render every payer's debts into one request for whoever sends it to pay. With `s
 renders the payable outputs and reports the rest; without it a recipient it
 cannot carry refuses the whole request. Prefer it to writing the loop: this
 is the hazard the loop exists to get wrong.
+
+**To pay, use `obligationFor` / `obligation_for`** (`obligation_via` with an
+empty `via` on the binding). It does the same for one
+payer and leaves out debts already paid but not yet confirmed (§14.4), which are
+still in the plan. Immediately before the wallet is called, work the request out
+again and send nothing if it changed (`requestStands` / `request_stands`; on the
+binding, call `obligation_via` again and compare `uri`, §14.2).
 
 **`fiat` is advisory.** It records what a payment's amount was priced as, not
 the price of one ZEC. It MUST NOT be used to compute or adjust any output
@@ -1191,7 +1219,8 @@ parsed as a quote reads an error object as a price.
 
 **A payment you received can be confirmed from what arrived.** Build
 `received` from your wallet's own history with `receivedTransactions(history)`
-/ `received_transactions`: each row a `HistoryTransaction` — its txid, the
+/ `received_transactions`: each row a `HistoryTransaction` — its txid in the order a send reports it
+(reverse a digest-order id with `txidInSendOrder` / `txid_in_send_order`), the
 height that mined it, whether it expired unmined, and its balance change — and
 only a mined, unexpired transaction that raised the balance counts
 (`isReceived`, §14.7). Read it from the wallet's own store; never look a txid
@@ -1209,7 +1238,7 @@ the rest is something to tell the payee:
   of what the record settles, or the bill has no rate to say.
 - `unbound`: the transaction's memos, which your wallet read, do not name the
   record's bill. Pass each transaction's text memos as `memos` where your
-  wallet can read them; a request this library renders carries
+  wallet can read them; a request `renderObligation` renders carries
   `splitz:<billId>` to every output that takes a memo, and without the list
   a payer can name a transaction they sent you for something else.
 - `disputed`: records from more than one payer name the same transaction.
@@ -1239,10 +1268,11 @@ suite; an empty answer is the only passing one.
 **Check your review screen the same way.** `checkPayerReview` /
 `check_payer_review` (Dart and Rust host) takes the `PayerObligation` you are
 about to send, the `FoldedBill`, the text your review screen shows as a list of
-strings, and your words for each §8.5 reason, and answers every §14.2 fact that
+strings, and your words for each §8.5 reason and for `replaced_address`, and
+answers every §14.2 fact that
 text does not show. Amounts must appear as `renderAmount` writes them, the rate
 as `rateFigure` / `rate_figure` writes it, and an address whole or by a prefix
-of at least 10 characters; matching is case-sensitive.
+of at least 20 characters; matching is case-sensitive.
 
 **Paying somebody another way.** For any reason — the first payout cannot be
 paid, a send failed, or the payer prefers another —
@@ -1387,7 +1417,8 @@ its own shielded record while the wallet shows the transaction mined or still
 sending (`ownPaymentWithdrawalRefusal`), and the payee may not withdraw a
 record its wallet proposes as arrived (`Arrivals.covering`). Ask before
 writing the `voidEntry`. [`own_payment_withdrawal_refusal`,
-`arrived_withdrawal_refusal`]
+`arrived_withdrawal_refusal`] Neither side withdraws a confirmed record: the
+protocol would admit it, so your wallet has to refuse it.
 
 **Recording what was paid** (§9.2, §10.5). `recordSend` writes one record per
 recipient a send carried; `confirmPayment` is the payee's. A host never writes
@@ -1411,9 +1442,9 @@ joined: anybody holding the invite can plant one with their own payout.
 false, write your own signed join. [`join_needed`]
 
 **Confirming for somebody added** (§14.11). The creator confirms a payment to
-somebody it added by hand, who holds no key, writing as them and unsigned.
+somebody it added by hand, who holds no key, writing as itself and signed.
 `confirmerFor` answers who writes a confirmation of a payment — the payee, or
-the creator as that person — and `awaitingConfirmationFor` lists what a device
+the creator — and `awaitingConfirmationFor` lists what a device
 may confirm. [`confirm_payment_for_entry`, `awaiting_my_confirmation`]
 
 **Paying a lower preference** (§14.8). `payoutFallback` takes your reason for
@@ -1486,7 +1517,8 @@ payment covers, with the amount, on the payer's own line (§14.2):
 the review leaves out.
 
 **Show the part nothing explains.** `Settlement.unexplained` is the amount no
-direct debt of the payer's accounts for. §4 admits a negative expense, so a
+direct debt of the payer's accounts for; on the binding it is `amount` less the
+sum of `covers`, never below 0. §4 admits a negative expense, so a
 peer can write a "refund" that makes somebody owe them money they never
 borrowed; that excess is exactly this figure, and a screen that shows only the
 total asks the payer to send it. Call it a refund only when `refundsBehind` /

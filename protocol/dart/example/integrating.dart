@@ -92,6 +92,7 @@ void main() {
         zatoshi: fiatToZatoshi(settlement.amount, rate),
         fiat: FiatPrice(bill.currency, settlement.amount),
         label: bill.participant(settlement.to)?.name,
+        memo: billMemo(bill.id), // ties the payment to the bill (§8.5)
       ),
     );
     paidTo.add(settlement);

@@ -429,8 +429,8 @@ void main(List<String> args) {
     '$strangerVia',
   );
   check(
-    'a long value is shown by its first ten characters, a short one whole',
-    shortForm('u1abcdefghijklmnopqrstuvwxyz') == 'u1abcdefgh…' &&
+    'a long value is shown by its first twenty characters, a short one whole',
+    shortForm('u1abcdefghijklmnopqrstuvwxyz') == 'u1abcdefghijklmnopqr…' &&
         shortForm('u1ab') == 'u1ab',
     shortForm('u1abcdefghijklmnopqrstuvwxyz'),
   );

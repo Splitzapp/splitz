@@ -26,10 +26,10 @@
 ///   the decimal point, no grouping), not touching a digit on either side and
 ///   not followed by `.` and a digit, so `0.1` is not found inside `0.12`.
 /// - The rate is [rateFigure]'s text, under the same digit rule.
-/// - An address is shown whole, or by a prefix of at least 10 characters that
+/// - An address is shown whole, or by a prefix of at least 20 characters that
 ///   ends where the text stops agreeing with the address on a character that
 ///   is not an ASCII letter or digit — an ellipsis, a space, the end of a
-///   line. A different address sharing the first 10 characters does not
+///   line. A different address sharing the first 20 characters does not
 ///   count.
 ///
 /// **What this cannot see.** Substrings prove a fact is on the screen, not
@@ -348,7 +348,7 @@ List<ReviewFinding> checkPayerReview({
 ///
 /// Each of the record's ZEC, rate and reference that it carries must be shown:
 /// the ZEC as `renderAmount` writes it, the rate as [rateFigure] writes it,
-/// the reference whole or by a prefix of at least 10 characters, under the
+/// the reference whole or by a prefix of at least 20 characters, under the
 /// same matching as [checkPayerReview]. A `shieldedZec` or `swap` record
 /// missing one must show [absentWords], the wallet's words for a figure the
 /// record does not carry; empty words are then a finding. A `cash` record
@@ -427,8 +427,9 @@ bool _showsNumber(String text, String number) {
   return false;
 }
 
-/// The shortest prefix of an address a screen may show in its place.
-const int _addressPrefixLength = 10;
+/// The shortest prefix of an address a screen may show in its place: ZIP 316
+/// requires at least the first 20 characters of a Unified Address.
+const int _addressPrefixLength = 20;
 
 /// [value] — an address or a reference — as a narrow screen may show it and
 /// these checks still count it as shown (§14.2): whole when it is at most two
@@ -441,7 +442,7 @@ String shortForm(String value) {
 }
 
 /// True when [address] occurs in [text] whole, or as a prefix of at least
-/// 10 characters that stops agreeing with it on a
+/// 20 characters that stops agreeing with it on a
 /// character that is not an ASCII letter or digit.
 ///
 /// A character is a Unicode scalar value (§2.3), counted the same way in

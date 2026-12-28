@@ -2,7 +2,9 @@
 //! compiled and run by tools/examples/run.sh. `tools/docs/blocks.py` fails
 //! when the document and this file drift.
 // docs:begin
-use splitz_core::{decode_bill, fiat_to_zatoshi, is_payable_address, render_uri, settle_bill};
+use splitz_core::{
+    bill_memo, decode_bill, fiat_to_zatoshi, is_payable_address, render_uri, settle_bill,
+};
 use splitz_core::{FiatPrice, RateRounding, Zip321Payment, DEFAULT_EXACT_LIMIT};
 
 fn main() -> splitz_core::Result<()> {
@@ -54,6 +56,7 @@ fn main() -> splitz_core::Result<()> {
                 minor_units: settlement.amount,
             }),
             label: Some(who.name.clone()),
+            memo: Some(bill_memo(&bill.id)), // ties the payment to the bill (§8.5)
             ..Default::default()
         });
     }
