@@ -40,44 +40,14 @@ flutter run --dart-define=SPLITZ_KEYS_HASH=<keys_hash>
 
 ## Make a release build
 
-It pays on mainnet and needs its servers named. Without `SPLITZ_BILL_RELAY`,
-bills travel only by scan.
+It pays with real money and needs your own servers. The top of
+`app/tool/release.sh` says how.
 
-```bash
-PROFILE=release tool/native.sh
-SPLITZ_RELAY=https://<mailbox> \
-SPLITZ_OHTTP_RELAY=https://<ohttp relay>/ \
-SPLITZ_KEYS_HASH=<keys_hash> \
-SPLITZ_BILL_RELAY=https://<bill relay> \
-  tool/release.sh apk        # or appbundle, ipa
-```
+## What is tested
 
-The symbols needed to read a stack trace from that build are written to
-`build/symbols/<target>`.
-
-## What the tests cover
-
-Every push runs `ci.sh` on GitHub: the bill protocol in Dart and Rust with
-shared vectors, a differential lane between the two implementations, the
-Kotlin, Dart and Node bindings, a check that every MUST in `SPEC.md` has a
-vector or a test, and the app's analysis and host tests against the native
-library and a local mailbox. A daily job checks the bill protocol's swap
-client (`splitz_host`; the app itself pays USDC through the paired wallet's
-swap) and the price sources against the live services; the swap request is sent as a dry
-run, so it moves nothing.
-
-Device tests (`app/integration_test/`) run on an Android emulator against a
-release build of the native library:
-
-- pairing with a wallet, confirming the code, settling two payees in one
-  request and recording the wallet's answer
-- a USD bill where you owe two people settled in one request
-- sharing a bill, joining it from another device and seeing entries arrive
-- a USDC debt paid by the connected wallet's swap; cash recorded by hand
-- the release library over Tor in a non-debug build
-- nothing left behind after a reset
-
-End to end with a real wallet, a development build of Vizor with zeconnect
-has paired with Splitz and paid from its own approval screen: on regtest, and
-on mainnet with small amounts, where one shielded transaction paid every
-creditor of a bill and a USDC debt was paid through the wallet's swap.
+- **Every push:** the bill protocol in Dart and Rust against each other, every
+  rule in its spec, and the app.
+- **On an Android emulator:** connecting a wallet, paying, sharing a bill, and
+  Tor.
+- **With real money, in small amounts:** a development build of Vizor paid
+  everyone on a bill in one shielded transaction, and a USDC debt by swap.
