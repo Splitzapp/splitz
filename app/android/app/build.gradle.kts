@@ -29,6 +29,19 @@ require(splitzNetwork in listOf("", "main", "test")) {
 }
 val testnetBuild = splitzNetwork == "test"
 
+// Flutter lets an APK hold every ABI, and dependencies bring libraries for all
+// of them. Android installs an APK on any ABI it has a library for, so the
+// ABIs this build has no Flutter engine for, or tool/native.sh built no
+// library for, are left out.
+val flutterAbis = mapOf(
+    "android-arm" to "armeabi-v7a",
+    "android-arm64" to "arm64-v8a",
+    "android-x64" to "x86_64",
+)
+val builtAbis = providers.gradleProperty("target-platform").orNull
+    ?.split(",")?.mapNotNull { flutterAbis[it.trim()] }.orEmpty()
+    .filter { file("src/main/jniLibs/$it/libsplitz_native.so").exists() }
+
 android {
     namespace = "app.splitz.splitz_app"
     compileSdk = flutter.compileSdkVersion
@@ -54,6 +67,14 @@ android {
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+    }
+
+    packaging {
+        jniLibs {
+            if (builtAbis.isNotEmpty()) {
+                excludes += (flutterAbis.values - builtAbis.toSet()).map { "lib/$it/**" }
+            }
+        }
     }
 
     signingConfigs {

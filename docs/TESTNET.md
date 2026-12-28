@@ -1,7 +1,8 @@
 # Try it on testnet
 
 Pay a shared bill from a separate wallet app, with test coins that have no
-value. You need an Android phone with Android 11 or later.
+value. You need an Android phone with Android 11 or later and a 64-bit ARM
+processor.
 
 Some screens say ZEC. On testnet that always means test coins (TAZ).
 
@@ -32,8 +33,8 @@ Two apps are used:
 
 1. Open **Splitz Testnet** and tap **Connect Zcash wallet**, then
    **zeconnect test wallet**.
-2. The wallet opens and asks "Connect Splitz to the test wallet?". Tap
-   **Approve**.
+2. The wallet opens, asks for your passcode if it is locked, and then asks
+   "Connect Splitz to the test wallet?". Tap **Approve**.
 3. Splitz comes back and shows "Post-quantum session" and "zeconnect test
    wallet connected". There is no code to type or scan.
 
