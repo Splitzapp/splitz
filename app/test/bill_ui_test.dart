@@ -303,7 +303,7 @@ void main() {
     final payment = lines[i].payment;
     expect(textOf(t, Key('confirmWho$i')), 'Ann → you: 5.00 USD');
     expect(find.byKey(Key('confirmFor$i')), findsNothing);
-    expect(textOf(t, Key('confirmTx$i')), '0.00359227 ZEC · tx ${txA.substring(0, 12)}…');
+    expect(textOf(t, Key('confirmTx$i')), '0.00359227 ZEC · tx ${txA.substring(0, 20)}…');
     // At the bill's rate: the card does not repeat it; the screen's "Rate:"
     // line shows it.
     expect(textOf(t, const Key('rate')), 'Rate: 1 ZEC = 1391.88 USD');
@@ -452,7 +452,7 @@ void main() {
           'Priced at 1 ZEC = 1200.00 USD, not the bill\'s rate.');
       expect(textOf(t, Key('confirmTx$c')), endsWith('…'));
       expect(textOf(t, Key('confirmTx$d')),
-          '0.00071846 ZEC · tx ${txD.substring(0, 12)}… · rate $notStatedWords');
+          '0.00071846 ZEC · tx ${txD.substring(0, 20)}… · rate $notStatedWords');
     },
   );
 

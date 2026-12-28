@@ -17,7 +17,7 @@ import 'package:splitz_host/splitz_host.dart' show displayText, shortForm;
 import '../src/bills/bill_book.dart';
 import '../src/bills/wallet_quote.dart';
 import '../src/connect/controller.dart';
-import '../src/settle_form.dart' show shortReference, zecText;
+import '../src/settle_form.dart' show zecText;
 import 'chrome.dart';
 import 'home.dart' show requestStatusSentence;
 import 'open_wallet.dart';
@@ -490,7 +490,7 @@ class _SettleScreenState extends State<SettleScreen> with BillActions {
                             '${switch (p.method) {
                               'cash' => ' in cash',
                               'swap' => ' by a swap${p.note == null ? '' : ' (${displayText(p.note!)})'}',
-                              _ => p.reference == null ? '' : ' (tx ${shortReference(p.reference!)})',
+                              _ => p.reference == null ? '' : ' (tx ${shortForm(p.reference!)})',
                             }}'
                             '${v.bill.confirmedPayments.contains(p.id) ? '' : ', unconfirmed'}',
                         titleKey: Key('payment$i'),
@@ -670,7 +670,7 @@ class _SettleScreenState extends State<SettleScreen> with BillActions {
           else
             Text(
               '${p.zatoshi == null ? 'ZEC $notStatedWords' : zecText(p.zatoshi!)}'
-              ' · tx ${p.reference == null ? notStatedWords : shortReference(p.reference!)}'
+              ' · tx ${p.reference == null ? notStatedWords : shortForm(p.reference!)}'
               '${p.paidAtRate == null ? ' · rate $notStatedWords' : ''}',
               key: Key('confirmTx$i'),
             ),
