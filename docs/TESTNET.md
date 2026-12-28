@@ -33,8 +33,8 @@ cannot be paid**, wait a few minutes, and tap **Review payment** again.
 
 **Good to know**
 
-- This is an unofficial Vizor wallet, not made by the Vizor team. Never enter
-  the recovery phrase of a real wallet.
+- The wallet is an unofficial Vizor wallet. Never enter the recovery phrase of
+  a real one.
 - "ZEC" on a screen means test coins.
 - The faucet is not ours. It sees your IP address and test address, and pays
   once every 24 hours.
