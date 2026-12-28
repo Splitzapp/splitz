@@ -9,15 +9,15 @@ all of them.
 { "description": "…", "count": 18, "cases": [ … ] }
 ```
 
-Every case has a `name`, its inputs, and exactly one of:
+Every case has a `name`, its inputs, and one of:
 
 - `"expect": <value>` — the implementation MUST produce this value;
 - `"error": "<code>"` — the implementation MUST refuse the input with this
   code from `SPEC.md` §12.
 
-A case that folds a log carries neither: the fold reports what it set aside
-rather than refusing the whole log (§10.3), so the codes appear inside
-`expect.setAside`.
+A log with entries the fold refuses still folds: it reports what it set aside
+(§10.3), so those codes appear inside `expect.setAside`. One `zip321.json` case
+states `expectLength` and `expectLastIndex`, because its URI is long.
 
 **Refusing for the wrong reason is a failure.** The distinction between "this
 bill is from a newer version" and "this bill is damaged" is the difference
@@ -51,7 +51,7 @@ Objects keyed by participant id are compared by content, not by key order.
 | `payload.json` | `payload` to decode, or `encode` | the contents, or the string |
 | `sealed.json` | `frame` | the version, nonce and body length |
 | `seal.json` | `entry`, or `billId` | the plaintext and nonce it seals under, or the channel |
-| `withholdings.json` | `plan`, `bill`, `payer`, `contested`, `payAnyway` | what a request carries, and what is held back |
+| `withholdings.json` | `plan`, `bill`, `payer`, `recordedBy` | what a request carries, and what is held back |
 | `writers.json` | `payout` or `payment` | accepted, or the code a host refuses to write it with |
 | `closing.json` | `log`, `actor`, `op` (`settle`, `expense`, `close`, `reopen`) | accepted, whether a reopening is written, or the code a host refuses with (§14.9) |
 | `delta.json` | `log`, `theyHave` | nothing missing, one square, or past the cap |
@@ -81,12 +81,12 @@ its source names.
 
 ## An external oracle
 
-`rust/tests/oracle.rs` checks this implementation against `librustzcash`'s
+`rust/splitz-core/tests/oracle.rs` checks this implementation against `librustzcash`'s
 `zip321` crate, stock from crates.io, two ways. It renders the same payment
-with both and compares byte for byte — 14 cases; the other 3 emit `fiat` or
-carry ten thousand payments, neither of which librustzcash can express. And it
-parses every URI the corpus states, checking the recipients and amounts come
-back unchanged: 17 from `zip321.json`, 25 from `obligations.json`.
+with both and compares byte for byte, except the cases that emit `fiat`, which
+librustzcash cannot express. And it parses every URI `zip321.json` and
+`obligations.json` state, checking the recipients and amounts come back
+unchanged.
 
 The rendering half uses this crate's own renderer rather than the corpus
 string. Comparing the corpus would leave a defect in the renderer invisible
@@ -113,8 +113,7 @@ no other case is.
 `allocation.json`'s `product_overflows` refuses with `allocation_overflow`, as
 §3 requires. It does not pin step 4 specifically: on a 64-bit runtime the
 wrapped product always leaves a leftover outside `0 ≤ leftover < n`, so step 6
-refuses the same input with the same code. Fifty-four overflowing inputs were
-probed and every one was caught by either guard. Removing step 4 turns nothing
+refuses the same input with the same code. Removing step 4 turns nothing
 red here. It is kept because it names the fault at the point it happens, and
 because a runtime that wraps differently may not be so obliging.
 

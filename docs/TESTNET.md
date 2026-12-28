@@ -11,14 +11,14 @@ Android 11 or later.
 2. **Make a wallet.** Open **zeconnect test**, tap **Get started** (tap again
    if nothing happens) and choose a passcode.
 3. **Get coins.** Tap **Receive your first ZEC**, **Receive TAZ**, **Copy
-   shielded address**. Paste it at <https://faucet.testnet.valargroup.dev/> and
+   address**. Paste it at <https://faucet.testnet.valargroup.dev/> and
    request coins. When they show on Home, wait 5 minutes more.
 4. **Connect.** Open **Splitz Testnet**, tap **Connect Zcash wallet**, then
    **zeconnect test wallet**, and tap **Approve** in the wallet. On Android 13
    and earlier both apps show a code instead: if it is the same, tap **The codes
    match** in both.
 5. **Make a bill.** In Splitz, tap **Start a bill**, fill it in and tap **Create
-   bill**. Tap **Add someone**, enter Bob and tap **Add**. When Splitz asks how
+   bill**. Tap the add-person icon, enter Bob and tap **Add**. When Splitz asks how
    Bob is paid, paste the same wallet address, so the coins come back to you, and
    tap **Save**.
 6. **Add an expense.** Tap **Add expense**, enter Dinner and 2, choose Bob under
@@ -29,8 +29,8 @@ Android 11 or later.
 
 The bill now says "You owe nothing on this bill."
 
-**"Insufficient balance"?** The coins need more time. Tap **Decline**, wait a few
-minutes, and tap **Review payment** again.
+**"Insufficient balance"?** The coins need more time. Wait a few minutes and tap **Try
+again**.
 
 **Note**
 
@@ -38,4 +38,4 @@ minutes, and tap **Review payment** again.
   a real one.
 - "ZEC" on a screen means test coins.
 - The faucet is not ours. It sees your IP address and test address, and pays
-  once every 24 hours.
+  each IP address once every 24 hours.

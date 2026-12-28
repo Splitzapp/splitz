@@ -13,7 +13,8 @@ library rendered is broadcast, mined, and the payee's balance read back.**
 Working, and observed running end to end:
 
 - `zebrad` in regtest, no peers, every upgrade through NU5 active at height 1.
-  `zebrad.toml.in` owns that list.
+  `zebrad.toml.in` owns that list. So this proves a payment into the Orchard
+  pool, not into Ironwood.
 - Blocks on demand through the `generate` RPC. The released image is built
   without the `internal-miner` feature, so `internal_miner = true` in the
   config does nothing; `generate` is what actually mines.

@@ -15,7 +15,7 @@ https://github.com/user-attachments/assets/1d1866e9-2de1-4517-a205-1997aeec91cf
 
 - Split expenses and invite people by QR code or a code they paste.
 - See who owes whom, in the fewest payments.
-- Pay everyone you owe in one shielded transaction.
+- Pay everyone you owe in ZEC in one shielded transaction.
 - Pay a USDC debt through a swap in your wallet, or settle in cash.
 - Bills are encrypted on your device and when they sync.
 
@@ -24,9 +24,10 @@ https://github.com/user-attachments/assets/1d1866e9-2de1-4517-a205-1997aeec91cf
 Splitz connects to your wallet over
 [zeconnect](https://github.com/zeconnect/zeconnect), a post-quantum encrypted
 session. Each payment request opens on the wallet's own approval screen. A
-payment counts once the person paid confirms it.
+payment counts once the person paid confirms it. For someone you added by
+hand, the bill's creator confirms.
 
-No released wallet supports zeconnect yet. You can try it with the
+No wallet for real money supports zeconnect yet. You can try it with the
 [test wallet](https://github.com/zeconnect/zeconnect-test-wallet).
 
 ## Note

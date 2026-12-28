@@ -76,7 +76,7 @@ transaction history, or a fee figure. None of these crosses zeconnect.
 
 **On screen.** Android sets `FLAG_SECURE` on the window (`MainActivity`)
 in profile and release builds: no screenshot, screen recording or recents
-thumbnail shows the app. A debug build, which pays on testnet, leaves it
+thumbnail shows the app. A debug build leaves it
 off so `adb screencap` and the emulator display show the screens. iOS
 covers the window while the scene is not active (`SceneDelegate`), so the
 app-switcher snapshot shows no bill, amount or address; iOS offers no way to
@@ -210,7 +210,9 @@ few seconds after leaving the screen, so `MainActivity` starts
 the wallet. The controller releases it once message 2 is at the mailbox or
 the pairing ends (`WalletHandoff.release`); the system stops it at its
 three-minute limit otherwise. Below Android 15 it is not started. Its
-notification, "Connecting to <wallet>", names no wallet on a locked screen.
+notification, "Connecting to <wallet>", names no wallet on a locked screen;
+the app asks for no notification permission, so from Android 13 the system
+lists the app as running instead.
 
 With a wallet whose registry entry takes §2.2 (`WalletEntry.takesTurns`;
 Vizor), the apps take turns in the foreground instead: the wallet stores
@@ -252,8 +254,7 @@ then an iOS hand-off compares codes.
 ZEC. `billCurrencyFrom` takes three ASCII letters, upper-cases them, and
 accepts only a code splitz_host's register (`currencyExponent`) gives an
 exponent; anything else is refused before an entry is written. The new-bill
-screen proposes the device locale's currency (`defaultCurrency`, from intl's
-CLDR data), and `USD` when the locale gives none the register knows.
+screen starts in `USD`.
 
 **Amounts.** A typed amount is read with `parseAmountIn` at the bill
 currency's exponent (`BillBook.addExpense`). No amount is a floating-point
@@ -293,14 +294,14 @@ currency is Coinbase's alone (INTEGRATING.md, rates).
 after the refresh that read it (`LivePrices.liveFor`). Older, `of` answers
 no price: it is not written as a new bill's rate, "Use the live price"
 refuses, and a rate on the bill is warned as having no live price to compare
-with, rather than compared with the figure it may have been taken from. The
-bills screen says the prices are out of date and offers "Refresh prices".
+with, rather than compared with the figure it may have been taken from.
 Ten minutes is this app's choice; SPEC §15.6 sets no age.
 
 **Price privacy.** Every refresh makes exactly these two requests, whatever
 currencies the device's bills use, so the requests do not reveal a bill's
-currency. A refresh runs at launch (`start` in `main.dart`) and when the
-person taps "Refresh prices". Creating, pricing and settling a bill make no
+currency. A refresh runs at launch (`start` in `main.dart`), when the home
+screen shows and the snapshot is past its age, and when the person taps the
+prices line. Creating, pricing and settling a bill make no
 request; each reads the snapshot. A failed refresh leaves the currencies it
 could not read unpriced and shows the failure.
 
@@ -427,7 +428,7 @@ A settle-up in ZEC is paid only from a paired wallet: Splitz offers no
 other way to pay one, and records a ZEC payment of its own payer only from
 the wallet's answer (§6). While no wallet is paired, the settle screen lists
 each output of the settle-up as a row "You → <name>" with nothing to tap,
-and its button reads "Connect a wallet to settle up": it starts pairing
+and its button reads "Connect Zcash wallet": it starts pairing
 (`ConnectController.startPairing`) and returns to home, where the offer is
 shown. Nothing is written to the bill.
 
@@ -865,7 +866,7 @@ added by hand is not looked up: this device's wallet is not theirs.
 ## 9. USDC and cash
 
 **Payouts (SPEC §9.1).** Somebody added by hand is paid in one of three
-ways, picked on the new-bill form and on the bill (`PayoutPicker`,
+ways, picked on the bill (`PayoutPicker`,
 `askPayout`): a Unified Address with an Orchard receiver (`zec`, also
 written as `payTo`),
 USDC on a chain (`swap`, asset `USDC`), or `cash`. `BillBook.setPayout`
@@ -906,7 +907,7 @@ unpayable notice; the request carries everybody paid in ZEC (§4).
 provider: no quote, no deposit address, no status. A "You → Bob" row
 reading "In USDC on Base, by a swap from ZEC" opens `SwapSheet`. With no
 wallet paired, the sheet says paying in USDC needs a connected wallet that
-swaps and offers "Connect a wallet", which starts pairing and returns to
+swaps and offers "Connect Zcash wallet", which starts pairing and returns to
 home; the settle screen's foot offers the same while anything is owed in
 ZEC or USDC (§4.2). With a paired wallet that did not declare `swaps`
 (`ConnectController.takesSwaps`) the sheet says Bob can be asked to be paid
@@ -1001,7 +1002,7 @@ Overrides:
   transaction with the shielded payees.
 
 The payee's confirmation of a `swap` record shows the provider's reference
-as "Swap reference", says it is not a Zcash transaction, and offers no
+as "Swap <reference>, not a Zcash transaction", and offers no
 wallet lookup (SPEC §15.7). `test/swap_wallet_test.dart` holds it to
 `checkPayeeReview`.
 

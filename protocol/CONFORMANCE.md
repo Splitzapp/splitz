@@ -95,8 +95,8 @@ Amounts are integer minor units throughout. Instants are canonical (§9.3).
 ## Lanes CI does not run
 
 The repository's `.github/workflows/ci.yml` runs the lanes of its `ci.sh`:
-twelve protocol jobs and the app. Nine lanes in the tree are not among them, because each needs a toolchain, a device or a daemon no hosted
-runner carries by default. They pass on a developer machine and nothing
+twelve protocol jobs and the app. Eleven lanes in the tree are not among them;
+each needs what the table says. They pass on a developer machine and nothing
 re-checks them, so a change that breaks one is found by hand or not at all:
 
 | lane | what it needs |
@@ -107,6 +107,8 @@ re-checks them, so a change that breaks one is found by hand or not at all:
 | `tools/ffi/aar-device.sh` | the same, plus a booted emulator or a device |
 | `tools/ffi/flutter.sh` | the Flutter SDK |
 | `tools/regtest/run.sh` | Docker, and a chain it brings up |
+| `relay-worker-store` in `ci.sh` | Node with `node:sqlite` |
+| `tools/relay/cloudflare/test.sh` | the same, and wrangler |
 | `tools/package/ios.sh` | Xcode and the four Apple targets |
 | `tools/package/android.sh` | the Android NDK; Gradle and the SDK for the AAR |
 | `tools/package/npm.sh` | node and npm; it builds one platform, its own |

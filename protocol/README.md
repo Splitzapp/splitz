@@ -61,8 +61,10 @@ The Dart and Rust implementations are written separately and held to the same
 answers on generated inputs (`tools/differential`). The test cases come from a
 third implementation written only from the spec. Further checks: the spec's
 figures against the code (`tools/spec`), outside readers (`tools/oracle`), a
-whole bill from Kotlin, Swift, Dart and JavaScript (`tools/ffi`), and real
-money on a local chain (`tools/regtest/run.sh prove`, with Docker).
+whole bill from Kotlin, Swift, Dart and JavaScript (`tools/ffi`), and a
+real transaction on a local chain (`tools/regtest/run.sh prove`, with Docker).
+One author wrote all three, so they guard against mistakes in code more than
+against a misreading of the spec.
 
 ## Conformance
 

@@ -33,9 +33,9 @@ Intents provider. Bill sharing and sync (APP §10) are covered in §6 G10.
 | Pairing secrets (`psk`, `skA`, offer) | memory only during pairing (`AppPairing.create` in `ConnectController.startPairing`, `controller.dart`) | confidentiality until consumed or expired (300 s) |
 | Identity seed (Ed25519) and bill storage key | `KeychainSecrets`, `app/lib/src/bills/keychain_secrets.dart` | confidentiality |
 | Wallet spending authority | the wallet only; the app holds no spending or viewing key (APP §1 "Never holds") | the app can only ask; the wallet approves |
-| Gateway private key (X-Wing seed) | `/opt/zeconnect/var/gateway.seed`, mode 0600 (`zeconnect/mailbox/src/bin/zeconnect-mailbox.rs`; unit `zeconnect-mailbox.service`) | confidentiality (no forward secrecy, CONNECT §8) |
+| Gateway private key (X-Wing seed) | `/opt/zeconnect/var/mailbox/gateway.seed`, mode 0600 (`zeconnect/mailbox/src/bin/zeconnect-mailbox.rs`; unit `zeconnect-mailbox.service`) | confidentiality (no forward secrecy, CONNECT §8) |
 | TLS key and Cloudflare DNS token | `/opt/zeconnect/var/tls/`, `/opt/zeconnect/cloudflare.token` (`install.sh`, `zeconnect-cert.service`) | confidentiality |
-| Availability | mailbox frames in RAM (`zeconnect/mailbox/src/lib.rs`) | delivery within retention R |
+| Availability | mailbox frames, in a file sealed under a key on the same host (`zeconnect/mailbox/src/lib.rs`) | delivery within retention R |
 
 ## 2. Actors and trust boundaries
 
@@ -57,7 +57,7 @@ Intents provider. Bill sharing and sync (APP §10) are covered in §6 G10.
  device A                                   operator X            operator Y (must differ; [deployment]: same person today)
 +---------------------+   Tor (Arti)    +-------------------+   https   +-------------------------------+
 | Splitz app          |================>| OHTTP relay :8443 |---------->| tls-front :8443 -> gateway +  |
-|  zeconnect core     |  OHTTP-sealed   | (sees exit IP,    |  webpki   |  mailbox (RAM frames, ids,    |
+|  zeconnect core     |  OHTTP-sealed   | (sees exit IP,    |  webpki   |  mailbox (sealed frames, ids, |
 |  Keychain/Keystore  |  5303 B req     |  timing, size)    |           |  timing; no client address)   |
 +---------------------+                 +-------------------+           +-------------------------------+
    |  offer: QR / explicit intent / Universal Link (trusted channel, CONNECT §8)         ^
@@ -78,9 +78,9 @@ Boundaries: (B1) offer channel A→W; (B2) device ↔ relay over Tor+TLS;
 | # | Assumption | Source |
 |---|---|---|
 | A1 | The offer channel (camera, OS intent, Universal Link) is confidential until W reads it | CONNECT §2.1, §8; ProVerif models it as private channel `oob` (`zeconnect/model/connect.pv`) |
-| A2 | X-Wing (X25519 + ML-KEM-768) is IND-CCA; its proof is a preprint | CONNECT §1, §8 |
+| A2 | X-Wing (X25519 + ML-KEM-768) is IND-CCA; its proof is published, the draft is not a standard | CONNECT §1, §8 |
 | A3 | The relay and the gateway are run by different, non-colluding parties | CONNECT §3 ("operated by a party other than the directory's"), §3.1; relay header `zeconnect-ohttp-relay.rs`. **Does not hold today** [deployment] |
-| A4 | The person compares the 6-digit confirmation code before the session is stored | CONNECT §4.4 (MAY); app stores only on `ConnectController.confirmCodes`, `controller.dart` |
+| A4 | The person compares the 6-digit confirmation code before the session is stored; pairing with a wallet on the same device may instead be confirmed by the wallet's return to the app, which is bound to the session | CONNECT §4.4 (MUST), §2.2; the app stores the session on `ConnectController.confirmCodes` or on that return (`takeReturn`), `controller.dart` |
 | A5 | The wallet pays exactly the request's outputs and reports in-doubt sends as status 3 | CONNECT §6.2 rule 9, §6.3 |
 | A6 | Release builds use Tor for every request and have no direct path | `chooseHttpRoute`, `app/lib/main.dart`; `app/lib/src/tor_route.dart`; APP §2 |
 | A7 | Release builds refuse a dev-relay or debug native library | `requireReleaseLibrary`, `app/lib/main.dart` |
@@ -96,7 +96,7 @@ Boundaries: (B1) offer channel A→W; (B2) device ↔ relay over Tor+TLS;
 |---|---|---|
 | S: attacker who sees the QR pairs in W's place | one-time offer, A accepts one message 1 (CONNECT §2); 300 s TTL (`startPairing`, `controller.dart`; CONNECT §2); confirmation code (CONNECT §4.4, §4.5); session stored only after confirm (`confirmCodes`, `controller.dart`) | relies on the person comparing codes; code is 6 digits (CONNECT §4.4) |
 | S: app installed under the wallet's Android id receives the offer | explicit intent with `setPackage`, registry not learned from device (CONNECT §2.1; `wallet_handoff.dart`); the offer is handed only to a package signed with a certificate whose SHA-256 the registry entry lists (`MainActivity.kt` `signedWithOneOf`), and no button is shown for an entry that lists none | Vizor's released signing-certificate digest is not in the registry yet, so Android shows no "Open in Vizor" and pairing uses the QR code |
-| S: another app sends W a `zeconnect.action.PAIR` intent | W treats the extra as untrusted (CONNECT §2.1) | the sender learns W's WalletHello before confirmation (CONNECT §2.1, §8) |
+| S: another app sends W a `zeconnect.action.PAIR` intent | W treats the extra as untrusted (CONNECT §2.1) and shows the package Android says it came from (§2.2) | the sender learns W's WalletHello before confirmation (CONNECT §2.1, §8); it can use Splitz's name in its own offer, and a second offer ends the pairing in progress (§2.2) |
 | T: tamper with handshake frames | AEAD with transcript `h` as AD; commit check of `pkA` (CONNECT §4.1-§4.3); proven: `inj-event(WAccepted) ==> inj-event(AAccepted)` and msg-1 authentication (`model/connect.pv`, `model/run.sh`) | proof assumes A1 and abstract IND-CCA KEM (`connect.pv`) |
 | I: offer leaks after pairing | `skA` deleted after message 1, `skE` after message 2 (CONNECT §4.2, §4.3); forward secrecy queried in phase 1 with `psk, skA` leaked (`connect.pv`, `run.sh`) | before pairing completes, offer holder can pair (CONNECT §2) |
 | I: offer in a browser on iOS | offer in URL fragment, never sent to a server (CONNECT §2.1); `universalLinksOnly` (`ios/Runner/AppDelegate.swift`) | iOS button disabled until the wallet claims the link (`wallet_handoff.dart`, `iosLinkConfirmed: false`) |
@@ -136,8 +136,8 @@ Boundaries: (B1) offer channel A→W; (B2) device ↔ relay over Tor+TLS;
 | R: operator denies holding data | none needed: holds only sealed frames, "no logs and no client addresses" (`mailbox/src/lib.rs`) | systemd journal still receives startup lines (`zeconnect-mailbox.rs`) |
 | I: operator reads frames | frames are AEAD output (CONNECT §3) | timing of PUT/GET/DELETE visible (CONNECT §8) |
 | D: storage flood | `--max-frames` cap, 503 when full; the deploy kit holds 1 000 000 frames (`zeconnect-mailbox.service`); retention R = 14 days (`lib.rs`); receivers poll every id they can open at start and every 30 minutes, so lost frames do not hide later ones (CONNECT §5.2) | no PUT credential and no proof of work: clients that send enough PUTs block all parties until frames pass R (CONNECT §8) |
-| D: restart loses frames | the deploy kit seals the store file under the key in `store.key` (`--store-key-file`, `Store::open_file`, `lib.rs`) and loads it at start, so frames held at a restart are held again until R (`tests/store.rs` `a_kept_key_holds_frames_across_a_restart`; `deploy/test.sh` restarts the unit and reads the journal); a lost request stays pending, recovered by RequestStatusQuery (CONNECT §3) | G5: the deployed servers predate this |
-| E: service compromise reaches secrets | systemd hardening: `NoNewPrivileges`, `ProtectSystem=strict`, `MemoryDenyWriteExecute`; one user per unit: `zeconnect-mailbox` owns `var/mailbox` (0700), `zeconnect-cert` owns `var/lego` and the Cloudflare token (0600), `zeconnect-front` reads `var/tls` by group, the relay runs as a dynamic user with `var` inaccessible (units in `mailbox/deploy/units/`, `install.sh`) | G7: root on the host reads all three secrets; the deployed servers predate the split |
+| D: restart loses frames | the deploy kit seals the store file under the key in `store.key` (`--store-key-file`, `Store::open_file`, `lib.rs`) and loads it at start, so frames held at a restart are held again until R (`tests/store.rs` `a_kept_key_holds_frames_across_a_restart`; `deploy/test.sh` restarts the unit and reads the journal); a lost request stays pending, recovered by RequestStatusQuery (CONNECT §3) | see G5 |
+| E: service compromise reaches secrets | systemd hardening: `NoNewPrivileges`, `ProtectSystem=strict`, `MemoryDenyWriteExecute`; one user per unit: `zeconnect-mailbox` owns `var/mailbox` (0700), `zeconnect-cert` owns `var/lego` and the Cloudflare token (0600), `zeconnect-front` reads `var/tls` by group, the relay runs as a dynamic user with `var` inaccessible (units in `mailbox/deploy/units/`, `install.sh`) | G7: root on the host reads all three secrets |
 | E: co-hosted services | install touches nothing else on the host (`install.sh` header) | servers also run unrelated production nginx [deployment]; a compromise there is outside these units' sandboxes only to the extent systemd isolates them — not assessed |
 
 ### 4.5 App on device
@@ -146,9 +146,9 @@ Boundaries: (B1) offer channel A→W; (B2) device ↔ relay over Tor+TLS;
 |---|---|---|
 | I: device thief reads bills | bills sealed with XChaCha20-Poly1305, key in keychain (`sealed_storage.dart`); iOS `first_unlock_this_device` (`keychain_secrets.dart`) | after first unlock the keychain item is readable by the app process; no app-level PIN found |
 | I: a reinstall reuses the last install's identity | keychain items cleared on a start that finds the support directory empty (`clearKeychainLeftBehind`, `left_behind.dart`; APP §1) | an install that holds any file keeps its items |
-| I: backups copy secrets | Android `allowBackup="false"` and extraction rules (`AndroidManifest.xml:11-13`); iOS Tor and bills dirs excluded (`backup_exclusion.dart`, `billsDir` in `main.dart`; `AppDelegate.swift:69-73`); keychain this-device-only | Bill file names (bill ids, txids, swap references) are not sealed and stay readable to anyone with the app's files on the device; a refused iOS exclusion leaves them in that start's backup |
-| I: screen capture | Android `FLAG_SECURE` in profile and release builds (`MainActivity.kt:29-31`); iOS covers window when inactive (APP §1) | iOS cannot refuse a foreground screenshot (APP §1) |
-| I: clipboard keeps a copied code or address | copied only on the person's tap, through `copySensitive` (`app/lib/src/sensitive_clipboard.dart`): Android marks the clip `EXTRA_IS_SENSITIVE`; iOS copies local-only (no Universal Clipboard) and expires it after 300 s | Android has no expiry, so the clip stays until replaced; a keyboard that keeps its own clipboard history may ignore the sensitive flag; an invite code is the bill's key |
+| I: backups copy secrets | Android `allowBackup="false"` and extraction rules (`AndroidManifest.xml`); iOS Tor and bills dirs excluded (`backup_exclusion.dart`, `billsDir` in `main.dart`; `AppDelegate.swift`); keychain this-device-only | Bill file names (bill ids, txids, swap references) are not sealed and stay readable to anyone with the app's files on the device; a refused iOS exclusion leaves them in that start's backup |
+| I: screen capture | Android `FLAG_SECURE` in profile and release builds (`MainActivity.kt`); iOS covers window when inactive (APP §1) | iOS cannot refuse a foreground screenshot (APP §1) |
+| I: clipboard keeps a copied code or address | copied only on the person's tap, through `copySensitive` (`app/lib/src/sensitive_clipboard.dart`): Android marks the clip `EXTRA_IS_SENSITIVE`; iOS copies local-only (no Universal Clipboard) and expires it after 300 s | the app sets no expiry on Android, so the clip can stay until replaced; a keyboard that keeps its own clipboard history may ignore the sensitive flag; an invite code is the bill's key |
 | I: keyboard learns codes and addresses | invite and answer codes, addresses, txids and the refund address are typed with keyboard learning, autocorrect and suggestions off (`enableIMEPersonalizedLearning: false`) | a keyboard that ignores the flag |
 | I: timing of bill sealing and signing | XChaCha20-Poly1305 and Ed25519 from package:cryptography 2.9.0, whose default off the web is its pure-Dart implementation (`browser_cryptography_when_not_browser.dart:64`); its Ed25519 computes with `BigInt` (`ed25519_impl.dart`) | not constant time; exploiting it needs a local timing oracle, none shown |
 | I: session keys in Secure Enclave | not used; session bytes in Keychain/Keystore (`controller.dart`) — X25519 cannot live in the Secure Enclave, which holds P-256 keys only | a process-level compromise reads session state |
@@ -161,8 +161,8 @@ Boundaries: (B1) offer channel A→W; (B2) device ↔ relay over Tor+TLS;
 |---|---|---|
 | T: wrong chain or asset delivered | asset+chain matched together, exactly one (SWAP §2 rule 3); chains listed exactly once (APP §9) | USDC address shape unchecked by the app (APP §9) |
 | R: swap recorded as paid on ZEC leg only | confirmed by recipient (SWAP §2 result; APP §9) | deposit address, provider, reference are the wallet's word (CONNECT §8) |
-| I: deposit public | person told on screen (APP §9 step 3; SWAP §2 rule 6) | see §6 G6 |
-| D: provider down / quote expires | refund to the person's shielded address (APP §9 step 1) | refund depends on the provider |
+| I: deposit public | person told on screen (APP §9 step 1; SWAP §2 rule 6) | see §6 G6 |
+| D: provider down / quote expires | refund to an address of the wallet's own account (SWAP §2 rule 5) | refund depends on the provider |
 
 ## 5. LINDDUN
 
@@ -181,7 +181,7 @@ Boundaries: (B1) offer channel A→W; (B2) device ↔ relay over Tor+TLS;
 | Disclosure: request ids across sessions | wallet answers from this session's record (CONNECT §6.4) | a wallet using a shared record leaks to a second app (CONNECT §8) |
 | Disclosure: price fetches | over Tor (APP §2) | price sources see a Tor exit fetching ZEC rates; not assessed further |
 | Unawareness | deposit publicity shown before send (APP §9); confirmation and request codes (CONNECT §4.4, §6.2.1) | request code is 20 bits, compared by a person (CONNECT §8) |
-| Non-compliance | none found | no data-retention statement for operators beyond R = 14 days (`mailbox/src/lib.rs`); no privacy policy found in tree |
+| Non-compliance | none found | `docs/PRIVACY.md` states what is kept and for how long: 14 days at the mailbox, 180 at the bill relay |
 
 ## 6. Known gaps and residual risks
 
@@ -194,36 +194,39 @@ Boundaries: (B1) offer channel A→W; (B2) device ↔ relay over Tor+TLS;
   remain hidden by Tor; wallet IPs depend on the wallet.
   Planned: independent operators for the relay and for mailboxes. Each
   offer names its own `relay` and `ohttp_relay` (CONNECT §2), so this
-  needs deployment and app configuration, not a protocol change.
+  needs deployment and app configuration, not a protocol change. One relay
+  that carries both the app and the wallet can still link their addresses, so
+  the wallet needs a relay of its own (CONNECT §8).
 - **G2 Pairing authentication.** CONNECT §4.5 says authentication reduces to
   X-Wing and the secrecy of the offer channel, with no classical-only
   signature. The offer channel itself is non-cryptographic (camera, OS
   intent, Universal Link); the iOS link's binding to the wallet rests on
   the AASA file served over WebPKI TLS (CONNECT §2.1), which is classical.
-- **G3 CONNECT §8, in full:** msg-1 frames distinguishable; directory sees
-  timing; relay sees addresses; gateway key has no forward secrecy; direct
-  key fetch shows address (the app fetches over Tor, `main.dart`,
-  `mailbox.dart`); offer channel trusted and Android id unauthenticated;
-  intent sender learns WalletHello; X-Wing is a draft with a preprint
-  proof; status answers are the wallet's word; lost RekeyAccept recovered
+- **G3 CONNECT §8, the main points:** msg-1 frames distinguishable; directory sees
+  timing, and can group the ids of one poll; relay sees addresses, and the
+  relay the app names sees the wallet's; gateway key has no forward secrecy;
+  saved session state opens the current epoch; an app's name is its own
+  claim; offer channel trusted and Android id unauthenticated;
+  intent sender learns WalletHello; X-Wing is a draft; status answers are the wallet's word; lost RekeyAccept recovered
   only at re-send; 20-bit request code; public swap deposit and payout;
   no memos in TxStatus; TxStatus discloses any txid's presence; shared
-  request records leak; no PUT credential, a bounded frame store, slow-body
-  worker hold.
-- **G4 What ProVerif does not cover** (`model/connect.pv`,
-  `model/ohttp.pv`): OHTTP is modelled separately in `ohttp.pv`
+  request records leak; no PUT credential, a bounded frame store.
+- **G4 What ProVerif does not cover.** `model/run.sh` runs five models:
+  `connect.pv`, `handoff.pv` (the same-device pairing), `ohttp.pv`,
+  `relay.pv` (what operators can link) and `move.pv` (a design study). Not
+  covered: OHTTP is modelled separately in `ohttp.pv`
   (request and answer secrecy against the relay and network, injective
-  agreement on the answer, three controls in `model/run.sh`), but not its
-  unlinkability between clients, which rests on relay/gateway
-  non-collusion and is not a trace property; padding and the unprotected
+  agreement on the answer); padding and the unprotected
   error answers; mailbox ids and timing; of the confirmation code, the
   6-digit truncation and the commitment's part in keeping either side
   from choosing its nonce after seeing the other's (the model shows only
   that equal whole codes mean one root, with the offer seen or not, and a
   control that a code without `pkA` and `pkE` loses this); Revoke (§5.4)
-  beyond one sent by the accepter; SwapPayment (SWAP §2); TxStatus
+  beyond one sent by the accepter; SwapPayment (SWAP §2); withdrawing a
+  request and the wallet's pairing confirmation (CONNECT §6.7); the access
+  messages (ACCESS); TxStatus
   beyond the shared query shape; out-of-order delivery and `MAX_SKIP`;
-  multiple sessions per wallet; the same-device handoff; X-Wing's hybrid
+  multiple sessions per wallet; X-Wing's hybrid
   structure (one abstract IND-CCA KEM, `connect.pv`); privacy properties
   (no equivalence queries found). The accept copy is sent unconditionally,
   a superset of §5.3 (`connect.pv`).
@@ -234,7 +237,7 @@ Boundaries: (B1) offer channel A→W; (B2) device ↔ relay over Tor+TLS;
   `store.key` and the store file learns what the running mailbox holds:
   sealed frames, ids and PUT times.
 - **G6 USDC deposit publicity** (APP §9; SWAP §2,
-  §8): the ZEC deposit address is transparent; amount and timing are public
+  §3): the ZEC deposit address is transparent; amount and timing are public
   and linkable to the payout. The provider also learns the recipient and
   the payer's refund address.
 - **G7 Service identity on servers** [deployment]: each unit runs as its
@@ -247,7 +250,7 @@ Boundaries: (B1) offer channel A→W; (B2) device ↔ relay over Tor+TLS;
   certificates for them.
 - **G8 Engineering controls:** `zeconnect/ci.sh` runs tests (the wallet
   package's on macOS), the
-  Rust/Python differential, both ProVerif models, cargo-deny, cargo-audit,
+  Rust/Python differential, the ProVerif models, cargo-deny, cargo-audit,
   cargo-vet, a fuzz pass per target, and a secret-independence check of
   the built binary under Valgrind (`zeconnect/ct/`, aarch64/NEON only; the
   x86_64 AVX2 path is not checked; reports allowed only at matrix-A
@@ -259,7 +262,10 @@ Boundaries: (B1) offer channel A→W; (B2) device ↔ relay over Tor+TLS;
   cargo-vet lists most crates as exemptions. Each repository's
   `.github/workflows/ci.yml` runs its `ci.sh` lanes on every push to main:
   zeconnect's with 60 s per fuzz target, and weekly 600 s per target plus
-  cargo-mutants; splitz's protocol lanes and the app's host tests. The deployed
+  cargo-mutants; splitz's protocol lanes and the app's host tests. The checks of the app's own
+  Rust library, Tor included (`app/tool/supply.sh`: cargo-deny, cargo-audit,
+  cargo-vet), are run by hand, and nothing checks the Dart packages for
+  advisories. The deployed
   servers run zeconnect `3f68837` [deployment].
 - **G9 Storage flood** (CONNECT §3, §8): the relay's front holds each
   client address to 256 KiB/s of upload and the store holds 1 000 000
@@ -273,7 +279,7 @@ Boundaries: (B1) offer channel A→W; (B2) device ↔ relay over Tor+TLS;
 - **G10 Bill relay** (APP §10, SPEC §15.5): a relay sees, per channel
   (SHA-256 of the bill id), blob sizes and when each is read and written;
   it never sees the id, and every blob is sealed under the bill key
-  (§11.3). The fixed 30 s schedule hides which bill is open, not that the
+  (§11.3). It deletes a channel nobody writes to for 180 days. The fixed 30 s schedule hides which bill is open, not that the
   app is running. Sync goes over `route`, so over Tor in release. A shared
   code is a bearer credential with no revocation (§11.1); anyone who saw it
   reads and writes the bill for good. The relay is a Cloudflare Worker
@@ -300,10 +306,13 @@ Boundaries: (B1) offer channel A→W; (B2) device ↔ relay over Tor+TLS;
   debt the payment covers, the amount, and whom to ask (APP §4,
   `BillView.reroutedWords`; SPEC §14.2). Nothing refuses it: honest netting
   gives the same plan.
+- **G12 A lost phone.** The app has no backup: its identity and any bill not
+  shared are lost with it. A shared bill is still on the other phones and,
+  while it is kept, on the relay.
 
 ## 7. Open questions for the auditor
 
-1. Is the confirmation code (6 digits, MAY in CONNECT §4.4) sufficient as
+1. Is the confirmation code (6 digits, CONNECT §4.4) sufficient as
    the only defence against a seen QR, given the app stores the session
    only after confirm (`controller.dart`) but the wallet's
    behaviour is outside this tree?

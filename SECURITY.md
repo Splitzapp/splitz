@@ -28,7 +28,7 @@ Wallets and the swap provider are separate projects.
 
 - The code has not had an external audit. Do not use it with money you
   cannot afford to lose.
-- Only `main` is supported; there are no releases.
+- Only `main` is supported. The testnet app is for trying it with test coins.
 - Known gaps and residual risks are listed in
   [docs/THREAT-MODEL.md](docs/THREAT-MODEL.md) §6. A report is still
   welcome when it shows a path that section does not cover.

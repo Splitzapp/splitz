@@ -8,7 +8,7 @@ See `../SPEC.md`, `../INTEGRATING.md` and the conformance vectors in
 
 ## Conformance
 
-The corpus lives at the repository root, one level above this package, so a
+The corpus lives in `protocol/vectors`, one level above this package, so a
 published package cannot carry it — and this package does not ship `test/`
 either, because a suite with no corpus to run asserts nothing and the runner
 reports it as a pass with skips.
