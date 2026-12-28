@@ -12,7 +12,7 @@ later (64-bit ARM).
    nothing happens) and choose a passcode.
 3. **Get coins.** Tap **Receive your first ZEC**, **Receive TAZ**, **Copy
    shielded address**. Paste it at <https://faucet.testnet.valargroup.dev/> and
-   request coins. When they show on Home, wait about 10 minutes more.
+   request coins. When they show on Home, wait 5 minutes more.
 4. **Connect.** Open **Splitz Testnet**, tap **Connect Zcash wallet**, then
    **zeconnect test wallet**, and tap **Approve** in the wallet. On Android 13
    and earlier both apps show a code instead: if it is the same, tap **The codes
