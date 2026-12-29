@@ -1331,493 +1331,330 @@ could take.
 
 ## 10. The log
 
-A bill is materialised from an append-only log. **Entries are never modified.**
-Correcting an expense appends an `amendEntry` naming the one it replaces;
-removing it appends a `voidEntry`. There is no state to conflict, only facts to
-union.
+A bill is built from an append-only log. **Entries are never modified.** To
+correct an expense, append an `amendEntry` that names it. To remove it, append
+a `voidEntry`.
 
 ### 10.1 Entries
 
 `createBill`, `joinBill`, `addExpense`, `amendEntry`, `voidEntry`,
 `recordPayment`, `confirmPayment`, `setRate`, `closeBill`.
 
-Each carries `id`, `author`, `kind`, `at`, and only the payload its kind uses.
-An unrecognised kind is refused with `bill_unknown_entry_kind`.
+Each entry carries `id`, `author`, `kind`, `at`, and only the payload its kind
+uses. An unrecognised kind is refused with `bill_unknown_entry_kind`.
 
-**An entry MUST carry the payload its kind uses and no other.** One carrying
-more than one of `rate`, `expense`, `payment`, `confirmation` and `close` is refused
-with `bill_ambiguous_entry`, because the currency fallback of §9.1 and the fold
-of §10.3 would otherwise read different ones.
+**An entry MUST carry the payload its kind uses and no other.**
 
-One carrying none is refused with `bill_missing_entry_payload`, and MUST be
-refused before it reaches a log: `joinBill` needs `participant`, `addExpense`
-`expense`, `recordPayment` `payment`, `confirmPayment` `confirmation`, `setRate`
-`rate`, `closeBill` `close`, and `voidEntry` and `amendEntry` a `targetId`.
+- An entry with more than one of `rate`, `expense`, `payment`, `confirmation`
+  and `close` is refused with `bill_ambiguous_entry`.
+- An entry without its payload is refused with `bill_missing_entry_payload`,
+  and MUST be refused before it reaches a log: §10.2 would prefer it to the
+  genuine entry. `joinBill` needs `participant`, `addExpense` `expense`,
+  `recordPayment` `payment`, `confirmPayment` `confirmation`, `setRate` `rate`,
+  `closeBill` `close`, and `voidEntry` and `amendEntry` a `targetId`.
 
-**Admitting one is not a harmless no-op.** Removing a member makes an entry's
-canonical encoding sort *higher* than the same entry with it, so a stripped
-copy that reached §10.2 under the same id would replace the genuine one. §9.5
-refuses such a copy too, because its id no longer matches its content; this
-rule refuses it first, and says what is missing.
+**An entry's `v`, when present, MUST be an integer from 1 to 2^63 − 1**, or the
+entry is refused with `bill_type_error`.
 
-**An entry's `v`, when present, MUST be an integer from 1 to 2^63 − 1**,
-refused with `bill_type_error`. §9.5 leaves `v` out of the id, so a copy carrying any
-value keeps the honest entry's id, and one whose `v` is not an integer would
-reach the canonical encoding that §10.2's merge and order compare — which
-refuses it — and take every batch it travels in down with it.
+**An entry MUST fit a sealed update**: its canonical bytes and §11.3's padding
+marker are at most 32768. This is checked after §2.2's numbers and refused with
+`sealed_too_large`.
 
-**An entry MUST fit a sealed update**, checked after §2.2's numbers and
-refused with `sealed_too_large`: its canonical bytes and §11.3's padding
-marker are at most 32768. An entry over it can reach a device only through a
-scanned payload or an older frame, and never leaves it again, so a device that
-counted it would hold a bill nobody it syncs with can.
-
-**The payload MUST be an object, and every id inside it MUST be a string**,
-refused with `bill_type_error`. §10.1 is the only gate between a peer's JSON
-and every pass that follows, and those passes index the payload without
-re-checking it: a scalar `participant`, `payment` or `confirmation` admitted
-here reaches the fold's authorisation pass, which reads the target's payload to
-decide who may withdraw the entry. That pass fails before the withdrawal is
-considered, so the entry cannot be taken off the bill by anybody — not its
-author, not the creator — and the bill is unopenable on every device that
-holds it.
-
-This is why the check belongs at ingress rather than at the point of use. A
-later pass that refuses cleanly still leaves §10.3's "set aside and report"
-unsatisfiable, because the entry is already in the union on every device.
+**The payload MUST be an object, and every id inside it MUST be a string**, or
+the entry is refused with `bill_type_error`. Later passes do not check this
+again.
 
 **An id list MUST hold only strings.** `among`, `sharedBy` and the keys of
-`amounts`, `basisPoints` and `shareCounts` name participants, and a reader that
-drops a member it cannot read reassigns that participant's share to the others:
-three people splitting 9000 become two paying 4500 each, with nothing refused
-and nothing set aside.
+`amounts`, `basisPoints` and `shareCounts` name participants. Never drop a
+member you cannot read: that moves the person's share to the others.
 
 **Every order this specification defines MUST be total.** Where a comparison
-leaves two rows equal, the tie is broken by their canonical encoding (§9.3),
-which distinguishes any two rows that differ at all. A comparator returning
-"equal" for rows that are not equal leaves the order to the host's sort, and a
-sort that is stable in one language and not in another then produces different
-output from one input — including, where the rows are entries, a different bill
-document and so a different digest.
+leaves two rows equal, their canonical encoding (§9.3) breaks the tie.
 
-**`setRate`** carries a `rate` (§7). The rate is part of the bill's shared
-state, so it has to reach the bill the way everything else does. Without an
-entry that carries one, every device folding the same log must find a rate of
-its own, which is the outcome §7 exists to prevent: two devices then price one
-settlement differently and the bill does not close.
+**`setRate`** carries a `rate` (§7).
 
-**The creator's latest live `setRate` decides**, by §10.2's order — `at`, then
-`author`, then `id`, then canonical encoding — so the answer is a function of
-the log and not of which device last spoke. **Only while the creator has set
-none does the latest by anybody else decide.** `at` is whatever its author
-wrote, so "the latest by anybody" hands the rate to whoever dates furthest
-ahead, and every correction then loses to it; the creator is the one
-participant every reader can verify (§10.7), and a creator's rate is replaced
-by the creator's next one. A `setRate` may be amended and withdrawn like
-any other entry; when none survives, the bill has no rate and §7's conversions
-are unavailable rather than guessed at. While the creator has set none, the creator's host SHOULD
-set one from a price it can read (`creatorRateMissing` /
-`creator_rate_missing`), asking again just before writing and writing nothing
-when the creator priced the bill by hand meanwhile: until then a rate somebody
-else dated far ahead stands against every correction.
+- **The creator's latest live `setRate` decides**, by §10.2's order: `at`, then
+  `author`, then `id`, then canonical encoding. **Only while the creator has
+  set none does the latest by anybody else decide.**
+- A `setRate` may be amended and withdrawn like any other entry. When none
+  survives, the bill has no rate and §7's conversions are unavailable.
+- While the creator has set none, the creator's host SHOULD set one from a
+  price it can read (`creatorRateMissing` / `creator_rate_missing`). It asks
+  again just before writing, and writes nothing when the creator has priced the
+  bill by hand meanwhile.
 
-**A `setRate` MUST be in the bill's currency**, and one that is not is set
-aside with `rate_currency_mismatch`. Every amount on the bill is in that
-currency, so a rate in another refuses every request priced against it, and
-one dated ahead would hold that refusal over every later correction.
+**A `setRate` MUST be in the bill's currency**, or it is set aside with
+`rate_currency_mismatch`.
 
-**An `addExpense` MUST be authored by somebody who joined** — a participant
-on the bill, or one whose `joinBill` was withdrawn (§10.8), whose earlier
-entries still stand — and one that is not is set aside with
-`unknown_participant`, after the check that its `paidBy` is on the bill. An
-expense is somebody's word about who paid and who shared; one written by
-anybody else holding the invite puts a debt on the bill under a name nobody
-on it has seen, and reopens a closed bill (§10.9).
+**An `addExpense` MUST be authored by somebody who joined**: a participant on
+the bill, or one whose `joinBill` was withdrawn (§10.8), whose earlier entries
+still stand. Any other is set aside with `unknown_participant`, after the check
+that its `paidBy` is on the bill.
 
-**A `setRate` MUST be authored by a participant on the bill**, and one that is
-not is set aside with `unknown_participant`. The rate decides how much ZEC
-every request carries, so a rate written by somebody who owes nothing and is
-owed nothing turns every payer's request into whatever figure they chose.
-**A fold given a verifier MUST also require that participant's key to be
-bound (§10.7)**, and sets aside a `setRate` from any other with
-`unauthorized_entry`: anybody holding the invite can put themselves on the
-bill with an unsigned join, so "a participant" alone admits them. A wallet
-MUST show a payer the rate a request was priced at (§14.2), and the bill's
-creator may withdraw any `setRate` (§10.8).
+**A `setRate` MUST be authored by a participant on the bill**, or it is set
+aside with `unknown_participant`.
 
-**`sig`** carries the author's signature when the transport provides one.
-When present it MUST be a string, and an entry whose `sig` is anything else is
-refused with `bill_type_error`. An unsigned entry is admitted at ingress: a
-bill among people at one table is consensus by agreement, not by
-cryptography, and a reader that verifies nothing folds every entry as its
-author wrote it, which §10.4 says the cost of.
+**A fold given a verifier MUST also require that participant's key to be bound
+(§10.7)**, and sets aside a `setRate` from any other with `unauthorized_entry`.
 
-A host that does verify signatures MUST do so over the bytes §10.6 fixes, and
-MUST verify a `createBill` entry's `sig` against the `creatorKey` in that same
-entry, refusing the entry when it does not verify. That key is not taken on
-trust from elsewhere: §9.4 binds it to the id, so it is the one key on a bill
-that needs no prior acquaintance to check. Every other entry is checked
-against the key §10.7 binds to its author: an entry by a participant whose key
-is bound applies only from a copy that verifies against it, and an unsigned
-copy never speaks for them. An entry by a participant whose key is not bound
-is admitted as written, except a `setRate` (above) and the confirmations
-§10.5 names.
+A wallet MUST show a payer the rate a request was priced at (§14.2), and the
+bill's creator may withdraw any `setRate` (§10.8).
 
-A `createBill` entry additionally carries `creatorKey` and `nonce`, and its `id`
-MUST be their derivation (§9.4).
+**`sig`** carries the author's signature when the transport provides one. When
+present it MUST be a string, or the entry is refused with `bill_type_error`. An
+unsigned entry is admitted at ingress.
 
-**The checks of this section run in this order**, so that an entry wrong in
-two ways is refused for the same reason by every reader: the entry is an
-object; it nests no deeper than 62 levels (§11.2); its kind is one of the nine;
-its `sig`, when present, is a string; its `v`, when present, is in range;
-every string is Unicode scalar values (§2.3); every number is an integer a
-signed 64-bit value holds (§9.3); it carries at most one of `rate`, `expense`,
-`payment`, `confirmation` and `close`; every payload member it carries is an
-object;
-`targetId`, when present, is a string; `basis`, when present, is a string;
-the payload its kind uses is present;
-every id inside that payload is a string; a `voidEntry` or `amendEntry` names
-a non-empty target; `at`, `id` and `author` are well formed; and last, the
-`createBill` members and the id's derivation (§9.4, §9.5) — a create's `name`
-is a string, its `currency` is one (§2.1), its `splitMode` is a string and one
-§4 defines, then `creatorKey` and `nonce` bind it (`create_unbound`), then a
-stated `keyDigest` is 32 bytes as unpadded base64url (`bill_type_error`), then
-its id derives.
+A host that verifies signatures MUST do so over the bytes §10.6 fixes:
 
-**An `addExpense` may carry `targetId` and `basis`**, and is then a
-restatement of the expense at `targetId` (§10.8). Any other kind carrying
-`basis` ignores it.
+- It MUST verify a `createBill` entry's `sig` against the `creatorKey` in that
+  same entry, and refuses the entry when the signature does not verify. §9.4
+  binds that key to the bill's id.
+- It checks every other entry against the key §10.7 binds to its author. An
+  entry by a participant whose key is bound applies only from a copy that
+  verifies against that key.
+- It admits an entry by a participant whose key is not bound as written, except
+  a `setRate` (above) and the confirmations §10.5 names.
+
+A `createBill` entry also carries `creatorKey` and `nonce`, and its `id` MUST
+be their derivation (§9.4).
+
+**The checks of this section run in this order:**
+
+- the entry is an object;
+- it nests no deeper than 62 levels (§11.2);
+- its kind is one of the nine;
+- its `sig`, when present, is a string;
+- its `v`, when present, is in range;
+- every string is Unicode scalar values (§2.3);
+- every number is an integer a signed 64-bit value holds (§9.3);
+- it carries at most one of `rate`, `expense`, `payment`, `confirmation` and
+  `close`;
+- every payload member it carries is an object;
+- `targetId`, when present, is a string;
+- `basis`, when present, is a string;
+- the payload its kind uses is present;
+- every id inside that payload is a string;
+- a `voidEntry` or `amendEntry` names a non-empty target;
+- `at`, `id` and `author` are well formed;
+- last, for a `createBill` (§9.4, §9.5), in this order: its `name` is a string;
+  its `currency` is one (§2.1); its `splitMode` is a string and one §4 defines;
+  `creatorKey` and `nonce` bind it (`create_unbound`); a stated `keyDigest` is
+  32 bytes as unpadded base64url (`bill_type_error`); its id derives.
+
+**An `addExpense` may carry `targetId` and `basis`**, and is then a restatement
+of the expense at `targetId` (§10.8). Any other kind carrying `basis` ignores
+it.
 
 **An entry naming a target the log does not hold is set aside with
-`unknown_entry`.** This applies to `amendEntry`, `voidEntry` and a
-restatement alike: a
-correction or a withdrawal pointing at nothing corrects and withdraws nothing,
-and a reader that ignores it silently differs from one that reports it.
+`unknown_entry`.** This applies to `amendEntry`, `voidEntry` and a restatement.
 
 ### 10.2 Merge and order
 
-Merging is **set union keyed by entry id**. Two entries with the same id are
-meant to be the same entry, and nothing in an unauthenticated log guarantees
-it, so union needs a rule for the case where they differ:
+Merging is **set union keyed by entry id**. When two entries with one id
+differ:
 
 1. **A copy carrying a `sig` beats one that does not.**
 2. **Two copies carrying different `sig` values are both kept.**
 3. **Otherwise the entry whose canonical encoding (§9.3) sorts higher under
    §2.3 wins.**
 
-The first part exists because a signed and an unsigned copy of one entry is the
-pair a transport produces constantly: an author's own store holds the copy they
-signed, and a delta may carry it stripped.
+Canonical order alone would prefer the unsigned copy, which §10.7 sets aside
+when its author's key is bound.
 
-Canonical order alone resolves that pair the wrong way. The signed form is the
-unsigned one with a `"sig"` member added, and the comma introducing it sorts
-below the closing brace, so the unsigned copy always wins — and §10.7 then sets
-it aside, because an entry from a bound author carrying no signature does not
-verify. The merge would destroy the only usable copy of an entry both devices
-hold.
-
-**Why two signed copies are both kept.** §9.5's digest does not cover `sig`,
-so a copy of a signed entry with its signature replaced keeps the entry's id.
-Ed25519 is deterministic (RFC 8032 §5.1.6): an author signing one entry
-produces one signature, so two different signatures under one id mean at least
-one is not the author's. Nothing in the two entries says which. Resolving the
-pair by canonical order hands the id to whichever signature sorts higher —
-anyone holding the invite can then replace the bill's `createBill` with a copy
-no verifier accepts, and every device that verifies stops opening the bill,
-the genuine copy losing every later merge. Keeping both leaves the question
-for the fold, which has the key (§10.3).
-
-Copies differ only where §9.5's digest does not reach, so every kept copy of
-an id carries the same payload. Keeping them costs storage and nothing else:
-anyone holding the invite can already append entries without limit.
-
-**The merge enforces §10.1 before the rule above is reached.** An entry that
-does not carry the payload its kind uses is refused at ingress and never
-enters the union.
-
-A stripped copy sorts higher than the genuine entry, so rule 3 would prefer it.
-§9.5 refuses it as well, since removing a payload changes the digest its id
-must be; neither check relies on the other.
+Two different signatures under one id mean at least one is not the author's:
+Ed25519 is deterministic (RFC 8032 §5.1.6), and the id does not cover `sig`
+(§9.5). The merge cannot tell which; the fold can (§10.3).
 
 A reader MUST apply §10.1 to every entry before merging it, and MUST report
-what it refused.
+what it refused. A `createBill` that fails §9.4 is also refused at ingress and
+never reaches the rules above.
 
-A `createBill` entry that fails §9.4 never reaches this rule: it is refused at
-ingress and is not part of the set being merged. The rule decides between two
-entries that both belong under the id, never between a genuine entry and one
-claiming its slot.
-
-**Both parts are functions of the two entries alone, which is what makes union
-commutative.** Without that, an implementation resolves a collision by arrival
-— keeping the last write, or the first — and the merged bill depends on the
-order two devices happened to sync in. Two implementations picking opposite
-conventions produce different bills from the same pair of logs, and neither is
-detectably wrong.
-
-Idempotence and associativity do not depend on the rule: union keyed by entry
-id and signature, with any deterministic resolution among copies that share
-both, has both. Only commutativity
-distinguishes the rule above from resolving by arrival, and it is the only one
-of the three a conformance case can falsify.
+Neither the merge nor the order below depends on arrival order or on local
+state.
 
 **The total order is the instant `at` names, then `at` as written, then
-`author`, then `id`, all ascending.** It never depends on arrival order or on
-local state.
-
-By the instant, normalised as §9.3 normalises one, rather than by the text:
-§9.3 admits `t` and `z` and any number of fractional digits, and as bytes a
-lower-case `t` sorts after every upper-case one, so the text of an instant
-can sort after a later one. A `setRate` written with a lower-case `t` would
-then outrank a correction made hours later. The text breaks ties between two
-spellings of one instant.
+`author`, then `id`, all ascending.** Compare the instant normalised as §9.3
+does, not its text.
 
 ### 10.3 Folding
 
 1. Sort by §10.2.
 
-2. The `createBill` entry whose id the caller holds the log under names the bill,
-   its currency and its default split mode.
+2. The `createBill` entry whose id the caller holds the log under names the
+   bill, its currency and its default split mode.
 
    A caller that names no id gets the only `createBill` in the log. **A log
-   holding more than one is refused with `ambiguous_create`**: anyone holding
-   the invite can push in a create entry of their own, which §9.4 admits
-   because it is valid for a *different* bill, and guessing between them lets a
-   backdated one rename this one.
+   holding more than one is refused with `ambiguous_create`.**
 
    A log with no entries is refused with `log_empty`. A log with entries but no
-   `createBill` is refused with `log_no_create`, which is also what a log whose
-   only create entry was refused at ingress folds to.
+   `createBill`, or whose only one was refused at ingress, is refused with
+   `log_no_create`.
 
-3. Collect amendments per target — later ones win under the total order — and
-   the set of voided targets. Each entry below is applied as amended; **an
-   amendment that cannot be applied is set aside with the code that refuses
-   it, and the entry it corrects is applied as written** (§10.4).
+3. Collect amendments per target (later ones win under the total order) and the
+   set of voided targets. Each entry below is applied as amended. **An
+   amendment that cannot be applied is set aside with the code that refuses it,
+   and the entry it corrects is applied as written** (§10.4).
 
 4. Apply every non-voided `joinBill`, replaced by its amendment if any, subject
-   to §10.4. **A participant who rejoins replaces their earlier record** rather
-   than being refused as a duplicate, and a replaced destination — the `payTo`,
-   or the `address` of the first payout when the record declares any — MUST be
-   recorded and reported to the caller. A destination is replaced when the
-   participant already had one: a first destination for somebody who had none
-   replaces nothing and is not recorded; a destination changed or removed is.
+   to §10.4. **A participant who rejoins replaces their earlier record** and is
+   not refused as a duplicate.
+
+   A replaced destination MUST be recorded and reported to the caller. The
+   destination is the `payTo`, or the `address` of the first payout when the
+   record declares any. Changing or removing a destination replaces it. A first
+   destination for somebody who had none does not.
 
    **For a participant whose key is not bound (§10.7), every payout is held to
-   that.** Anybody holding the invite writes such a record, and a payer may
-   settle by any payout it declares (§14.8). Each payout of the earlier record
-   that states an address and that the new one does not declare — the same
-   `type`, `asset`, `chain` and `address`, wherever in the list — is recorded
-   too, with the address of the first payout of its `type` the new record
-   adds, or none: a swap moved to another chain under one address is recorded
-   with that address twice. A record that declares no payouts declares its
-   `payTo` as one `zec` payout. A payout added, or moved to another place
-   below the first, replaces nothing. A fold given no verifier binds no key
-   and applies this to everybody.
+   that**, because a payer may settle by any of them (§14.8):
+
+   - Each payout of the earlier record that states an address, and that the new
+     record does not declare, is recorded too. Two payouts match when `type`,
+     `asset`, `chain` and `address` are the same, wherever they stand in the
+     list.
+   - It is recorded with the address of the first payout of its `type` that the
+     new record adds, or none. That can be the same address: a swap moved to
+     another chain.
+   - A record that declares no payouts declares its `payTo` as one `zec`
+     payout.
+   - A payout added, or moved to another place below the first, replaces
+     nothing.
+   - A fold given no verifier binds no key and applies this to everybody.
 
 5. Apply every non-voided `addExpense` and `recordPayment`, replaced by their
    amendments if any. **An expense id MUST be unique among the expenses
    applied** (`duplicate_expense`), and a payment id among the payments
-   (`duplicate_payment`): an amendment or a withdrawal is written against the
-   expense a reader shows, a confirmation names one record, and two under one
-   id leave the reader to guess which.
+   (`duplicate_payment`).
 
-   **Every expense and payment id is minted by the entry's author.** An id
-   is *minted by* an author when it is that author's participant id, `:`, and
-   anything after, and **an author whose participant id contains `:` mints
-   nothing**: the id `<payer>:<txid>` would otherwise mint
-   `<payer>:<txid>:<recipient>`, the id of the payer's own send record. An
-   `addExpense` or `recordPayment` whose payload id its author did not mint is
-   set aside with `id_not_minted`, and so is an amendment whose payload id its
-   author did not mint (§10.4: the entry it corrects then applies as written).
-   The check runs once the payload decodes and before the uniqueness check
-   above; for a payment, after `unauthorized_payment`, `unknown_participant`,
-   `self_payment` and the currency checks.
+   **Every expense and payment id is minted by the entry's author.** An author
+   *mints* an id that is that author's participant id, `:`, and anything after.
+   **An author whose participant id contains `:` mints nothing.**
 
-   Exactly one author mints a given id, so two entries under one id are by one
-   author, and among them the first by §10.2 stands. §10.2's order is each
-   author's to write, so letting it decide between authors hands an id to
-   whoever backdates furthest: a copy of somebody's expense dated a minute
-   earlier would replace it, and a copy of a payer's record written by the
-   payee would set the payer's aside and ask them to pay again. A builder
-   therefore writes every expense and payment id as `<author>:<local>`
+   An `addExpense` or `recordPayment` whose payload id its author did not mint
+   is set aside with `id_not_minted`. So is an amendment whose payload id its
+   author did not mint, and the entry it corrects then applies as written
+   (§10.4). The check runs once the payload decodes and before the uniqueness
+   check above; for a payment, after `unauthorized_payment`,
+   `unknown_participant`, `self_payment` and the currency checks.
+
+   Two entries under one id are therefore by one author, and the first by §10.2
+   stands. A builder writes every expense and payment id as `<author>:<local>`
    (`authoredId`), and a payment for one recipient of a send as
    `<payer>:<txid>:<recipient>`.
 
    **What one author has recorded one participant paying another stays in the
-   64-bit range** (`amount_overflow`), summed per author: §14.4 sums a payer's
-   own records, and a total shared by both parties lets a record the payee
-   wrote carry the payer's out of range.
+   64-bit range** (`amount_overflow`), summed per author.
 
 6. Apply every non-voided `confirmPayment` (§10.5), in a pass of its own once
    every payment is on the bill.
 
-**The fold reaches these answers beyond the bill itself, and an implementation
-MUST report them rather than discard them.** A consumer that re-derives one has
-a second place for it to come from:
+**Besides the bill, the fold produces these answers, and an implementation MUST
+report them rather than discard them:**
 
 - the **creator's id**, which the withdrawal rules of §10.8 name;
-- the **identities bound** under §10.7, which say whose entries are checked
-  against a key;
-- the ids of the **entries a void withdrew**, because a withdrawal is absent
-  from the fold by design and is otherwise indistinguishable from an entry that
-  was never written;
+- the **identities bound** under §10.7;
+- the ids of the **entries a void withdrew**;
 - the **entries set aside**, each with its code and the reason;
-- for each expense and payment on the bill, **the entry that introduced it
-  and its author**, and for the rate, **the `setRate` that set it and its
-  author**. An amendment or a withdrawal targets that entry, §10.8 decides
-  who may write one by that author, and §14.2 names who set the rate. A
-  reader taking these from the log instead finds entries the fold set aside
-  under the same ids.
+- for each expense and payment on the bill, **the entry that introduced it and
+  its author**, and for the rate, **the `setRate` that set it and its author**.
+  Do not take these from the log: it can hold entries the fold set aside under
+  the same ids.
 
-**The fold takes the host's verifier, and binds nothing without one.** §13
-makes the curve operation the host's, so a fold given no verifier cannot bind
-a key and reports none bound — which is the honest answer, not a claim that
-none exists. A caller that hands one in gets `bound` computed over the same
-entry set the bill was materialised from, which is what §10.7's rule depends
-on.
+**The fold takes the host's verifier, and binds nothing without one** (§13). A
+fold given no verifier reports no key bound, applies every entry as its author
+wrote it, and takes a rate from any participant.
 
-**A verifier also decides which entries are applied at all.** §10.1 requires a
-host that verifies to check a `createBill` entry's `sig` against the
-`creatorKey` in that same entry. When a verifier is supplied, a `createBill`
-whose signature does not verify is set aside with `unauthorized_entry` and
-opens no bill, an entry by a bound participant applies only from a copy that
-verifies (§10.7), and a `setRate` applies only from a bound participant
-(§10.1). Unsigned entries are still admitted at ingress — §10.1 says so and
-says why — and a fold with no verifier binds no key: it applies every entry
-as its author wrote it and takes a rate from any participant, which is what
-a bill among people who checked nothing is.
+**A verifier also decides which entries are applied.** With one:
+
+- a `createBill` whose signature does not verify (§10.1) is set aside with
+  `unauthorized_entry` and opens no bill;
+- an entry by a bound participant applies only from a copy that verifies
+  (§10.7);
+- a `setRate` applies only from a bound participant (§10.1).
 
 **An amount that states no currency is denominated by the fold, not by the
-reader.** A reader MUST record which of the two an amount did — stated its own
-currency, or took the document's — because the currency a reader falls back to
-is chosen before any signature is checked, and can therefore come from a
-`createBill` entry the authority goes on to refuse.
+reader.** A reader MUST record whether an amount stated its own currency or
+took the document's, which can come from a `createBill` the fold later refuses.
 
 The fold restates an inherited amount in the bill's currency. An amount that
 **stated** a currency other than the bill's is set aside with
-`currency_mismatch` and MUST NOT be restamped, which would keep the count and
-change the unit.
-
-Without the distinction, anyone holding the invite can push in a create entry
-of their own naming another currency and take every amount that stated none off
-the bill.
+`currency_mismatch` and MUST NOT be restamped.
 
 **One id names one entry, in the fold as in the merge.** A log holding two
-copies of an id is reduced to one before anything is applied: a re-sent entry
-would otherwise be applied twice, and one expense sent twice doubles what
-everybody owes.
+copies of an id is reduced to one before anything is applied.
 
-- A fold given a verifier resolves identities (§10.7) over every copy first.
-  An entry whose author has a key — the creator, through `creatorKey`, or a
-  participant bound under §10.7 — is applied from a copy whose `sig` verifies
+- A fold given a verifier resolves identities (§10.7) over every copy first. An
+  entry whose author has a key (the creator, through `creatorKey`, or a
+  participant bound under §10.7) is applied from a copy whose `sig` verifies
   against that key. When no copy does, the entry is set aside with
   `unauthorized_entry`. Among copies that verify, and for an author with no
   key, the copy whose canonical encoding sorts higher is applied.
 - A fold given no verifier applies the copy whose canonical encoding sorts
   higher.
 
-§9.5 makes every copy agree in every member the digest covers, so which copy
-applies changes nothing but whether the entry applies at all.
-
 **An entry that cannot be applied MUST be set aside and reported, not raised as
-a failure of the whole fold.** The log is append-only and merges by union, so a
-single malformed entry propagates to every device. Aborting on it leaves the
-bill permanently unopenable — including unopenable to append the void that would
-remove it. A reader reports what it set aside and shows the rest.
+a failure of the whole fold.** Otherwise one bad entry makes the bill
+unopenable on every device for good.
 
 **This binds every member the reader's own decoder requires, not only the ones
-§10.1 types at ingress.** A document the fold returns and the decoder then
-refuses is the same failure wearing a different code: the bill is unopenable
-and nothing names the entry that did it. So a reader decides each participant,
-expense, payment and rate by the same rules §9 decodes them under — and each
-expense's split by §4, which is what turns it into what anyone owes — at the
-point it applies the entry, and sets aside the one that fails. A reader that
-leaves any of them to a later pass has moved the failure, not removed it: the
-bill is built and then will not open, or opens and will not balance, and
-`setAside` names nothing either way.
+§10.1 types at ingress.** At the point it applies an entry, a reader decides
+each participant, expense, payment and rate by the rules §9 decodes them under,
+and each expense's split by §4, and sets aside the entry that fails.
 
 **The refusal report is per occurrence, and is not part of the convergent
-state.** §10.2's union converges — the bill, the balances and what was
-withdrawn are the same on every device that has seen the same entries. The
-list of refusals is not: a device that received one malformed entry twice
-reports it twice, and a device that merged before folding reports it from the
-merge rather than from the fold. Both have reported what they refused, which
-is all this section asks. A reader MUST NOT treat two devices' refusal lists
-differing as evidence that their bills differ.
+state.** Devices that have seen the same entries agree on the bill, the
+balances and what was withdrawn. Their refusal lists can differ: a device that
+received one malformed entry twice reports it twice. A reader MUST NOT treat
+two devices' refusal lists differing as evidence that their bills differ.
 
 ### 10.4 Authorisation
 
 **An entry speaks for its author.**
 
-- **Any author may create a participant record.** Someone who is not at the
-  table still has to be split with.
+- **Any author may create a participant record.**
 - **Only the participant themselves may change a record that already exists.**
   An entry whose `author` differs from the `id` of the participant it modifies
   is set aside with `unauthorized_entry`.
-- An `amendEntry` MUST be authored by the author of the entry it targets, and
-  is otherwise set aside with `unauthorized_entry`. A `voidEntry` depends on
-  what it targets: see §10.8.
-- An `amendEntry` MUST carry a payload of the same kind as its target, and is
-  otherwise set aside with `amend_kind_mismatch`. An amendment replaces its
-  target wholesale, so one carrying no payload silently deletes what it claims
-  to correct. For the same reason a host MUST build a correction from what
-  the bill applies now, after any amendment already standing, and not from
-  the entry as first written, or a second correction undoes the first
-  (`amendExpense` / `amend_expense`, `amend_expense_entry` in the binding).
-- An `amendEntry` MUST keep the id its target is about — a join's
+- An `amendEntry` MUST be authored by the author of the entry it targets, or it
+  is set aside with `unauthorized_entry`. For a `voidEntry`, see §10.8.
+- An `amendEntry` MUST carry a payload of the same kind as its target, or it is
+  set aside with `amend_kind_mismatch`. An amendment replaces its target
+  wholesale. So a host MUST build a correction from what the bill applies now,
+  after any amendment already standing, and not from the entry as first
+  written, or a second correction undoes the first (`amendExpense` /
+  `amend_expense`, `amend_expense_entry` in the binding).
+- An `amendEntry` MUST keep the id its target is about (a join's
   `participant.id`, an expense's `id`, a payment's `id`, a confirmation's
-  `paymentId` — and is otherwise set aside with `amend_kind_mismatch`. One
-  that states it, even as `null`, where the target leaves it out does not
-  keep it. A correction that renames its subject is a different entry: a join
-  renamed out from under an expense takes its author off the bill and the debt
-  with them, and the §10.8 checks that read the target never see it.
-- **An amendment that cannot be applied is set aside, and its target applies
-  as written.** Whatever refuses the amended version — a member the decoder
-  refuses, a split §4 refuses, a balance §2.2 refuses — refuses the
-  amendment, not the entry it corrects. Setting the target aside instead lets
-  a participant correct their own join into a record nobody can decode and
-  leave the bill, with every expense naming them, where §10.8 would have
-  refused to take them off.
+  `paymentId`), or it is set aside with `amend_kind_mismatch`. One that states
+  the id, even as `null`, where the target leaves it out does not keep it.
+- **An amendment that cannot be applied is set aside, and its target applies as
+  written**, whatever refuses the amended version: a member the decoder
+  refuses, a split §4 refuses, a balance §2.2 refuses.
 
-**A refund is an expense with a negative total**, and §3 step 7 negates every
-share to divide one. It carries **no special authorship**: anybody holding the
-invite may write a refund exactly as they may write an expense, and the second
-already lets them put a cost on the bill nobody agreed to. The remedy is the
-same — §10.8 lets a refund's author or the bill's creator take it off, and the
-withdrawal is visible in the log either way.
+**A refund is an expense with a negative total** (§3 step 7). It carries **no
+special authorship**: anybody who may write an expense may write a refund.
+§10.8 lets its author or the bill's creator take it off.
 
-A host that wants more than this needs signatures (§10.7) and a policy of its
-own about who may spend on a bill. This protocol does not have one, because the
-invite is the trust boundary and it is handed out at a table.
+This protocol has no policy about who may spend on a bill. A host that wants
+one needs signatures (§10.7).
 
 **This is not authentication on its own.** `author` is an unauthenticated
-string, so a participant holding the invite can set it to anyone's id and these
-rules pass. §9.4 binds the creator's key: it fixes which entry opens the bill,
-and so which name, currency and default split the bill has. It says nothing
-about who wrote any other entry; §10.7 binds participants' keys.
-
-What these rules remove is **the silent case**. Without them, appending one
-`joinBill` naming another participant's id and carrying your own address
-redirects every later settlement to that person, while the payment request
-still shows their name, and nothing in the bill records that anything changed.
-With them, the substitution requires forging authorship — which is what `sig`
-exists to make detectable — and any address that does change is reported to the
-caller.
+string, so anybody holding the invite can set it to anyone's id. §9.4 binds
+only the creator's key; §10.7 binds participants' keys. Without signatures,
+these rules only ensure that redirecting somebody's payments takes a forged
+author, and that a changed address is reported to the caller.
 
 **A wallet MUST put a changed `payTo` in front of the payer before settling to
 it.**
 
 Participants are applied in a pass of their own, before anything that
-references them. An expense and the join of the person who paid it can carry
-the same instant, and the total order then falls back to author and id, which
-is not an order the bill can be built in. Two passes make the fold independent
-of that.
+references them, because an expense and its payer's join can carry the same
+instant.
 
 ### 10.5 Confirming a payment
 
-A `recordPayment` entry is **a claim** that a debt was discharged. Who made the
-claim matters: the payer saying they paid and the recipient saying they were
-paid are different facts, and cash has no other evidence. A `confirmPayment`
-entry carries the second kind.
+A `recordPayment` entry is **a claim** that a debt was paid. A `confirmPayment`
+entry is the recipient's word that the money arrived, or the payer's own
+attestation.
 
 ```json
 {
@@ -1831,29 +1668,22 @@ entry carries the second kind.
 ```
 
 `paymentId` is the `id` of the **`PaymentRecord`**, not of the entry that
-recorded it; `targetId` names entries and is not used here.
+recorded it. `targetId` is not used here. `reference` and `note` are optional.
+The confirmation's `by` is the entry's `author` and its instant is the entry's
+`at`; the payload states neither.
 
-**A `PaymentRecord` id MUST be unique within a bill** (`duplicate_payment`). A
-confirmation names one record, and a method that speaks for the payment's `to`
-is checked against that record's `to`, so an id held by two records names a
-payee ambiguously: one recipient's confirmation would settle a debt another
-recipient never vouched for. One transaction paying several people is several
-records, and they MUST NOT share an id — the transaction goes in `reference`,
-which is what `onChain` reads and what ties the records to the chain. A second
-record carrying an id the bill already holds is set aside; the first stands. `by` is the entry's
-`author` and the instant is the entry's `at`; neither is restated in the
-payload. `reference` and `note` are optional.
+**A `PaymentRecord` id MUST be unique within a bill** (`duplicate_payment`): a
+second record carrying an id the bill already holds is set aside, and the first
+stands. One transaction paying several people is several records, and they MUST
+NOT share an id. The transaction goes in `reference`.
 
-A confirmation carries `record`: the digest of the payment payload of the
-record it confirms, `base64url( SHA-256( "splitz-payment-v1" || canonical(P) )[0..16] )`,
-where `P` is the record's `payment` member as written, less its `id` — the
-same shape as §9.5's entry id, under its own domain. **A confirmation applies only while the bill's record
-under `paymentId` has that digest**, and is otherwise set aside with
-`unknown_payment`. A record withdrawn and written again under the same id, or
-amended since, is a payment nobody confirmed — without this, a payer records a
-cent, has it confirmed, and then rewrites the record to the whole debt. A
-reader reports each record's digest beside the bill it folds, so a wallet can
-write the confirmation.
+`record` is the digest of the payment payload being confirmed,
+`base64url( SHA-256( "splitz-payment-v1" || canonical(P) )[0..16] )`, where `P`
+is the record's `payment` member as written, less its `id`. **A confirmation
+applies only while the bill's record under `paymentId` has that digest**, and
+is otherwise set aside with `unknown_payment`, so rewriting a confirmed record
+undoes its confirmation. A reader reports each record's digest beside the bill
+it folds.
 
 `method` is one of four, and each speaks for a particular participant:
 
@@ -1864,137 +1694,86 @@ write the confirmation.
 | `onChain` | the payment's `to` | **yes** | yes |
 | `payerAttested` | the payment's `from` | no | **no** |
 
-**Every method that settles anything is the recipient's.** The payer's own word
-never does, however it is phrased — cash handed over, a transaction id, a
-photograph. A payer is the one party to a payment with a reason to claim one
-that did not happen, and theirs is the only claim on a bill that costs its
-author nothing to get wrong.
-
-`onChain` is the recipient saying they opened the transaction and saw it land.
-**It is not "anyone may check".** A third party reading a transparent
-transaction learns that one happened, not that it was this debt, and a
-**shielded payment is invisible to everyone but the person paid** — which is
-most of what this protocol settles.
-
-An `onChain` confirmation MUST carry the `reference` it was
-checked against (`confirmation_missing_reference`): one saying a payment is on
-a chain without saying where contains no chain.
-
 An unrecognised method is refused with `bill_unknown_confirmation_method`.
 
-**The author MUST be the participant the method speaks for**, and an entry
-whose author is not is set aside with `unauthorized_confirmation`. One
-exception: a confirmation that settles a payment whose payee is bound to no
-key (§10.7) — or, without a verifier, states no `identityKey` — MAY be
-authored by the creator, as the creator (§14.11). Under a verifier such a
-confirmation MUST be the creator's, and one authored as that payee is set
-aside with `unauthorized_confirmation`: anybody holding the invite can write
-as an unbound participant, so the debtor could otherwise confirm their own
-debt. A
-confirmation's whole weight is in who gave it, so a method anyone may claim is
-a method that says nothing: without this rule one holder of the invite marks
-their own debt `recipientConfirmed`, or `onChain` with any string as its
-reference, and every device shows it settled.
+**Every method that settles anything is the recipient's.** The payer's own word
+never settles a debt, whatever reference or photograph comes with it.
 
-**`payerAttested` is never conclusive.** A payer saying they paid is the claim
-of the `recordPayment` entry, not evidence for it; attaching a reference or a
-photo corroborates it and does not settle it. It is recorded and reported all
-the same, because a reader shows it.
+`onChain` is the recipient saying they opened the transaction and saw it land.
+**It is not "anyone may check"**: a third party cannot tell which debt a
+transaction paid, and sees no shielded payment at all. An `onChain`
+confirmation MUST carry the `reference` it was checked against
+(`confirmation_missing_reference`).
+
+**The author MUST be the participant the method speaks for**, or the entry is
+set aside with `unauthorized_confirmation`.
+
+One exception: a confirmation that settles a payment whose payee is bound to no
+key (§10.7), or, without a verifier, states no `identityKey`, MAY be authored
+by the creator, as the creator (§14.11). Under a verifier such a confirmation
+MUST be the creator's, and one authored as that payee is set aside with
+`unauthorized_confirmation`.
+
+**`payerAttested` is never conclusive.** It is still recorded and reported.
 
 A payment's **status** is `confirmed` when any confirmation that settles a debt
-stands for it, and `pending` otherwise.
-
-**A payment discharges a debt when it is confirmed, and not before** (§5.1).
-Recording one is a claim, and a claim by the person who owes the money moves
-nothing. Without this, tapping "I paid Ana" clears the debt whether or not a
-cent moved, and the only recourse open to the person owed is to notice the
-claim and withdraw it.
+stands for it, and `pending` otherwise. **A payment discharges a debt when it
+is confirmed, and not before** (§5.1).
 
 **A wallet MUST show a payer that a payment of theirs is awaiting confirmation
-rather than asking them to pay it again.** Settlement reads balances (§6), so a
-pending payment is not deducted and the same debt appears in the next plan. A
-wallet that does not distinguish the two asks people to pay twice, which is
-worse than the problem this rule solves.
+rather than asking them to pay it again.** The debt of a pending payment is
+still in the next plan (§6).
 
 A confirmation is set aside and reported when it names a payment the bill does
 not hold (`unknown_payment`) or an author who is not on the bill
 (`unknown_participant`).
 
 **Confirmations are applied in a pass of their own, after every payment is on
-the bill**, for the reason §10.4 gives about participants. A confirmation may be
-written, and may arrive, before the payment it vouches for; the total order is
-by instant, so a single pass would set aside one that is merely early.
+the bill**, because one may arrive before its payment.
 
-A confirmation may be withdrawn by **its own author**, with a `voidEntry`
-naming its entry id, under §10.4's rule. Anyone else's void of it is set aside
-with `unauthorized_entry`. Someone who vouched in error must be able to take it
-back, and nobody else may take it back for them.
+**Its own author**, and nobody else, may withdraw a confirmation, with a
+`voidEntry` naming its entry id. Anyone else's void of it is set aside with
+`unauthorized_entry`.
 
 ### 10.6 What a signature covers
 
-`sig` is optional (§10.1), and a host that verifies checks it against the key
-§10.7 binds. An implementation that verifies, and a wallet that signs so
-another wallet can, need the same answer to one question: **which bytes?**
-
-Left unstated, each signs whatever its own encoder emitted and no two agree — a
-divergence neither can detect alone, because each verifies its own signatures
-perfectly.
-
-The message is:
+`sig` is optional (§10.1). Every implementation that signs or verifies uses
+this message:
 
 ```
 "splitz-entry-v2" || canonical({"bill": B, "entry": E})
 ```
 
-where `B` is the id of the bill the entry is written for (§9.4) and `E` is the
-entry's JSON object (§9) **with `sig` and `v` removed**, the object encoded
-canonically (§9.3), and the whole is UTF-8. A `createBill` entry's bill is its
-own id.
+- `B` is the id of the bill the entry is written for (§9.4). A `createBill`
+  entry's bill is its own id.
+- `E` is the entry's JSON object (§9) **with `sig` and `v` removed**.
+- The object is encoded canonically (§9.3), and the whole is UTF-8.
 
-**The bill is part of the message because an entry does not name it.** A
-participant's id and key are the same on every bill they are on, so a
-signature over the entry alone verifies on any bill: a confirmation Ana gave
-on one bill, carried into another, would settle a debt there that nobody paid.
-A verifier checks against the bill it is folding, never one read from the
-entry. The signature is Ed25519
-(RFC 8032) over that message. Both the 32-byte public key and the 64-byte
-signature are unpadded base64url.
+The signature is Ed25519 (RFC 8032) over that message. Both the 32-byte public
+key and the 64-byte signature are unpadded base64url. The host supplies the
+curve operation (§13).
 
-**Canonical, not the encoder's own order.** Here, as wherever this document
-takes a digest, a document's bytes are compared rather than its fields, so key order stops being
-presentational and becomes part of the message. Dart's maps iterate in
-insertion order and `serde_json`'s in sorted order; an implementation signing
-its own encoder's output signs a different message from one that sorts, and the
-two can never check each other.
+**The bill is part of the message because an entry does not name it.** Without
+it, a confirmation signed on one bill would also verify on another. A verifier
+checks against the bill it is folding, never one read from the entry.
 
-**Why the two exclusions.** `sig` is the output, and a message containing it
-could not be produced before it existed. `v` is excluded because an entry does
-not carry its own format version through an implementation's object model: a
-reader re-encodes with the version *it* writes, so a signature covering `v`
-would stop verifying for every existing entry the day the version changed.
+**Canonical, not the encoder's own order.** Here, and wherever this document
+takes a digest, key order changes the bytes.
 
-Everything else is covered. `id` is included, so a signed entry cannot be
-restamped under another id. `creatorKey` and `nonce` are included, so the §9.4
-binding cannot be edited under a signature made for different content.
+**`sig` and `v` are the only exclusions**, because a reader re-encodes an entry
+with the version it writes. The message covers everything else, including `id`,
+`creatorKey` and `nonce`.
 
-Producing and checking the curve operation is the host's (§13). What this
-section fixes is the message, which is the part two wallets must agree on.
-
-**Vectors state the message as text rather than as a verdict.** A case
-asserting that a signature verified would pass in two implementations that
-disagree about the bytes, each checking its own.
+**Vectors state the message as text rather than as a verdict.** Compare the
+bytes, not only whether your own signature verifies.
 
 ### 10.7 Who a participant is
 
-§10.4 restricts what an entry may do by the id in its `author` field, and says
-plainly that the field is unauthenticated. This section says what a host that
-verifies signatures (§10.6) does instead.
+`author` is unauthenticated (§10.4). This section says how a host that verifies
+signatures (§10.6) decides who a participant is.
 
-**Its answer MUST be a function of the entry set alone** — not of arrival
-order, not of what a device has seen before, not of anything on its disk. A
-device resolving this differently from its neighbour folds a different bill
-from the same entries, which is the one outcome this protocol exists to
-prevent.
+**The answer MUST be a function of the entry set alone**: not of arrival order,
+of what a device has seen before, or of anything on its disk.
 
 A participant publishes their key in their own join, under the participant id
 that key derives:
@@ -2008,98 +1787,62 @@ participant id = base64url( SHA-256( "splitz-participant-v1" || key )[0..16] )
 ```
 
 where `key` is the 32 bytes the `identityKey` decodes to and `base64url` is
-unpadded. **A key names its participant.** A wallet whose account publishes a
-key writes every entry under the id that key derives.
+unpadded. A wallet whose account publishes a key writes every entry under the
+id that key derives.
 
 **Binding.** A key is bound to a participant by a **self-claim**: a `joinBill`
-whose `author` equals the `id` of the participant it carries, whose
-participant states an `identityKey` deriving that id, and whose `sig` verifies
-against that key. An entry naming somebody else's id proves nothing about
-them, whoever signed it.
+
+- whose `author` equals the `id` of the participant it carries,
+- whose participant states an `identityKey` deriving that id, and
+- whose `sig` verifies against that key.
 
 **A record stating a key under any other id is set aside** with
 `participant_id_not_derived`, whoever wrote it and whether or not a verifier is
-supplied — it is a structural check of the record, not of a signature. The
-creator's own record is the one exception, below.
-
-**Why the id is the key's.** An id anybody may choose is one a second key may
-claim. Were a participant's id free and their key merely stated beside it, a
-second self-claim for the same id under another key would verify as well as
-the first, and nothing in the log could say which is the person: `at` is
-whatever its author wrote, so resolving by time hands the identity to whoever
-backdates furthest, and admitting both lets the impostor write as them —
-confirming a payment to them that never arrived, withdrawing their expenses.
-With the id derived from the key, a second key derives a different id: it is
-a different participant, and the first one's entries still verify only
-against the first key. Finding a second key for a given id is a preimage of a
-128-bit digest.
+supplied. The creator's own record is the one exception.
 
 **The creator is bound by the invite, not by a join.** The bill's id is the
 digest of the entry that opened it (§9.4), and that entry states `creatorKey`.
 A reader MUST bind the creator's participant id to that key when the entry's
-own `sig` verifies against it, whatever that id is, and MUST NOT bind any
-other key to it: a join claiming the creator's id is refused under the rule
-below. The derivation rule does not apply to the creator's record, whose key
-the invite already fixes.
+own `sig` verifies against it, whatever that id is, and MUST NOT bind any other
+key to it. Without the signature check, anyone could open a bill naming
+somebody else's public key and be taken for them.
 
-The signature requirement is not ornamental: absent it, `creatorKey` is a
-number the bill's author typed, and anyone could open a bill naming somebody
-else's public key and be taken for them on it.
-
-**A withdrawal does not undo a claim.** Identity is resolved over every entry
-in the set, including ones §10.8 withdrew. A signed self-claim is evidence that
-was made; taking the entry off the bill does not unmake it. A reader MUST
-resolve identity over the whole entry set and MUST NOT resolve it over the
-live set §10.3 folds.
+**A withdrawal does not undo a claim.** A reader MUST resolve identity over the
+whole entry set, including entries §10.8 withdrew, and MUST NOT resolve it over
+the live set §10.3 folds.
 
 **What follows from a binding.** For a participant whose key is bound:
 
-- A `joinBill` carrying their id — creating their record or changing it —
-  MUST be authored by them and MUST verify against their key, or it is set
-  aside with `unauthorized_entry`. This is what stops a relay blob redirecting
-  a payout, including to a participant who never joined by an entry of their
-  own, such as a creator.
+- A `joinBill` carrying their id, creating their record or changing it, MUST be
+  authored by them and MUST verify against their key, or it is set aside with
+  `unauthorized_entry`. This also covers a participant who never joined by an
+  entry of their own, such as a creator.
 - Any entry authored as them MUST verify against their key, or it is set aside
-  with `unauthorized_entry`. §10.3 applies this to every copy of the entry,
-  so an unsigned copy, or one signed with any other key, never speaks for
-  them.
+  with `unauthorized_entry`. §10.3 applies this to every copy of the entry.
 
 **An unbound identity is admitted unverified**, except for a `setRate` (§10.1)
-and the confirmations §10.5 names: a participant somebody else added, who has no key, or one who has
-published none. §10.4's rules then bind the honest and inconvenience nobody
-else, and a wallet that wants them to mean something has every participant
+and the confirmations §10.5 names. Anybody holding the invite can write as a
+participant with no bound key, so the rules of §10.4 and §10.8 protect only
+those with one. A wallet that wants those rules to hold has every participant
 publish a key on joining.
 
-**A device is on a bill as itself only once the fold binds its id.** A record
-under a device's id is not enough: anybody holding the invite can write an
-unsigned `joinBill` under an id they know — ids are the same on every bill,
-so anybody who has shared one with the person knows it — carrying their own
-payout, before the person joins. A host MUST NOT treat itself as joined while
-the fold binds no key to its id, and writes its own signed join, which binds
-its key and takes the record back: the planted copy, unsigned and authored as
-a now-bound participant, is set aside. `joinedAsMe` / `joined_as_me` in both
-host packages answer it, and `join_needed` in the binding says why a
-device must still join: `not_joined` or `not_bound`.
+**A device is on a bill as itself only once the fold binds its id.** Anybody
+who has shared a bill with a person knows their id, and can write an unsigned
+`joinBill` under it with their own payout before that person joins. So a host
+MUST NOT treat itself as joined while the fold binds no key to its id. It
+writes its own signed join, which binds its key; the planted copy is then set
+aside. `joinedAsMe` / `joined_as_me` in both host packages answer this, and
+`join_needed` in the binding says why a device must still join: `not_joined` or
+`not_bound`.
 
 ### 10.8 Who may withdraw an entry
 
-§10.4 gave one rule for both correction and withdrawal: an `amendEntry` or a
-`voidEntry` must be authored by the author of the entry it targets. That is
-right for correction and wrong for withdrawal, **because voiding is not one
-action**. Removing a duplicate expense, retracting a claim that a debt was
-paid, and taking somebody off the bill differ in who is harmed when the wrong
-person does it, so they differ in who may.
-
-**An `amendEntry` is its author's alone, whatever it targets.** An amendment
-restates the amount and who paid, invisibly; anything looser lets a holder of
-the invite rewrite any figure on the bill.
+**An `amendEntry` is its author's alone, whatever it targets.** One exception,
+for a restated expense, is below.
 
 **An amendment that has been withdrawn does not apply.** Withdrawals are
-resolved before amendments are applied, and an amendment whose own entry is
-withdrawn is discarded with it, so the entry it corrected reads as it was
-written. An implementation that collects amendments first and withdraws
-afterwards leaves a retracted correction standing — the figure a person took
-back is the figure the bill shows.
+resolved before amendments are applied, so the entry it corrected reads as it
+was written.
 
 **A `voidEntry` depends on what it targets:**
 
@@ -2113,242 +1856,181 @@ back is the figure the bill shows.
 
 Anything else is set aside with `unauthorized_entry`.
 
-**Why the creator, for an expense.** An expense is entered by hand and
-duplicated by accident constantly, and the person who entered it may be asleep.
-The creator is the one role every reader can verify without acquaintance: the
-bill's id is the digest of the entry that states their key (§9.4, §10.7). A
-withdrawal is visible in the log and the expense is re-addable, so the cost of
-a wrong one is low — which is not true of the next two.
+**Withdrawing a withdrawal.** A `voidEntry` may target another `voidEntry`. The
+entry the first one removed is then on the bill again.
 
-**Why the creator, for a rate.** While the creator has set no rate, the latest
-`setRate` by §10.2's order decides, and `at` is whatever its author wrote: one dated a year ahead
-outranks every correction until its author takes it back. The creator is the
-one participant every reader can verify, and a rate taken back is visible and
-set again in one entry.
-
-**Why not the creator, for a payment.** Withdrawing a payment reopens a debt
-somebody believed was settled. The person who recorded it may take the claim
-back, and the two it names may reject it — one of whom is owed the money and is
-the only party harmed by a payment that never happened. Giving that to the
-creator as well would let one participant un-settle everybody.
-
-**Withdrawing a withdrawal.** A `voidEntry` may target another `voidEntry`,
-and doing so takes the first withdrawal back: the entry it removed is on the
-bill again. Somebody who withdraws an expense in error must be able to undo it,
-and this is the only mechanism that does.
-
-**A withdrawal is in force unless a withdrawal naming it is itself in force
-and authorised.** `at` plays no part. A `voidEntry` names its target by id, and
-§9.5 makes an id the digest of an entry's content, so a withdrawal can only
-name one that already existed when it was written: what one withdrawal names
-orders it after the other, whatever instants their authors wrote. Deciding by
-`at` instead lets an author's clock, or a backdated entry, leave an undo
-ignored while `withdrawn` reports it applied.
-
-The same digest makes the chains acyclic: an entry cannot name one that names
-it, since each id would have to be computed from the other. So the rule has
-one answer for any set, resolved from the withdrawals that nothing names
-inwards. A chain of three puts the first back in force.
-
-Authorisation is decided first, for every withdrawal, and only an authorised
-one counts when deciding what is in force. Resolving over every withdrawal
-instead lets somebody who may not withdraw an entry cancel the withdrawal of
-somebody who may: the fold reports their entry set aside with
-`unauthorized_entry` and restores the entry anyway, refusing the action and
-honouring it in the same breath.
+**A withdrawal is in force unless a withdrawal naming it is itself in force and
+authorised.** `at` plays no part. Withdrawals never name each other in a
+circle, because each names its target by digest (§9.5). Decide authorisation
+first, for every withdrawal; only an authorised one counts. Then resolve from
+the ones nothing names, inwards. In a chain of three, the first is back in
+force.
 
 An implementation MUST resolve withdrawals this way before applying any of
-them. Applying them in one pass leaves a withdrawn withdrawal still in effect,
-so the entry it removed never comes back and §10.8's own table is unenforceable.
+them.
 
 **Taking somebody off the bill.** A `voidEntry` targeting a `joinBill` MUST be
 refused with `participant_still_named` when any surviving entry that
-participant did not write names them — as an expense's `paidBy` or in its
-split, or as a payment's `from` or `to`. An amended entry names them if either
-the amendment or the entry it corrects does: the amendment may yet be set
-aside when it is applied (§10.4), and the entry then applies as written.
+participant did not write names them: as an expense's `paidBy` or in its split,
+or as a payment's `from` or `to`. An amended entry names them if either the
+amendment or the entry it corrects does.
 
-An entry the participant wrote themselves never holds back their removal.
-Counting it would let them undo it with one entry naming themselves, written
-after it: their join comes back with its old payout and a debt owed to them,
-and no join is written that anybody sees. Their own entries then name
-somebody not on the bill and are set aside. Coming back is a new `joinBill`.
-**A restated expense stays its author's to correct.** A restatement is
-written by the creator, or by the expense's author, taking somebody off; an
-`amendEntry` of it MAY also be authored by whoever wrote the expense it
-restates — following a chain of restatements to the first — and §10.4
-otherwise holds. Withdrawing the restatement stays its author's and the
-creator's alone: withdrawn, it puts back the expense it replaced, which still
-names whoever was taken off. The expense's author takes the expense off by
-withdrawing its first entry, which takes the restatement with it and leaves
-the removal standing, and so does the creator, who may withdraw any expense
-(`expenseWithdrawalTarget` / `expense_withdrawal_target` name the entry to
-withdraw, and `expenseCorrectors` / `expense_correctors` who may correct it). A host MUST NOT write an `amendEntry` of an entry the
-log holds but does not have in force — a withdrawn entry, or one a
-restatement replaced — and refuses with `unauthorized_entry`: the fold admits
-it, the restatement goes stale, and the person taken off is back (`refusalOf`
-/ `refusal_of`).
+- The check runs after every other withdrawal is resolved, so withdrawing their
+  expenses first and then removing them is permitted.
+- An entry the participant wrote themselves never holds back their removal.
+  Once they are off the bill, their own entries that name them are set aside,
+  each reported with its code.
+- Coming back is a new `joinBill`.
 
-A removal plan (below) still counts the person's own entries, so an honest
-removal sets aside no record they wrote of money they paid or received; the
-fold's rule is what stands against one written after it. A removal written
-past the plan sets the person's own entries aside, each reported with its
-code: no more than their author or the creator could already do by
-withdrawing them (§10.8's table).
+**A restated expense stays its author's to correct.** A restatement (below) is
+written by the creator, or by the expense's author, taking somebody off.
 
-The fold cannot apply an entry naming somebody who is not on the bill, so
-without this rule removing somebody silently drops every expense another
-participant entered naming them, as payer or in the split. The check runs after every other
-withdrawal is resolved, so withdrawing their expenses first and then removing
-them is permitted — and is two visible acts rather than one silent one.
+- An `amendEntry` of it MAY also be authored by whoever wrote the expense it
+  restates, following a chain of restatements to the first. §10.4 otherwise
+  holds.
+- Only the restatement's author and the creator may withdraw the restatement.
+  Withdrawn, it puts back the expense it replaced, which still names whoever
+  was taken off.
+- To take the expense off the bill, its author or the creator withdraws its
+  first entry. The restatement goes with it and the removal stands.
+- `expenseWithdrawalTarget` / `expense_withdrawal_target` name the entry to
+  withdraw, and `expenseCorrectors` / `expense_correctors` who may correct it.
 
-**Recording a payment** is subject to the same reasoning and belongs here: a
-`recordPayment` entry MUST be authored by the payment's `from` or its `to`, and
-is otherwise set aside with `unauthorized_payment`. A payment moves both
-parties' balances, so without this rule any holder of the invite could write
-"ben paid ana" and clear a debt neither of them had settled.
+A host MUST NOT write an `amendEntry` of an entry the log holds but does not
+have in force (a withdrawn entry, or one a restatement replaced), and refuses
+with `unauthorized_entry` (`refusalOf` / `refusal_of`). The fold would admit
+it, the restatement would go stale, and the person taken off would be back.
 
-**Asking before writing.** An implementation SHOULD expose this rule as a
-question a caller can ask before appending a `voidEntry`: given an author, the
-entry they mean to withdraw and the bill's creator, either the refusal or
-nothing. `BillLog.refusalOf` / `refusal_of` in both host packages, and
-`entry_refusal` in the binding, answer it for any entry by folding the log
-with the entry in it, so the answer is the fold's own: the §12 code it would
-be set aside with, or nothing. `unknown_participant`, `unknown_entry` and
-`unknown_payment` wait on an entry the device may not hold yet and apply once
-it arrives (`codesAnEntryOutgrows` / `CODES_AN_ENTRY_OUTGROWS`); a host writes
-nothing on any other.
+**Recording a payment.** A `recordPayment` entry MUST be authored by the
+payment's `from` or its `to`, and is otherwise set aside with
+`unauthorized_payment`.
 
-A withdrawal the fold refuses is otherwise still written, still synced, and
-looks to its author exactly like one that worked — the entry is in the log and
-the thing it meant to remove is still on the bill.
+**Asking before writing.** An implementation SHOULD let a caller ask, before it
+appends a `voidEntry`, whether the withdrawal would be refused: given an
+author, the entry they mean to withdraw and the bill's creator, it answers the
+refusal or nothing.
 
-**Asking before taking somebody off.** For a `voidEntry` of a `joinBill` the
-question is what still names the participant, and what of it the author may
-change first. An implementation SHOULD answer it before writing that
-withdrawal. `planRemoval` / `plan_removal` in both host packages, and
-`plan_removal` in the binding, answer it from the log, the bill it folds to,
-the creator, the author and the participant. They read the log as the rule
-above reads it, and from the fold's own answer to it: the entries the fold
-holds in force (`FoldedBill.inForce` / `in_force`) — admitted at ingress, not
-withdrawn, not replaced and not a restatement that does not apply, whether
-the fold went on to apply each one or set it aside — so an entry a verifying
-reader refused, such as one signed by a key other than its author's, names
-nobody; an amended entry through both the entry and the amendment the fold
-chose for it (`amendmentOf` / `amendment_of`); and one reading per entry
-id, since §10.2's union keeps copies of one id under different signatures. They return, in log order:
+`BillLog.refusalOf` / `refusal_of` in both host packages, and `entry_refusal`
+in the binding, answer this for any entry by folding the log with the entry in
+it: the §12 code it would be set aside with, or nothing. `unknown_participant`,
+`unknown_entry` and `unknown_payment` wait on an entry the device may not hold
+yet, and the entry applies once that one arrives (`codesAnEntryOutgrows` /
+`CODES_AN_ENTRY_OUTGROWS`). A host writes nothing on any other code.
 
-- **the expenses the author can write again without them** — applied by the
-  fold, not paid for by them, written by the author or on a bill the author
-  created, and whose split still divides the amount once they are taken out
-  (`splitWithout` / `split_without`): an `equal` or `shares` split shared
-  among the rest, an `itemized` split with them taken off each item, and
-  every member the split's `type` does not read losing them too, since the
-  rule above reads every member whatever the type. An
-  expense named only by the entry an amendment corrects is written again as
-  it reads now;
-- **every other entry that names them**, and why: an expense the fold does
-  not apply, one they paid for, one written by somebody else on a bill the
-  author did not create (with its author), one whose split needs a person's
-  choice — `exact` and `percentage` figures that must still add up, an item
-  only they shared, shares that leave nobody a share — a payment from or to
-  them, and a confirmation they wrote;
-- **every `joinBill` not withdrawn that states them** (`joins`): each change
-  to how somebody is paid restates their record in another join, and they
-  stay on the bill while any one of them stands, so taking them off withdraws
-  every one.
+**Asking before taking somebody off.** Before writing a `voidEntry` of a
+`joinBill`, an implementation SHOULD answer what still names the participant,
+and what of it the author may change first. `planRemoval` / `plan_removal` in
+both host packages, and `plan_removal` in the binding, answer it from the log,
+the bill it folds to, the creator, the author and the participant.
 
-Each expense is written again as a restatement (below), never as an
-amendment: the rule above counts an amended entry as naming them while the
-entry it corrects does. The answer goes stale as soon as another entry
-arrives, so a host SHOULD plan again immediately before writing and write
-nothing when the plan differs from the one the person agreed to
-(`RemovalPlan.sameAs` / `same_as`, `same_removal_plan` in the binding).
+They read:
+
+- the entries the fold holds in force (`FoldedBill.inForce` / `in_force`):
+  admitted at ingress, not withdrawn, not replaced and not a restatement that
+  does not apply, whether the fold applied each one or set it aside. An entry a
+  verifying reader refused, such as one signed by a key other than its
+  author's, names nobody;
+- an amended entry through both the entry and the amendment the fold chose for
+  it (`amendmentOf` / `amendment_of`);
+- one reading per entry id;
+- the person's own entries too, unlike the fold's rule above, so that no record
+  they wrote of money they paid or received is set aside.
+
+They return, in log order:
+
+- **the expenses the author can write again without them.** Such an expense is
+  applied by the fold, not paid for by them, written by the author or on a bill
+  the author created, and its split still divides the amount once they are
+  taken out (`splitWithout` / `split_without`): an `equal` or `shares` split is
+  shared among the rest, and an `itemized` split has them taken off each item.
+  Every member the split's `type` does not read loses them too. An expense
+  named only by the entry an amendment corrects is written again as it reads
+  now;
+- **every other entry that names them**, and why:
+  - an expense the fold does not apply;
+  - an expense they paid for;
+  - an expense written by somebody else on a bill the author did not create
+    (with its author);
+  - an expense whose split needs a person's choice: `exact` and `percentage`
+    figures that must still add up, an item only they shared, shares that leave
+    nobody a share;
+  - a payment from or to them;
+  - a confirmation they wrote;
+- **every `joinBill` not withdrawn that states them** (`joins`). They stay on
+  the bill while any one of them stands, so taking them off withdraws every
+  one.
+
+Each expense is written again as a restatement (below), never as an amendment.
+
+The answer goes stale as soon as another entry arrives. A host SHOULD plan
+again immediately before writing, and write nothing when the plan differs from
+the one the person agreed to (`RemovalPlan.sameAs` / `same_as`,
+`same_removal_plan` in the binding).
 
 **Whole or not at all.** A host SHOULD write the restated expenses only when
-nothing else names the participant and it may withdraw their joins — the
+nothing else names the participant and it may withdraw their joins, as the
 bill's creator or the participant themselves (`mayWithdrawJoins` /
-`may_withdraw_joins`); `RemovalPlan.complete` / `complete()`, and
-`complete` on the binding's plan, hold both — and then withdraw every join
-with them, **in one write**: written apart, a sync between them leaves the
-expenses restated and the participant on the bill.
+`may_withdraw_joins`). `RemovalPlan.complete` / `complete()`, and `complete` on
+the binding's plan, hold both. It then withdraws every join with them, **in one
+write**: written apart, a sync between them leaves the expenses restated and
+the participant still on the bill.
+
 `removalEntries` / `removal_entries` in both host packages, and
 `removal_entries` in the binding, build exactly those entries for a complete
-plan and refuse any other — `unauthorized_entry` when this device may not
-withdraw the joins, `participant_still_named` when something else names
-them. Written alone they leave the participant on the bill, still owed what
-they paid and sharing in nothing else; taking somebody out of one expense is
-an edit of that expense. What writing them moves is
+plan. They refuse any other: `unauthorized_entry` when this device may not
+withdraw the joins, `participant_still_named` when something else names them.
+
 `RemovalPlan.shareChanges` / `share_changes` (`removal_share_changes` in the
-binding): for each participant, how much more they owe in the bill's minor
-units, every restated expense split by §4 before and after. The participant
-taken out has minus their share, the figures sum to zero, an unchanged
-participant is left out, and a running total past §2.2's bounds is refused
-with `amount_overflow`.
+binding) says what writing them moves: for each participant, how much more they
+owe in the bill's minor units, every restated expense split by §4 before and
+after. The participant taken out has minus their share, the figures sum to
+zero, an unchanged participant is left out, and a running total past §2.2's
+bounds is refused with `amount_overflow`.
 
 **Restating an expense.** An `addExpense` carrying `targetId` restates the
-expense that entry added: it replaces it, so the target is not applied, and
-the restatement applies in its place. `basis` names the `amendEntry` the
-fold applied to the target when the restatement was written, and is absent
-when none was. A restatement applies only when, after every withdrawal is
-resolved:
+expense that entry added: the target is not applied, and the restatement
+applies in its place. `basis` names the `amendEntry` the fold applied to the
+target when the restatement was written, and is absent when none was. A
+restatement applies only when, after every withdrawal is resolved:
 
-- its target is an `addExpense` (`amend_kind_mismatch` otherwise) the log
-  holds (`unknown_entry`);
-- its author may withdraw the target by the table above — the target's
-  author or the bill's creator (`unauthorized_entry`);
-- the target is not withdrawn — a restatement of a withdrawn expense goes
-  with it: it applies to nothing and is not set aside, and it applies again
-  if that withdrawal is itself withdrawn;
+- its target is an `addExpense` (`amend_kind_mismatch` otherwise) the log holds
+  (`unknown_entry`);
+- its author may withdraw the target by the table above: the target's author or
+  the bill's creator (`unauthorized_entry`);
+- the target is not withdrawn. A restatement of a withdrawn expense applies to
+  nothing and is not set aside, and it applies again if that withdrawal is
+  itself withdrawn;
 - when the target is itself a restatement, it is the one that applies to its
   own target, and the amendment the fold applies to the target is the one
   `basis` names, or none when `basis` is absent (`restatement_stale`);
-- and no earlier restatement of the same target, by §10.2's order, also
-  passes these checks (`restatement_superseded`).
+- and no earlier restatement of the same target, by §10.2's order, also passes
+  these checks (`restatement_superseded`).
 
-A restatement that does not apply is set aside with its code, leaves its
-target as it stood, and names nobody for the still-named check. These checks
-choose the one restatement that replaces its target **before** its own expense
-is applied: one that passes them replaces the target and supersedes every
-later one even when its expense is then set aside — a split §4 refuses, a
-`paidBy` not on the bill — and the expense is then off the bill until it is
-written again. A host MUST NOT write a restatement its own trial fold sets
-aside (§10.8, "Asking before writing"), so an honest removal never does this. A withdrawn
-restatement does not apply, so withdrawing one puts its target back, or lets
-the next restatement of it apply. A restatement's target can be a
-restatement; ids are digests of their entries, so the chain ends.
+A restatement that does not apply is set aside with its code, leaves its target
+as it stood, and names nobody for the still-named check. Withdrawing a
+restatement puts its target back, or lets the next restatement of it apply.
 
-**Why one, and why `basis`.** A restatement written as a new `addExpense`
-beside a withdrawal of the old one is two entries a second device can write
-again: the creator on a phone and a tablet, or the creator and the expense's
-author, each taking one person off at once, leave two expenses where there was
-one — every one of them is applied, and every remaining participant owes the
-expense twice. Naming the target lets the fold apply one. A restatement also
-copies what its writer read, so one written while the author corrected the
-expense would put the uncorrected figure back and discard the correction with
-nothing set aside to show for it; `basis` makes that restatement stale
-instead, the correction stands, and the participant stays on the bill until
-the removal is planned again from the corrected figure.
+These checks choose the one restatement that replaces its target **before** its
+own expense is applied. It replaces the target and supersedes every later one
+even when its expense is then set aside (a split §4 refuses, a `paidBy` not on
+the bill), and the expense is then off the bill until it is written again. A
+host MUST NOT write a restatement its own trial fold sets aside ("Asking before
+writing", above).
 
-**What removal does not do.** Taking somebody off the bill withdraws their
-joins; it does not change the bill's key (§11.1). They still hold the key, so
-they can read every entry written afterwards, and they can write a new
-`joinBill` that puts them back. A wallet that offers removal SHOULD say both,
-and SHOULD show everybody on the bill a join from somebody whose earlier join
-was withdrawn.
+**Why one, and why `basis`.** Two devices can restate one expense at the same
+time, and only one may count. A stale `basis` means the writer had not seen a
+correction: the correction stands, and the participant stays on the bill until
+the removal is planned again.
 
-**What all of this rests on.** These rules name participant **ids**, and an id
-is unauthenticated until §10.7 binds a key to it. For a participant who has
-published no key, an entry authored as them is admitted unverified, so the
-rules above bind the honest and inconvenience nobody else. The creator is
-bound by the invite, and every participant who joins with a key is bound by
-the id that key derives. A wallet that wants these rules to mean something
-must have every participant publish a key on joining.
+**What removal does not do.** Removal does not change the bill's key (§11.1).
+The person taken off can still read every entry written afterwards, and can
+write a new `joinBill` that puts them back. A wallet that offers removal SHOULD
+say both, and SHOULD show everybody on the bill a join from somebody whose
+earlier join was withdrawn.
 
 ### 10.9 Closing a bill for settling
 
-A bill is paid once, after everything on it is known. The creator says when
-that is by writing a `closeBill`:
+The creator says that a bill is ready to be paid by writing a `closeBill`:
 
 ```json
 {"kind": "closeBill", "close": {"covers": "<digest>"}}
@@ -2358,61 +2040,54 @@ that is by writing a `closeBill`:
 covers = base64url( SHA-256( "splitz-close-v2" || canonical({"balances": B}) )[0..16] )
 ```
 
-where `B` maps each participant to what the bill's expenses alone leave them
-— the amounts they paid less their shares under §4, summed over every
-expense §10.3 applies, in minor units as a JSON integer — and holds only the
-participants whose figure is not zero. Payments and confirmations play no
-part. `canonical` is §9's encoding, which orders `B`'s members. The fold
-reports this digest as what a close written now covers (`closedOver` /
-`closed_over`), and reports the bill **closed**, naming the close
+`B` maps each participant to what the bill's expenses alone leave them: the
+amounts they paid less their shares under §4, summed over every expense §10.3
+applies, in minor units as a JSON integer. It holds only the participants whose
+figure is not zero. Payments and confirmations play no part. `canonical` is
+§9's encoding.
+
+The fold reports this digest as what a close written now covers (`closedOver` /
+`closed_over`). It reports the bill **closed**, naming the close
 (`closeEntry`), while a close in force:
 
-- was written by the creator — any other author's is set aside with
+- was written by the creator. Any other author's is set aside with
   `unauthorized_entry`, and so is the creator's when a verifying fold has not
   bound the creator's key;
-- carries `covers` as 16 bytes in §9.4's canonical unpadded base64url — a
+- carries `covers` as 16 bytes in §9.4's canonical unpadded base64url. A
   padded, non-canonical or other-length value is set aside with
   `bill_type_error`;
 - covers what the expenses now leave everybody owing;
 - and is the creator's latest close by §10.2's order, counting one withdrawn.
 
-A withdrawn close is a reopen: it stays the latest, so the bill reads open
-even when its expenses return to what an earlier close covered, and two
-closes over one set of expenses take one reopen. A withdrawn close reopens
-whether or not it was well formed: withdrawing it is the creator saying the
-bill is open. A close set aside and not withdrawn decides nothing. A close is
-amended as any entry is (§10.4: by its author, the creator), and the
-amendment's `covers` is what it covers. A later close over fewer expenses than the bill now holds leaves it
-open, whatever an earlier close covered.
+**Reopening.** The creator alone withdraws a close, and that reopens the bill.
+A withdrawn close stays the latest, whether or not it was well formed, so the
+bill reads open even when its expenses return to what an earlier close covered.
+A fresh close closes the bill again. A close set aside and not withdrawn
+decides nothing. The creator may amend a close (§10.4), and the amendment's
+`covers` is what it covers.
 
-**A close is not dated against the expenses.** Only one close against another is put in §10.2's order. Any expense added, corrected or withdrawn
-after the creator closed the bill that changes what somebody owes gives
-another digest, and the bill is open again, whatever `at` that expense
-carries. Deciding by time would let a clock set back keep a bill closed over
-an expense it never saw. An expense that moves nobody's figure — one paid by
-and shared by the same person, say — leaves it closed: what the creator
-closed is what everybody owes, and that has not changed. A close is withdrawn
-by the creator alone (§10.8's default: its author), which reopens the bill; a
-fresh close over the expenses as they stand closes it again.
+**A close is not dated against the expenses.** An expense added, corrected or
+withdrawn after the close opens the bill again when it changes what somebody
+owes, whatever its `at`. One that moves nobody's figure, such as an expense
+paid by and shared by the same person, leaves the bill closed.
 
-**A close or reopen is dated after the last one.** The latest close decides,
-so a creator writing from a second device whose clock trails the reopen it
-read would write a close that sorts before that reopen and never closes,
-however often it is written. A host MUST date a close, and the withdrawal of
-a close, no earlier than one millisecond after the latest `at` (§9.3) of any
+**A close or reopen is dated after the last one**, or a device whose clock
+trails could never close the bill. A host MUST date a close, and the withdrawal
+of a close, no earlier than one millisecond after the latest `at` (§9.3) of any
 close the creator wrote or any withdrawal of one the creator wrote, when that
-is later than its own clock. Under a verifying fold only an entry that verifies
-against the creator's bound key counts, and with no key bound none does
-(§10.3). A close or withdrawal anybody else wrote is set aside and dates
-nothing: one dated at the last instant §9.3 admits would otherwise leave no
-later instant for any close, and the bill could never be paid (§14.9). When
-no instant one millisecond later exists, the host refuses with
-`bill_type_error`. `closeFor` / `close_for` and `reopenFor` / `reopen_for` do,
-from `FoldedBill.lastCloseAt` / `last_close_at`.
+is later than its own clock.
 
-Payments and confirmations do not change what a close covers. A payment is
-admitted to an open bill exactly as to a closed one: one somebody already made
-is a fact, and §14.9 is what keeps a host from starting one.
+- Under a verifying fold only an entry that verifies against the creator's
+  bound key counts, and with no key bound none does (§10.3).
+- A close or withdrawal anybody else wrote is set aside and dates nothing.
+- When no instant one millisecond later exists, the host refuses with
+  `bill_type_error`.
+
+`closeFor` / `close_for` and `reopenFor` / `reopen_for` do this, from
+`FoldedBill.lastCloseAt` / `last_close_at`.
+
+An open bill admits a payment exactly as a closed one does. §14.9 keeps a host
+from starting one.
 
 ## 11. Invites
 
@@ -2426,186 +2101,128 @@ splitz://join?v=1&b=<billId>&k=<key>&n=<name>[&x=<expiry>]
 under. **This protocol carries the key; it does not encrypt.**
 
 **The grammar is exact, and a reader MUST NOT delegate it to a general URI
-library.** A general parser brings its own answers to questions this format has
-to fix itself, and two libraries answer them differently:
+library**, because two libraries read these cases differently:
 
 - The scheme and host are matched **case-sensitively** against `splitz://join`.
   `SPLITZ://join` and `splitz://JOIN` are not invites.
 - Nothing may follow `join` but an optional `?` and a query. A path, a port,
-  userinfo or a fragment makes it not an invite; a `#` inside the query is an
+  userinfo or a fragment makes it not an invite. A `#` inside the query is an
   ordinary character of the value it appears in.
 - Values are percent-encoded outside the unreserved set plus `!*'()`. On
-  reading, **`+` is a literal plus, never a space**: that convention belongs to
-  HTML form encoding, and a `+` inside a bill id or a key must survive the round
-  trip. A malformed escape is left literal.
-- Where a parameter appears more than once, **the first occurrence wins**. The
-  alternative lets one code present one version to a reader that scans forwards
-  and another to a reader that does not.
-- `v` MUST be a bare decimal integer of at least 1 — no sign, no padding, no
-  whitespace — and `k` MUST decode as unpadded base64url. ZIP 321 requires `+`,
-  `/` and `=` to be refused, and a key that decodes under one alphabet and not
-  the other is two wallets deriving two different keys from one code.
+  reading, **`+` is a literal plus, never a space**. A malformed escape is left
+  literal.
+- Where a parameter appears more than once, **the first occurrence wins**.
+- `v` MUST be a bare decimal integer of at least 1, and `k` MUST decode as
+  unpadded base64url, which refuses `+`, `/` and `=`.
 
-**Scan padding.** A code arrives from a camera, a clipboard or a text file and
-may carry padding at either end. A reader MUST strip exactly U+0009, U+000A,
-U+000D, U+0020 and U+FEFF from both ends before matching the scheme, and MUST
-NOT strip anything else.
+**Scan padding.** A reader MUST strip exactly U+0009, U+000A, U+000D, U+0020
+and U+FEFF from both ends before matching the scheme, and MUST NOT strip
+anything else. Do not use a language's `trim`: Dart's `String.trim()` strips
+U+FEFF and Rust's `str::trim()` does not. The same characters inside the URI
+are content, so `splitz://join ?v=1` is not an invite.
 
-A general `trim` is not this set, and two standard libraries do not agree on
-what it is: Dart's `String.trim()` strips every Unicode `White_Space` character
-*and* U+FEFF; Rust's `str::trim()` strips that whitespace and leaves U+FEFF. So
-one QR code with a leading byte order mark is an invite to one reader and
-`invite_not_an_invite` to the other.
-
-Padding is stripped at the ends only. The same characters anywhere inside the
-URI are content, and `splitz://join ?v=1` is not an invite.
-
-**`b`** MUST hold only base64url characters — `A`–`Z`, `a`–`z`, `0`–`9`, `-`
-and `_` — and at most 128 of them, or it is refused with `invite_bad_bill_id`.
-
-A bill's id is the digest §9.4 derives, so nothing outside that alphabet came
-from a derivation; and a reader hands the id straight on as the name of a file,
-a relay channel or a row, with nothing between the camera and that use but this
-parser. **This refuses a `+`**, which the percent-decoding rule above otherwise
-leaves intact: it is not in the alphabet, so a `b` carrying one is not an id
-this protocol made. A derived id is 22 characters; the cap is generous rather
-than tight.
+**`b`** MUST hold only base64url characters (`A`–`Z`, `a`–`z`, `0`–`9`, `-` and
+`_`) and at most 128 of them, or it is refused with `invite_bad_bill_id`. A
+reader uses the id as the name of a file, a relay channel or a row. **This
+refuses a `+`.** A derived id (§9.4) is 22 characters.
 
 `n` is optional and reads as empty when absent.
 
 **`x`** is optional and holds the invite's expiry as a Unix timestamp in
 seconds. **`v` and `x` are both bare decimal integers**: ASCII digits only, no
-sign, no padding, no whitespace, and at most `9223372036854775807` — nineteen
+sign, no padding, no whitespace, and at most `9223372036854775807`, nineteen
 digits. Anything else is `invite_missing_version` and `invite_bad_expiry`
 respectively.
 
-**An over-long numeral is refused, never raised.** A bound expressed only as
-a comparison has to build the number first, and a reader whose integer type
-refuses to convert an over-long numeral at all then fails on exactly the input
-the bound exists to refuse. Checking the length first is one way; catching the
-conversion is another. What a reader may not do is let the numeral escape as
-something other than `invite_missing_version` or `invite_bad_expiry`.
+**An over-long numeral is refused, never raised**, with the same codes.
 
-Padding is refused for the same reason for both: `007` and `7` are one value
-written two ways, and a length bound and a value bound disagree about which
-numerals they are.
+**An encoder refuses what this parser refuses.**
 
-**An encoder refuses what this parser refuses.** A bound enforced only on
-decode lets a caller build a URI no reader accepts, and the caller hears about
-it from somebody else's scanner.
+The refusals:
 
-`invite_missing_version` covers a `v` that is absent **and** one that is
-present and unreadable — non-decimal, padded, zero, or past the bound. A
-wallet's user-facing string is derived from the code (§12), so it says the
-invite states no version it can read, never that it states none.
+- `invite_not_an_invite`: anything that is not this scheme and host.
+- `invite_missing_version`: `v` is absent, or present and unreadable
+  (non-decimal, padded, zero, or past the bound). A wallet's message for it
+  says the invite states no version it can read, never that it states none.
+- `invite_future_version`: a version above the reader's.
+- `invite_missing_bill_id`: `b` is missing or empty.
+- `invite_missing_key`: `k` is missing or empty, or is not the 32 bytes of a
+  bill key (§11.3) as unpadded base64url.
+- `invite_bad_expiry`: `x` cannot be read.
 
-Missing `v` is `invite_missing_version`; a version above the reader's is
-`invite_future_version`; missing or empty `b` is `invite_missing_bill_id`;
-missing or empty `k`, or one that is not the 32 bytes of a bill key (§11.3) as
-unpadded base64url, is `invite_missing_key`; an unparseable `x` is
-`invite_bad_expiry`. Anything that is not this scheme and host is
-`invite_not_an_invite`.
+Scanning the code is the whole of joining: no account, no server. Anyone who
+photographs the screen can also join, and holds the bill's key for good: **an
+invite is a bearer credential this protocol cannot revoke.** This version does
+not specify moving a bill to a new key.
 
-Scanning the code is the whole of joining: no account, no server. That also
-means anyone who photographs the screen can join, and holds the bill's key for
-good: **an invite is a bearer credential this protocol cannot revoke.** `x` does
-not change that. It is unauthenticated text, so removing it yields an invite
-that opens the same bill, and the §11.2 payload carries no `x` at all. A key
-that has been shown is shown; a host that wants to stop reading by people who
-saw it has to move the bill to a new key, which this version does not specify.
-`x` is a freshness hint a host MAY show a joiner, and nothing more.
+`x` does not change that. It is unauthenticated text that anyone can remove,
+and the §11.2 payload carries no `x` at all. It is a freshness hint a host MAY
+show a joiner, and nothing more.
 
-**This protocol parses `x` and does not enforce it.** No refusal code here
-means "expired", and no reader compares it to a clock: a clock is not in this
-document's reach, the two devices' clocks disagree, and `at` is already
-whatever its author wrote. Honouring an expiry is the host's (§13).
-`isInviteExpired` / `is_invite_expired` answers the hint for a host that
-shows it: an invite is expired when it carries `x` and the host's clock, in
-whole Unix seconds, is past it. Seconds, because `x` may be any of nineteen
-digits and scaling it to milliseconds overflows.
+**This protocol parses `x` and does not enforce it.** No refusal code means
+"expired", and no reader compares `x` to a clock. Honouring an expiry is the
+host's (§13). `isInviteExpired` / `is_invite_expired` answers the hint: an
+invite is expired when it carries `x` and the host's clock, in whole Unix
+seconds, is past it. Compare in seconds: scaling `x` to milliseconds can
+overflow.
 
-**An invite may travel as an https link.** `https://<rest>#<invite URI>`: the
-invite URI above, whole, as the fragment of a link whose `<rest>` the sharer
-chooses. A browser never sends a fragment to the link's host, so the key
-reaches nobody but whoever holds the link, and a chat app shows an https link
-as one a person can tap. After scan padding is stripped, a reader that meets
-`https://` — matched case-sensitively — takes everything after the first `#`
-and reads it under every rule above; a link with no `#` is
-`invite_not_an_invite`, and padding inside the fragment is content. An encoder
-refuses a `<rest>` that is empty, begins with `/`, or holds anything but
-printable ASCII (`!` to `~`) or a `#`, with `invite_bad_link`.
+**An invite may travel as an https link**: `https://<rest>#<invite URI>`, with
+the whole invite URI above as the fragment and a `<rest>` the sharer chooses. A
+browser never sends a fragment to the link's host, so the host does not learn
+the key.
+
+- After scan padding is stripped, a reader that meets `https://`, matched
+  case-sensitively, takes everything after the first `#` and reads it under
+  every rule above. Padding inside the fragment is content.
+- A link with no `#` is `invite_not_an_invite`.
+- An encoder refuses with `invite_bad_link` a `<rest>` that is empty, begins
+  with `/`, or holds a `#` or anything but printable ASCII (`!` to `~`).
 
 ### 11.2 Scanned payloads
 
 `splitz1:<base64url>` carries an invite together with the log, so a joiner who
-scans it holds a bill rather than an id. `splitzd1:<base64url>` carries a
-joiner's answer: the entries the inviter has not seen. Two scans, no network.
+scans it holds the bill. `splitzd1:<base64url>` carries the joiner's answer:
+the entries the inviter has not seen. Two scans, no network.
 
-**A payload is capped at 2322 characters of encoded body in both
-directions** — the base64url after the prefix, not the whole scanned string.
-The prefix is fixed and known, so measuring it would make the two prefixes
-carry different amounts; the cap leaves room for the longer of them instead. Refusing to encode
-past it (`payload_too_large`) keeps a device from producing a code no camera
-can read; refusing to *decode* past it keeps a stranger's code from handing a
-device more work than a QR code could have carried. A cap enforced only on
-encode bounds what an implementation emits rather than what it accepts, which
-is the wrong direction for a trust boundary. A bill that has outgrown a scan
-needs a relay.
-
-The body is an object carrying `v` and `log`. **`v` is bounded exactly as
-§11.1 bounds the invite's**: an integer of at least 1 and at most
-`9223372036854775807`, and anything else is `payload_damaged`. Without the
-bound each reader's integer type decides what one code means, and one QR
-becomes `payload_damaged` to one wallet and `payload_future_version` to
-another.
-
-**Only `splitz1:` carries an `invite`**, and only an object is one. It is
-*intended* to hold §11.1's `v`, `b` and `k`, without which a joiner has the
-log and not the key it is encrypted under — but this section checks only that
-it is an object. An empty one is accepted, and what is inside is the caller's
-to put through §11.1. A reader **MUST** ignore an `invite` on a
-`splitzd1:` payload and one that is not an object. A delta's reader already
-holds a key, and a second one arriving from a peer names a bill and a key that
-reader never chose. The member is carried verbatim for the caller to put
-through §11.1; this section does not validate what is inside it.
-
-**A body nests at most 64 levels deep**, and deeper is `payload_damaged`.
-**§10.1 bounds a single entry at 62**, with `bill_type_error`: the two levels
-a payload wraps an entry in, the body and its `log`, put an entry of 62 at
-64, and one admitted any deeper would make every payload carrying the bill
-unreadable for good. The bound is applied at §10.1 because an entry arriving
-over a relay (§11.3) never passes through this section at all — and every pass that touches it walks it, deriving its id by
-encoding it. A limit at one door only is a limit on the door nobody uses.
-**The body itself is level 1, and every value occupies a level, scalars
-included** — a string inside an array inside the body is level 3. Counting
-only the containers gives a figure one smaller and a reader who does that
-accepts a body these readers refuse, which is the divergence this paragraph
-exists to prevent.
-
-The limit is stated here rather than inherited from whichever JSON library a
-reader links: one parser gives up at its own depth and another does not. The
-cap is no defence, because a level of nesting costs two bytes. The deepest a
-conforming document reaches is a participant id inside the `sharedBy` array
-inside an itemised split, at **nine**: body, `log`, the entry, `expense`,
-`split`, `items`, the item, `sharedBy`, the id.
+**A payload is capped at 2322 characters of encoded body in both directions**:
+the base64url after the prefix, not the whole scanned string. A device refuses
+to encode past the cap (`payload_too_large`) and refuses to *decode* past it. A
+bill that has outgrown a scan needs a relay.
 
 2331 is what a version-40 QR code holds in byte mode at error-correction level
-M, and the scanned string is the prefix and the body together: 2322 is that
-less the 9 characters of `splitzd1:`, so a body at the cap renders at level M
-behind either prefix. A body of 2331 behind `splitz1:` is 2339 characters,
-which no version-40 code at M holds. **The cap is that ceiling rather than a
-fraction of it, because the format starts near it.** Every entry carries an 86-character signature; the
-`createBill` a 43-character creator key and a 22-character nonce; a joiner's
-participant a 43-character identity key (§10.7); a payout address about 106; and
-base64url adds a third again.
+M. 2322 is that less the 9 characters of `splitzd1:`, so a body at the cap fits
+behind either prefix.
 
-Every figure below comes from a case in `vectors/payload.json`, which is
-where the measurement lives; the numbers here follow it, and **the vector is
-the normative statement**. Each row names its case, because the composition is
-what sets the size and prose cannot carry all of it: rows three to five are
-measured with ids `ana`/`ben`/`cai`, display names of three characters, a bill
-name of six, 106-character payout addresses, and an expense whose description
-is six characters.
+The body is an object carrying `v` and `log`. **`v` is bounded exactly as §11.1
+bounds the invite's**: an integer of at least 1 and at most
+`9223372036854775807`, and anything else is `payload_damaged`.
+
+**Only `splitz1:` carries an `invite`**, and only an object is one. It is
+*intended* to hold §11.1's `v`, `b` and `k`. This section checks only that it
+is an object, so an empty one is accepted, and the caller puts what is inside
+through §11.1. A reader **MUST** ignore an `invite` on a `splitzd1:` payload
+and one that is not an object. A delta's reader already holds a key and must
+not take a second one from a peer.
+
+**A body nests at most 64 levels deep**, and deeper is `payload_damaged`.
+**§10.1 bounds a single entry at 62**, with `bill_type_error`: the body and its
+`log` add two levels, and an entry that arrives over a relay (§11.3) never
+passes through this section. **The body itself is level 1, and every value
+occupies a level, scalars included**: a string inside an array inside the body
+is level 3. The deepest a conforming document reaches is **nine**: body, `log`,
+the entry, `expense`, `split`, `items`, the item, `sharedBy`, the id. Do not
+rely on a JSON library's own depth limit.
+
+What fills a payload: an 86-character signature on every entry; a 43-character
+creator key and a 22-character nonce on the `createBill`; a 43-character
+identity key (§10.7) on a joiner's participant; about 106 for a payout address;
+and base64url adds a third again.
+
+Every figure below comes from the named case in `vectors/payload.json`, and
+**the vector is the normative statement**. Rows three to five use ids
+`ana`/`ben`/`cai`, display names of three characters, a bill name of six,
+106-character payout addresses, and an expense whose description is six
+characters.
 
 | payload | case in `vectors/payload.json` | encoded |
 |---|---|---|
@@ -2615,31 +2232,25 @@ is six characters.
 | three participants with payout addresses, no expenses | `three_payable_participants_and_no_expenses` | **2188** |
 | three participants with payout addresses, one expense | `three_payable_participants_and_one_expense` | refused |
 
-The headroom on the third row is 211 characters, so the free text on an
-expense is part of the budget: the same bill with a 165-character description
-is refused.
-
-**The second half of that table is the number a wallet plans against.** A
-signed bill with no payout address on it cannot be settled from, and each
-participant that carries one costs between 531 and 553 characters, depending
-on the length of their id and display name. So a scanned
-`splitz1:` reaches **two people and one expense, or three people and none.** A
-bill past that needs a relay — which is what "a bill that has outgrown a scan"
-above means, and it is reached sooner than the floor suggests.
+**Plan against the last three rows.** A scanned `splitz1:` reaches **two people
+and one expense, or three people and none.** A bill past that needs a relay.
+Each participant with a payout address costs between 531 and 553 characters,
+depending on the length of their id and display name. The third row leaves 211
+characters, so free text counts too: the same bill with a 165-character
+description is refused.
 
 An implementation **MUST NOT** set the cap below the smallest signed bill, and
 a conformance suite **SHOULD** assert that the smallest signed bill encodes.
-Note the floor is not a licence: a cap between the floor and the ceiling
-refuses no bill at all in the first row and every bill in the fourth.
 
-A body that is not this prefix is `payload_not_a_payload`; one whose base64url
-does not decode is `payload_damaged`; one that decodes to anything but RFC 8259
-JSON — a `NaN` or `Infinity` literal, a number no double holds such as
-`1e400`, a string carrying a lone surrogate — is `payload_damaged` too,
-because a reader that took `1e400` as infinity and one that refused it hold
-different logs from one scan; one that decodes to an object carrying no
-log is `payload_missing_body`; a version above the reader's is
-`payload_future_version`.
+The refusals:
+
+- `payload_not_a_payload`: the text starts with neither prefix.
+- `payload_damaged`: the base64url does not decode, or it decodes to anything
+  but RFC 8259 JSON. A `NaN` or `Infinity` literal, a number no double holds
+  such as `1e400`, and a string carrying a lone surrogate are not RFC 8259 JSON
+  here. JSON that is not an object is damaged too.
+- `payload_missing_body`: the body is an object carrying no log.
+- `payload_future_version`: a version above the reader's.
 
 The encoded body is canonical JSON (§9.3), base64url without padding. Scan
 padding (§11.1) is stripped from both ends before the prefix is matched and
@@ -2647,95 +2258,70 @@ before the size is measured, so padding does not count toward the cap.
 
 ### 11.3 Sealing an entry for a transport
 
-§11.2's payloads carry a log between two phones in the room. A bill that
-outgrows a scan needs a relay, and the moment an entry crosses a wire it is the
-graph of who ate with whom and who owes whom — which nothing outside the bill
-should hold. So an entry is sealed under the invite's key before any transport
-sees it, and a relay stores a blob, its size, and when it changed.
-
-Encrypting it is the host's (§13). What this section fixes is everything two
-wallets must agree on **before** the cipher runs, because a wallet that differs
-on any of it writes blobs another cannot open — or opens them and stores every
-entry twice.
+Each entry is sealed under the invite's key before any transport sees it, so a
+relay stores only a blob, its size, and when it changed. The host does the
+encrypting (§13). This section fixes what two wallets must agree on.
 
 **The cipher** is XChaCha20-Poly1305: a 192-bit nonce, a 256-bit key, a 128-bit
-tag. The nonce is long enough to be drawn per blob without the birthday bound a
-96-bit nonce carries, so no device keeps a counter and no two devices
-coordinate one.
+tag.
 
 **The key** is the 32 bytes the invite carries as `k` (§11.1).
 
-**The plaintext** is the entry's canonical JSON (§9.3), UTF-8 — **canonical,
-not whatever the encoder emitted** — padded (below) in a version 2 frame. The nonce is derived from these bytes, so
-two implementations ordering keys differently seal one entry into two different
-blobs and a relay keyed by content holds both. Neither can detect it alone:
-each opens its own perfectly.
+**The plaintext** is the entry's canonical JSON (§9.3), UTF-8, **not whatever
+the encoder emitted**, and padded (below) in a version 2 frame.
 
 **The padding.** A version 2 frame seals the plaintext followed by one `0x80`
-byte and then zero bytes, to the smallest of 1024, 2048, 4096, 8192, 16384
-and 32768 bytes that holds both (`padSealed` / `pad_sealed`). A blob's size
-then says which bucket its entry fell in and not how long it is: a join, a
-payment record, a confirmation and a small expense all fall in the first, and
-look alike. An entry whose canonical bytes and the marker are over 32768 is
-refused with `sealed_too_large` (`sealedSizeRefusal` /
-`sealed_size_refusal`): a host MUST NOT write one — `signEntry` /
-`sign_entry` refuses it, since sealed it reaches no other device — and
-§10.1 sets one aside wherever it arrives from, so no device counts an entry it
-could never pass on. A new expense — an `addExpense` with no `targetId` — is
-refused the same way once it leaves less than 1024 bytes under that bound
-(`restatementRoom` / `RESTATEMENT_ROOM`), so the restatement that may later
-replace it (§10.8) still seals. A push leaves out an entry that cannot be
-sealed and sends the rest. A reader opens a version 2 plaintext only when it
-ends in `0x80` and then only zeros and its length is the smallest bucket that
-holds what precedes the zeros (`unpadSealed` / `unpad_sealed`); anything else
-is `sealed_malformed`, because one plaintext has one padding.
+byte and then zero bytes, to the smallest of 1024, 2048, 4096, 8192, 16384 and
+32768 bytes that holds both (`padSealed` / `pad_sealed`). A blob's size then
+shows only which bucket its entry fell in.
+
+- An entry whose canonical bytes and the marker are over 32768 is refused with
+  `sealed_too_large` (`sealedSizeRefusal` / `sealed_size_refusal`). A host MUST
+  NOT write one: `signEntry` / `sign_entry` refuses it, and §10.1 sets one
+  aside wherever it arrives from.
+- A new expense (an `addExpense` with no `targetId`) is refused the same way
+  once it leaves less than 1024 bytes under that bound (`restatementRoom` /
+  `RESTATEMENT_ROOM`), so that a later restatement of it (§10.8) still seals.
+- A push leaves out an entry that cannot be sealed and sends the rest.
+- A reader opens a version 2 plaintext only when it ends in `0x80` and then
+  only zeros, and its length is the smallest bucket that holds what precedes
+  the zeros (`unpadSealed` / `unpad_sealed`). Anything else is
+  `sealed_malformed`.
 
 **The nonce** is `SHA-256(plaintext)` truncated to 24 bytes, over the padded
-bytes in a version 2 frame. Derived rather than random, and padding is
-deterministic, so the same entry always seals to the same blob: a relay stores it
-once however many times it is pushed, and two devices that both hold an entry
-produce byte-identical ciphertext.
-
-Two *different* plaintexts never share a nonce, which is the one condition the
-cipher requires — a single byte of difference gives a different digest.
-Deriving it from the entry id instead would repeat a nonce whenever two
-payloads carried one id, and a stream cipher under a repeated (key, nonce)
-hands a relay the xor of two plaintexts it holds no key for. A random nonce
-would avoid reuse and make every re-sync a fresh blob, growing the channel
-without bound.
+bytes in a version 2 frame. The same entry therefore always seals to the same
+blob, and a relay stores it once however many times it is pushed. Do not derive
+the nonce from the entry id: two payloads under one id would repeat a nonce,
+and a relay could then read the xor of two plaintexts.
 
 **The frame** is, in order: one version byte, the 24-byte nonce, then the
-cipher's output — ciphertext followed by its tag. The whole is unpadded
-base64url. A reader knowing the fixed nonce and tag lengths splits it apart
-with no length fields.
+cipher's output, which is ciphertext followed by its tag. The whole is unpadded
+base64url. There are no length fields.
 
-The version written is **2**; a reader opens versions 1 and 2, and version
-1 seals the plaintext without padding. A reader MUST refuse one above its own with
-`sealed_future_version` rather than guess, and one below 1, an unparseable
-body, or a frame too short to hold a nonce and a tag with `sealed_malformed`.
-**A version of zero is a malformed frame and not a future format:** telling
-somebody their app is too old sends them to an update that will not help. A
-sync counts a blob in a later format apart from one that does not open
+The version written is **2**. A reader opens versions 1 and 2; version 1 seals
+the plaintext without padding. A reader MUST refuse one above its own with
+`sealed_future_version` rather than guess, and refuse with `sealed_malformed`
+one below 1, an unparseable body, or a frame too short to hold a nonce and a
+tag. **A version of zero is a malformed frame and not a future format**: an app
+update would not help.
+
+A sync counts a blob in a later format apart from one that does not open
 (`SyncResult.tooNew` / `too_new`; `OpenedBlobs.too_new` in the binding), so a
 person is told their app needs an update rather than that somebody holds a
 different key.
 
 **The channel** a bill's blobs are pushed to and pulled from is the bill id's
-SHA-256, lower-case hex. A digest rather than the id itself, because the id is
-a live address printed in every invite; every participant knows it and computes
-the same channel, and a relay that only ever sees traffic cannot run it
-backwards.
+SHA-256, lower-case hex. Every participant computes the same channel, and a
+relay cannot turn it back into the id.
 
-**What a relay is not told, and what it still learns.** It never sees a name,
-an amount or an address. It does see how many blobs a channel holds, which
-bucket each fell in, and when each is written and read — a count of entries and
-a rhythm of activity — and the network address a request comes from, unless the
-route hides it. By timing it can tell which channels one device reads. A wallet that needs more than that needs a different transport, and
-this protocol does not specify one.
+**What a relay learns.** It never sees a name, an amount or an address. It does
+see how many blobs a channel holds, which bucket each fell in, when each is
+written and read, and the network address a request comes from, unless the
+route hides it. By timing it can tell which channels one device reads.
 
-**A blob that does not open** — wrong key, altered bytes, or a plaintext that
-is not an entry — is skipped, not raised. One unopenable blob on a channel must
-not stop the rest of a sync: anybody who has the channel can push one.
+**A blob that does not open** (wrong key, altered bytes, or a plaintext that is
+not an entry) is skipped, not raised. Anybody who has the channel can push one,
+and it must not stop the rest of a sync.
 
 ## 12. Error codes
 
@@ -2870,9 +2456,8 @@ input at all is conformant without it.
 ## 14. What a host must supply, show and refuse
 
 §13 lists what this protocol leaves to a wallet. This section states what it
-requires of one. Keeping the wire format is not sufficient: the rules below
-decide what a person is asked to pay, and a wallet that keeps §1–§12 and
-breaks these sends money to the wrong place or sends it twice.
+requires of one. A wallet that keeps §1–§12 and breaks these rules sends money
+to the wrong place or sends it twice.
 
 ### 14.1 What a host supplies
 
@@ -2881,279 +2466,252 @@ breaks these sends money to the wrong place or sends it twice.
 - **The address it is paid at, or none.** A participant with no address is
   reported under §8.5 and MUST NOT be dropped from a request.
 - **A clock** producing §9.3 instants. It is read when an entry is written and
-  never while folding: §10.2 orders a log by instant, so a fold that consulted
-  a clock would return different bills for one entry set.
-- **Unpredictable randomness** for §9.4's nonce. A bill's id is the digest of
-  the entry that opened it, so two bills with the same name, currency, split and
-  instant by the same participant are one bill if their nonces repeat.
+  never while folding, so that one entry set always gives one bill.
+- **Unpredictable randomness** for §9.4's nonce. With a repeated nonce, two
+  bills with the same name, currency, split, instant and creator are one bill.
 - **A way to send** a §8 payment request, answering as §14.3 requires.
 - **Optionally a signature and a verifier** over §10.6's message. A host that
-  supplies neither leaves every participant unauthenticated, which §10.7
-  admits and which is a different statement from a bill whose identities were
-  checked and found sound.
+  supplies neither leaves every participant unauthenticated (§10.7).
 
 ### 14.2 What a host MUST put in front of a payer before settling
-
-Each of these is an answer the protocol produces and discards nowhere. A
-request that omits them looks, to the person paying, exactly like one that has
-nothing to omit.
 
 - Every recipient the request cannot carry, with the reason for each (§8.5).
 - Every pay-to address the fold recorded as replaced (§10.3): any payout of a
   participant whose key is not bound, the first of one whose key is.
 - Every debt with a payment recorded and not yet confirmed (§10.5).
 - Every recipient paid by a preference other than their first (§14.8).
-- Every output to a transparent address (§9.1), and that the payment is
-  public on chain, once for each such output — every output of the request
+- Every output to a transparent address (§9.1), and that the payment is public
+  on chain, once for each such output. This covers every output of the request
   handed to the wallet, a swap's deposit (§14.10) as much as a debt's.
 - For every rerouted payment (§6.3), each debt it covers that is owed to
-  somebody other than its payee: to whom, and how much. Payments the bill
-  records between other people decide who a payer is asked to pay, and a
-  participant can write both sides of one, so a line that names only the
-  payee hides that the debt was somebody else's.
+  somebody other than its payee: to whom, and how much.
 - Every recipient paid more than the debts the bill records explain, and that
-  it is so (§6): a refund somebody else attributed to the payer is the one
-  thing coverage cannot account for.
-- The rate the request was priced at, and the ZEC amount and address of
-  every output. A participant owed money can set the rate, and a
-  request stated only in the bill's currency hides what that rate did to the
-  ZEC it asks for.
+  it is so (§6).
+- The rate the request was priced at, and the ZEC amount and address of every
+  output.
 
 A host SHOULD also compare the rate with a live price where it can read one,
-and warn when they are 5% or more apart: the difference as a percentage of
-the live price, truncated toward zero, 5 or more either way — so a rate of
-1050 against a live 1000 warns (5) and 1000 against a live 1050 does not (−4)
-(`ratePercentOff` / `rate_percent_off`,
-`rateFarFromLive` / `rate_far_from_live`), saying so when it has no live price
-to compare; and SHOULD warn a payer when whoever set the rate is somebody the
-request pays. Both are figures a person with a stake in them chose.
+and warn when they are 5% or more apart. The difference is a percentage of the
+live price, truncated toward zero, 5 or more either way: a rate of 1050 against
+a live 1000 warns (5), and 1000 against a live 1050 does not (−4)
+(`ratePercentOff` / `rate_percent_off`, `rateFarFromLive` /
+`rate_far_from_live`). It says so when it has no live price to compare. A host
+SHOULD warn a payer when whoever set the rate is somebody the request pays.
 
-A payee MUST be shown the same before confirming a payment: the ZEC the
-record says was sent, the rate it was priced at, and its reference. A
-confirmation settles the debt in the bill's currency, so a payee who confirms
-a record without reading its ZEC accepts whatever the payer's rate made of it.
+A payee MUST be shown the same before confirming a payment: the ZEC the record
+says was sent, the rate it was priced at, and its reference.
 
-`checkPayerReview` / `check_payer_review` in both host packages, and in the
-binding, runs the payer's list against the text a review screen shows. It is
-given the obligation about to be sent, the folded bill and the strings the
-screen displays, and answers each fact above that the text does not contain:
-every unpayable recipient's name and the wallet's words for its reason, the
-name of every participant whose address was replaced together with the
-wallet's words that it was (given under `replaced_address`, and found once
-for each such participant: a name is on every review that pays its holder
-and says nothing about a change), every participant a
-pending payment is owed to or went to, every recipient the payer chose to pay
-by a lower preference with the wallet's words for it, for every debt a
-rerouted payment covers that is owed to somebody else that person's name and
-the amount (`fiatFigure` / `fiat_figure`), every recipient paid
-more than the bill's debts explain with the wallet's words for that, every
-recipient paid at a transparent address with the wallet's words that the
-payment is public (given as `publicWords` / `public_words`, and found once
-for each such output), every transparent address in `deposits` — the outputs
-the request pays beyond the obligation, as a swap's deposit — with those
-words once more, the rate figure, and each output's ZEC amount and address.
+**Checking the payer's screen.** `checkPayerReview` / `check_payer_review` in
+both host packages, and in the binding, takes the obligation about to be sent,
+the folded bill and the strings the review screen displays. It answers each of
+these facts that the text does not contain:
 
-**An address or a reference counts as shown** when the text holds it whole,
-or holds its first 20 characters, the least ZIP 316 lets a shortened Unified
-Address show, and then stops agreeing with it on a
-character that is not an ASCII letter or digit — an ellipsis, a space, the end
-of the line. A character is a Unicode scalar value (§2.3): counting UTF-8
-bytes or UTF-16 units gives two answers for one screen.
+- every unpayable recipient's name and the wallet's words for its reason;
+- the name of every participant whose address was replaced, together with the
+  wallet's words that it was (given under `replaced_address`), once for each
+  such participant;
+- every participant a pending payment is owed to or went to;
+- every recipient the payer chose to pay by a lower preference, with the
+  wallet's words for it;
+- for every debt a rerouted payment covers that is owed to somebody else, that
+  person's name and the amount (`fiatFigure` / `fiat_figure`);
+- every recipient paid more than the bill's debts explain, with the wallet's
+  words for that;
+- every recipient paid at a transparent address, with the wallet's words that
+  the payment is public (given as `publicWords` / `public_words`), once for
+  each such output;
+- every transparent address in `deposits` (the outputs the request pays beyond
+  the obligation, as a swap's deposit), with those words once more;
+- the rate figure, and each output's ZEC amount and address.
 
-`checkPayeeReview` / `check_payee_review` runs the payee's list against the
-text of the screen a payment is confirmed on. Each of the record's ZEC, rate
-and reference that it carries must be shown, written and matched as above. A
-`shieldedZec` or `swap` record that lacks one must say so in the wallet's own
-words for a missing figure. A `cash` record carries none of them and needs
+**An address or a reference counts as shown** when the text holds it whole. It
+also counts when the text holds its first 20 characters, the least ZIP 316 lets
+a shortened Unified Address show, and then stops agreeing with it on a
+character that is not an ASCII letter or digit: an ellipsis, a space, the end
+of the line. A character is a Unicode scalar value (§2.3).
+
+**Checking the payee's screen.** `checkPayeeReview` / `check_payee_review` runs
+the payee's list against the text of the screen a payment is confirmed on. Each
+of the record's ZEC, rate and reference that it carries must be shown, written
+and matched as above. A `shieldedZec` or `swap` record that lacks one must say
+so in the wallet's own words for a missing figure. A `cash` record needs
 nothing shown.
 
-**The fee shown is a ceiling.** A host that showed the payer a fee MUST
-NOT broadcast a transaction whose fee is above it: it discards the proposal
-and the send is refused before anything leaves the wallet (§14.3), with the
-sentence `feeRaisedProblem` / `fee_raised_problem` gives. A fee at or below
-the one shown is sent. Notes can change between the review and the send, and
-a person confirms the figure they saw (`sendReviewedPaymentRequest` /
-`send_reviewed_payment_request` in both host packages).
+**The fee shown is a ceiling.** A host that showed the payer a fee MUST NOT
+broadcast a transaction whose fee is above it. It discards the proposal and
+refuses the send before anything leaves the wallet (§14.3), with the sentence
+`feeRaisedProblem` / `fee_raised_problem` gives. A fee at or below the one
+shown is sent (`sendReviewedPaymentRequest` / `send_reviewed_payment_request`
+in both host packages).
 
-**What was shown is what is sent.** Immediately before the wallet is called,
-a host MUST work the request out again from the bill as it holds it then, with
+**What was shown is what is sent.** Immediately before the wallet is called, a
+host MUST work the request out again from the bill as it holds it then, with
 the payout choices the payer made, and MUST NOT send when it differs from the
 request the payer reviewed (`requestStands` / `request_stands`; through the
-binding, `obligation_via` again and its `uri` compared). An entry merged in
-between — an expense, a rate, a replaced address — changes what is owed or
-where it goes, and the payer would send a request they never saw.
+binding, `obligation_via` again and its `uri` compared).
 
 ### 14.3 A send has three outcomes, not two
 
-A transaction may reach the network, may be refused before it is built, or may
-be **built and signed and not handed to the network**. The third may still
-land.
+A transaction may:
+
+1. reach the network;
+2. be refused before it is built; or
+3. be **built and signed and not handed to the network**. This one may still
+   land.
+
+A host's send reports which of the three occurred, rather than returning a
+transaction id or raising.
 
 - A wallet MUST NOT record a payment (§10.5) for any outcome but the first.
-- A wallet MUST NOT retry the third as though it had failed.
-- A host's send therefore reports which of the three occurred, rather than
-  returning a transaction id or raising.
+  Recording the third settles a debt that nothing on chain settled.
+- A wallet MUST NOT retry the third as though it had failed. That can pay the
+  debt twice, and this protocol has no remedy for an overpayment.
 
-Recording the third as paid settles a debt that nothing on chain settled.
-Retrying it pays the debt twice, and this protocol has no remedy for an
-overpayment.
+**The note.** A host writes a send down **before** calling its wallet, in
+storage that outlives the process. While the note stands, it refuses every
+further send from that bill, including a second send started in the same
+process before the first note is written. A note that will not read blocks
+exactly as a readable one does.
 
-A host therefore writes a send down **before** calling its wallet, in storage
-that outlives the process, and refuses every further send from that bill while
-the note stands — including a second send started in the same process before
-the first note is written. A note that is there and will not read blocks
-exactly as a readable one does. When the wallet answers, the note goes if the
-send was refused, or if it reached the network and its records are on the
-bill; otherwise it stays, carrying the transaction id when the wallet named
-one, until a person says which way the send went. `PendingSends` implements
-this in both host packages.
+When the wallet answers, the note goes if the send was refused, or if it
+reached the network and its records are on the bill. Otherwise the note stays,
+carrying the transaction id when the wallet named one, until a person says
+which way the send went. `PendingSends` implements this in both host packages.
 
 **A person's word that nothing left the wallet is checked before the note
-goes.** A host MUST NOT remove a note on that word while the wallet is still
-sending any transaction, or while it holds a transaction it built itself at or
-after the note's `at`, compared to the second, that may be this send: one
-that sent out of the account — the balance it took less its fee — what the
-note's request sends in all, or one, or a note, that does not say. A send
-killed after its broadcast and mined before the app came back is no longer
-waiting, and its note may name no transaction: clearing it pays the debt
-twice. A transaction that sent out something else is another payment, and
-holding the note on it leaves the bill unpayable for good, with recording
-that transaction as this payment the only way out. A note that
-will not read names no instant and is held only by what is still sending.
-`unsentClaimRefusal` implements the check in both host packages. A note that
-names its transaction is decided by where the wallet's history shows that
-transaction instead: the host MUST NOT remove it on that word while the
-transaction is neither mined nor expired, since the wallet may still broadcast
-it, or once it is mined, since it went through and is recorded rather than
-cleared; expired, or absent from a history the wallet read, it can no
-longer land. **A history that could not be read is neither**, and MUST NOT
-be taken for "absent": the note stays (`unread`). Taking a failed read for
-absent clears the note while the transaction may still go out, and the debt
-is sent a second time (`namedSendRefusal` / `named_send_refusal`,
-`pending_send_named_refusal` in the binding).
+goes.** For a note that names no transaction, a host MUST NOT remove it on that
+word:
+
+- while the wallet is still sending any transaction; or
+- while the wallet holds a transaction it built itself at or after the note's
+  `at`, compared to the second, that may be this send. It may be this send when
+  what it sent out of the account (the balance it took less its fee) is what
+  the note's request sends in all, or when the transaction or the note does not
+  say. A transaction that sent out something else is another payment and does
+  not hold the note.
+
+Clearing a note too early pays the debt twice. A note that will not read names
+no instant and is held only by what is still sending. `unsentClaimRefusal`
+implements the check in both host packages.
+
+A note that names its transaction is decided by where the wallet's history
+shows that transaction instead:
+
+- neither mined nor expired, or mined: the host MUST NOT remove the note on
+  that word. The first may still be broadcast; the second went through and is
+  recorded, not cleared;
+- expired, or absent from a history the wallet read: it can no longer land;
+- **a history that could not be read is neither**, and MUST NOT be taken for
+  "absent": the note stays (`unread`).
+
+`namedSendRefusal` / `named_send_refusal`, and `pending_send_named_refusal` in
+the binding, implement this.
 
 ### 14.4 A pending payment withholds the whole debt
 
-§10.5 moves a balance only on confirmation, so a debt this payer has already
+A balance moves only on confirmation (§10.5), so a debt this payer has already
 paid is still in the plan §6 produces.
 
-- A wallet MUST NOT include such a debt in a request. A settlement carries
-  such a debt when a payment the payer recorded — a record whose entry the
-  payer wrote — and that is not confirmed, names its payee **or any creditor
-  whose debt it covers** (§6.3). A record its payee wrote is their word, not
-  a payment the payer has in flight, and holding a debt back on it would let
-  any covered creditor stop the payer settling. Netting
-  reroutes a debt the payer has already paid onto somebody else, and matching
-  on the payee alone asks for it again.
+- A wallet MUST NOT include such a debt in a request. A settlement carries such
+  a debt when a payment the payer recorded, and that is not confirmed, names
+  its payee **or any creditor whose debt it covers** (§6.3). A payment the
+  payer recorded is one whose entry the payer wrote. A record its payee wrote
+  does not count.
 - A pending payment counts first against the payer's own settlement to the
   person it paid. Only what was paid **beyond** that settlement withholds
-  another settlement covering that person; a payer with no settlement to
-  them has all of it beyond. Paying several people exactly what their
-  settlements ask therefore holds back no other debt — counting every
-  payment against every settlement that covers its payee would leave a
-  payer who owes three people unable to pay the third after paying two
-  (`withholdings` in both packages; `vectors/withholdings.json`).
+  another settlement covering that person. A payer with no settlement to them
+  has all of it beyond. Paying several people exactly what their settlements
+  ask therefore holds back no other debt (`withholdings` in both packages;
+  `vectors/withholdings.json`).
 - What a request carries, plus every payment the payer recorded that is not
-  confirmed, MUST NOT exceed the payer's debt in the plan. Netting can move
-  a debt already paid onto a creditor no settlement's `covers` names, and
-  the rules above then hold nothing back. A host takes the payer's
-  settlements in the plan's order and carries each one only while the debt
-  less everything pending and everything already carried covers it; one
+  confirmed, MUST NOT exceed the payer's debt in the plan. A host takes the
+  payer's settlements in the plan's order and carries each one only while the
+  debt less everything pending and everything already carried covers it. One
   that does not fit is withheld whole, and names the recipients paid beyond
-  their own settlement. Later expenses can leave more pending than is owed,
-  and the request then carries nothing.
-- What other payers have in flight to a payee counts too. A settlement MUST
-  be withheld when the payments recorded to its payee by **other** payers —
-  each record written by its own payer, none confirmed — together with what
-  this request already carries to that payee, leave less than the
-  settlement owing on what the plan still owes the payee in total. §6 plans
-  from confirmed balances, so a confirmation can move a debt onto a payee
-  another payer is already paying: asked for it, the payer pays them twice,
-  and somebody else is left short until the payee passes it on. The held
-  debt reports what others have in flight to the payee (`othersPaid` /
-  `others_paid`), and the payee releases it by withdrawing a record of money
-  that never came (§10.8).
+  their own settlement. When more is pending than is owed, the request carries
+  nothing.
+- What other payers have in flight to a payee counts too. A settlement MUST be
+  withheld when what the plan still owes the payee in total, less the two
+  amounts below, is less than the settlement:
+  - the payments recorded to its payee by **other** payers, each record written
+    by its own payer, none confirmed;
+  - what this request already carries to that payee.
+
+  The held debt reports what others have in flight to the payee (`othersPaid` /
+  `others_paid`). The payee releases it by withdrawing a record of money that
+  never came (§10.8).
 - **A total of payment records past 2^63 − 1 counts as 2^63 − 1**, here and
   nowhere else, rather than being refused with `amount_overflow` (§2.2).
-  §10.3 bounds what one author records between one pair, not what several
-  payers record to one payee, so a refusal would let two records make the
-  bill unreadable for everyone else on it. A total at the bound covers any
-  debt a plan can hold, so it withholds exactly what the larger one would.
 - Where the amount pending is **less** than the debt, the **whole** debt is
-  withheld rather than the remainder. Requesting the remainder overpays by the
-  pending amount if that payment lands.
-- What is owed and what is pending are reported as two quantities. On a part
-  payment they differ, and presenting the debt as the amount in flight states
-  something untrue. The pending amount is what is pending to the payee plus,
-  for every other creditor the settlement covers, what was paid to them
-  beyond their own settlement. For a settlement the bound alone withholds,
-  it is what was paid beyond their own settlement to every creditor.
+  withheld rather than the remainder.
+- What is owed and what is pending are reported as two quantities. The pending
+  amount is what is pending to the payee plus, for every other creditor the
+  settlement covers, what was paid to them beyond their own settlement. For a
+  settlement only the bound of the third rule withholds, it is what was paid
+  beyond their own settlement to every creditor.
 - Each withheld debt names the recipients its pending records were paid to.
-  Under §6.3 that can be somebody other than the payee, and a payer told only
-  "pending to Ana" looks for a payment to Ana that was sent to Ben.
+  Under §6.3 that can be somebody other than the payee.
 
-A payment that never lands is withheld by the same rule, and §10.8's
-withdrawal of its record is what releases the debt.
+A payment that never lands is withheld by the same rule. Withdrawing its record
+(§10.8) releases the debt.
 
 **A payer does not withdraw a payment its wallet shows on its way.** A host
 MUST NOT withdraw its own record of a `shieldedZec` payment while its wallet
-shows the transaction the record names mined or still sending: withdrawn, the
-debt is offered again while the first payment has reached, or may yet reach,
-the payee. Once that transaction has expired unmined, or when a history the
-wallet read holds no such transaction, §10.8 alone decides; a history that
-could not be read leaves the record held (`unread`), as for a note above.
+shows the transaction the record names mined or still sending: the debt would
+be offered again. Once that transaction has expired unmined, or when a history
+the wallet read holds no such transaction, §10.8 alone decides. A history that
+could not be read leaves the record held (`unread`).
 `ownPaymentWithdrawalRefusal` implements the check in both host packages.
 
 ### 14.5 A peer who is current and a peer who is behind are different answers
 
-§11.2 caps a payload, so the entries a peer has not seen may not fit in one.
-A wallet computing them MUST distinguish three states: the peer holds
-everything; the peer is missing entries that fit; the peer is missing entries
-that do not. Reporting the third as the first tells somebody their bill is up
-to date while entries on it have never reached them.
+§11.2 caps a payload, so the entries a peer has not seen may not fit in one. A
+wallet computing them MUST distinguish three states:
 
-**A peer names what it holds by copy, not by id**: an entry's `id`, and `|`
-and its `sig` when it carries one. §10.2's union keeps copies by id and
-signature, so a peer holding only a copy whose signature fails holds the id
-and still lacks the entry; asked by id, it is told nothing is missing and a
-delta never repairs it. An id is §9.5's digest and holds no `|`.
+- the peer holds everything;
+- the peer is missing entries that fit;
+- the peer is missing entries that do not fit. Never report this as the first.
+
+**A peer names what it holds by copy, not by id**: an entry's `id`, and `|` and
+its `sig` when it carries one. §10.2 can keep several copies of one id, so a
+peer holding only a copy whose signature fails holds the id and still lacks the
+entry.
 
 ### 14.6 What is signed is what was shown
 
-A wallet reads a request with its own ZIP 321 reader, and a reader that keeps
-only the first of several payments — or drops one it does not understand —
-builds a transaction paying less than the payer was shown, with nothing on the
-wallet's screen to say so.
+A wallet's own ZIP 321 reader may drop a payment, and the transaction then pays
+less than the payer was shown.
 
 Before signing, a host SHOULD hand the payments its wallet's reader produced,
 without change, to `checkProposal` / `check_proposal` with the request it sent.
 Each payment of the request (§8.7) is matched to one proposed payment with the
 same address and the same zatoshi. Order is not significant, and one proposed
 payment cannot answer for two. The answer lists the requested payments nothing
-matched and the proposed payments that match nothing; a host MUST NOT sign
+matched and the proposed payments that match nothing. A host MUST NOT sign
 unless both are empty.
 
-A reader refuses a request whole when it cannot read one of its addresses, and
-§8.3's alphabet admits strings no reader decodes. `BillHost`'s `readsAddress`
-/ `reads_address` answers which addresses the host's wallet can pay. The
-obligation reports a recipient whose address it refuses as unpayable with
-reason `bad_address` and carries the rest, so one participant's unreadable
-address does not stop a payment to everybody else. **A host that says nothing
-answers §8.6 `payable`.** A host whose wallet also pays other addresses — a
-transparent one, or a Sapling one from the Sapling pool — says so by its own
-reader, or, across the binding, by `HostFacts`' `pays_every_address`; one
-whose wallet pays fewer SHOULD say which it pays. `renderObligation` /
-`render_obligation` called without a reader carries every address §8.3 admits:
-it is the rendering alone, and a host that calls it directly gives it a reader
-(`readsAddress`, `render_obligation_reading`).
+**Which addresses the wallet can pay.** A ZIP 321 reader refuses a whole
+request when it cannot read one address, and §8.3's alphabet admits strings no
+reader decodes. `BillHost`'s `readsAddress` / `reads_address` answers which
+addresses the host's wallet can pay. The obligation reports a recipient whose
+address it refuses as unpayable with reason `bad_address` and carries the rest.
+
+- **A host that says nothing answers §8.6 `payable`.**
+- A host whose wallet also pays other addresses (a transparent one, or a
+  Sapling one from the Sapling pool) says so by its own reader, or, across the
+  binding, by `HostFacts`' `pays_every_address`. One whose wallet pays fewer
+  SHOULD say which it pays.
+- `renderObligation` / `render_obligation` called without a reader carries
+  every address §8.3 admits. A host that calls it directly gives it a reader
+  (`readsAddress`, `render_obligation_reading`).
 
 **A host whose wallet sends only shielded payments MUST answer false for an
 address §8.6 does not answer `payable`**: a Sapling address or a Unified
 Address with no Orchard receiver, on every network (ZIP 219, from NU8). The
-recipient is then reported `bad_address` and the rest are carried, and the
-host tells the person to ask for a Unified Address with an Orchard receiver.
-The cases of `vectors/obligations.json` marked `readsPayable` render with
-that reader: `a_sapling_only_member_is_withheld_and_the_rest_carried`,
+recipient is then reported `bad_address` and the rest are carried, and the host
+tells the person to ask for a Unified Address with an Orchard receiver. The
+cases of `vectors/obligations.json` marked `readsPayable` render with that
+reader: `a_sapling_only_member_is_withheld_and_the_rest_carried`,
 `a_sapling_address_member_is_withheld_too`,
 `a_sapling_only_member_refuses_the_request_when_not_skipping` and
 `orchard_beside_sapling_is_carried`.
@@ -3161,257 +2719,224 @@ that reader: `a_sapling_only_member_is_withheld_and_the_rest_carried`,
 ### 14.7 A payment the payee's wallet has already seen
 
 A payee's wallet that received the transaction a `shieldedZec` record names
-holds the evidence §10.5 asks the payee for. A host MAY propose confirming it
-with `walletReceived`, and computes the proposals with `arrivalsFor` /
-`arrivals_for` from every bill it holds, its own participant id, and the
-transactions it received, each as a transaction id and the zatoshi that
-transaction paid this account.
+already holds the evidence §10.5 asks the payee for. A host MAY propose
+confirming that record with `walletReceived`. It computes the proposals with
+`arrivalsFor` / `arrivals_for` from every bill it holds, its own participant
+id, and the transactions it received, each as a transaction id and the zatoshi
+that transaction paid this account.
 
-- Only a transaction mined in a block and not expired is received. A host
-  MUST NOT pass one still in the mempool, or one that expired unmined: it may
-  never be mined, and confirming a debt against it settles the bill with
-  money that never arrived. Nor one that did not raise the account's
-  balance: a payment from somebody else spends none of this account's notes,
-  so its balance change is its outputs to this account, and a transaction
-  that also spent from the account is the account's own. A host reading its
-  wallet's history takes a row as received when its mined height is above
-  zero, it is not expired unmined, and its balance change is above zero, with
-  that change as its zatoshi (`isReceived` / `is_received`,
+- **What counts as received.** Only a transaction mined in a block and not
+  expired is received. A host MUST NOT pass one still in the mempool, one that
+  expired unmined, or one that did not raise the account's balance. A host
+  reading its wallet's history takes a row as received when its mined height is
+  above zero, it is not expired unmined, and its balance change is above zero,
+  with that change as its zatoshi (`isReceived` / `is_received`,
   `receivedTransactions` / `received_transactions`).
-- A transaction id is the hex of its id in the byte order a send reports it
-  and a block explorer shows it, which is the reverse of the order its
-  digest is computed in. A wallet that stores ids in digest order MUST reverse
-  them first (`txidInSendOrder` / `txid_in_send_order`): a record carries the
-  order a send reported, and an id in the other order matches nothing, with
-  nothing to say so.
-- **What arrived is read from the wallet's own state.** A host MUST decide
-  that a transaction was received, what it brought and that it was mined from
-  what its wallet has already scanned and decrypted — the chain data it
-  downloads anyway — or from a private information retrieval whose request
-  does not carry the transaction id. It MUST NOT send a transaction id, or
-  anything derived from it one to one, to a server in a request whose answer
-  depends on it — a block explorer, an indexer, a lightwalletd transaction
-  lookup or the relay — and a private lookup that fails MUST NOT fall back to
-  one. The relay and every server between learn nothing of who paid whom. A
-  transaction id MAY leave the device only on the person's own action that
-  says so, such as opening it in an explorer.
-- A record is a candidate when it is to this participant, its method is
-  `shieldedZec`, it is not confirmed, and its `reference` names a received
-  transaction. Transaction ids are compared with ASCII space, tab, carriage
-  return and line feed removed from both ends and ASCII letters lower-cased,
-  and nothing wider: each language's own trim and lower-casing reach
-  different Unicode characters.
+- **Byte order.** A transaction id is the hex of its id in the byte order a
+  send reports it and a block explorer shows it, which is the reverse of the
+  order its digest is computed in. A wallet that stores ids in digest order
+  MUST reverse them first (`txidInSendOrder` / `txid_in_send_order`), or they
+  match nothing.
+- **What arrived is read from the wallet's own state.** A host MUST decide that
+  a transaction was received, what it brought and that it was mined from what
+  its wallet has already scanned and decrypted, or from a private information
+  retrieval whose request does not carry the transaction id. It MUST NOT send a
+  transaction id, or anything derived from it one to one, to a server in a
+  request whose answer depends on it: a block explorer, an indexer, a
+  lightwalletd transaction lookup or the relay. A private lookup that fails
+  MUST NOT fall back to one. A transaction id MAY leave the device only on the
+  person's own action that says so, such as opening it in an explorer.
+- **Candidates.** A record is a candidate when it is to this participant, its
+  method is `shieldedZec`, it is not confirmed, and its `reference` names a
+  received transaction. Transaction ids are compared with ASCII space, tab,
+  carriage return and line feed removed from both ends and ASCII letters
+  lower-cased, and nothing wider.
 - **A transaction named by records from more than one payer is evidence for
   none of them.** Every such record is reported as disputed and none is
-  proposed. A payer is the key §10.7 bound to the record's `from` on its
-  bill, or, where none is bound, that bill and that participant id together:
-  an id is chosen by whoever joins, so one string on two bills can be two
-  people, and an unbound one on two bills counts as two payers. A shielded
-  transaction does not say who sent it, and any
-  participant can copy a reference they have read off the bill: matching in
-  any fixed order hands the payment to whoever sorts first, and the payee
-  confirms a debt as settled by money somebody else sent.
+  proposed: a shielded transaction does not say who sent it, and any
+  participant can copy a reference off the bill. A payer is the key §10.7 bound
+  to the record's `from` on its bill, or, where none is bound, that bill and
+  that participant id together. An unbound id on two bills counts as two
+  payers.
 - **A record's ZEC must pay for what it settles.** A candidate stating
-  `zatoshi` is `underpriced`, and uses none of the transaction, unless its
-  bill has a rate (§7) in the record's currency and
+  `zatoshi` is `underpriced`, and uses none of the transaction, unless its bill
+  has a rate (§7) in the record's currency and
   `zatoshi × minorUnitsPerZec × 100 ≥ amount × 95 × 10^8`, compared exactly.
-  A transaction bringing what a record states proves the ZEC arrived, not
-  that it pays the debt: a payer who sends 1 zatoshi and records it as
-  settling 100.00 EUR names a transaction that did arrive. The 5% leaves room
-  for rounding and a rate set between pricing and sending.
-- **A transaction's memos, where the wallet read them, must name the
-  record's bill.** Each received transaction MAY carry the text memos it
-  brought this account; a list, even an empty one, is what the wallet read,
-  and no list is a wallet that cannot say. A candidate naming a transaction
-  with a list that does not hold `splitz:` and the record's bill id (§8.5) is
-  `unbound`, and uses none of the transaction: a payer may name one they sent
-  the payee for something else. With no list, nothing is decided by memo.
+  Otherwise a payer could send 1 zatoshi and record it as settling 100.00 EUR.
+  The 5% leaves room for rounding and a rate set between pricing and sending.
+- **A transaction's memos, where the wallet read them, must name the record's
+  bill.** Each received transaction MAY carry the text memos it brought this
+  account. A list, even an empty one, is what the wallet read; no list means
+  the wallet cannot say. A candidate naming a transaction with a list that does
+  not hold `splitz:` and the record's bill id (§8.5) is `unbound`, and uses
+  none of the transaction. With no list, nothing is decided by memo.
 - **A transaction's zatoshi is counted once, across every bill.** Records
-  already confirmed that name it use their stated `zatoshi` first; the
+  already confirmed that name it use their stated `zatoshi` first. The
   candidates then use theirs in order of bill id and payment id (§2.3). A
   candidate is `arrived` when what is left covers its `zatoshi`, `short` when
   it does not, and `unstated` when it states none. Only `arrived` may be
-  proposed. Without this, one payment recorded on two bills is evidence for
-  both.
-- Amounts are held inside zero and 21000000 ZEC throughout: no transaction
-  brings more than exists, and using up a share floors at zero.
+  proposed.
+- Amounts are held inside zero and 21000000 ZEC throughout, and using up a
+  share floors at zero.
 
-§14.2 still applies: a proposal is shown to the payee — its ZEC, its rate and
-its reference — before a confirmation is written. A host SHOULD also show
-when the transaction arrived: a payment sent from a wallet that wrote no
-memo, or one whose memos the host cannot read, is told apart from one made
-before the debt existed by that alone. A host MAY write every
-`arrived` confirmation on one acceptance, and SHOULD leave out of it every
-payment a concern makes worth the payee's own look: the payer set the bill's
-rate, the record is priced at a rate other than the bill's, or that rate is 5%
-or more from a live price (`concernsBeforeConfirming` /
+§14.2 still applies: the payee is shown the proposal's ZEC, rate and reference
+before a confirmation is written. A host SHOULD also show when the transaction
+arrived. Where no memo was read, only the time shows that a payment was made
+before the debt existed.
+
+A host MAY write every `arrived` confirmation on one acceptance, and SHOULD
+leave out of it every payment the payee should look at alone: the payer set the
+bill's rate, the record is priced at a rate other than the bill's, or that rate
+is 5% or more from a live price (`concernsBeforeConfirming` /
 `concerns_before_confirming`).
 
 **The payee does not withdraw what arrived.** A payee's host MUST NOT write a
 `voidEntry` (§10.8) of a record its wallet proposes as `arrived`
 (`Arrivals.covering` / `covering` in both host packages,
-`arrived_withdrawal_refusal` in the binding): the transaction reached the payee carrying
-what the record states, and withdrawing it asks the payer to pay the debt a
-second time. A `short`, `unstated`, `disputed`, `underpriced` or `unbound`
-record is not evidence, and stays the payee's to withdraw.
+`arrived_withdrawal_refusal` in the binding): the payer would be asked to pay
+again. A `short`, `unstated`, `disputed`, `underpriced` or `unbound` record is
+not evidence, and stays the payee's to withdraw.
 
 **Neither side withdraws a confirmed record.** A host MUST NOT write a
-`voidEntry` of a payment record the bill holds confirmed (§10.5): the payee
-has said it arrived, and withdrawn, the debt is asked for again. §10.8 would
-admit it; a host refuses.
+`voidEntry` of a payment record the bill holds confirmed (§10.5), or the debt
+is asked for again. The fold would admit it (§10.8); the host refuses.
 
 **Each of these is decided when the withdrawal is written.** A host decides
-§14.4's, §14.7's and the confirmed rule against the bill as it folds it in
-the same step that writes the `voidEntry` — not against the bill a screen
-showed when it offered the withdrawal. A confirmation or an arrival that syncs
-in while a person reads a dialog would otherwise be withdrawn on their tap,
-and the debt asked for again.
+§14.4's, §14.7's and the confirmed rule against the bill as it folds it in the
+same step that writes the `voidEntry`, not against the bill a screen showed
+when it offered the withdrawal.
 
 ### 14.8 Paying by a lower preference
 
-A recipient's first payout decides how they are paid (§9.1). A payer MAY
-settle a debt by any other payout the recipient declared, chosen for that
-payment alone and for any reason: a swap to an asset their wallet cannot
-reach, an address no request can carry, cash to somebody far away, or simply
-preferring it. A wallet MAY make that choice itself when it cannot pay by the
-first payout, taking the next one it can in the recipient's order; it MUST
-show the payer which payout it passed over and why (§14.2). What it can pay
-is the wallet's to say; the order is the protocol's: `payoutFallback` /
-`payout_fallback` takes the wallet's reason for each declared payout, or none
-where it can pay, and answers the next it can pay and why the first was passed
-over.
+A recipient's first payout decides how they are paid (§9.1). A payer MAY settle
+a debt by any other payout the recipient declared, for that payment alone and
+for any reason. A wallet MAY make that choice itself when it cannot pay by the
+first payout, taking the next one it can in the recipient's order. It MUST show
+the payer which payout it passed over and why (§14.2).
+
+`payoutFallback` / `payout_fallback` takes the wallet's reason for each
+declared payout, or none where it can pay. It answers the next payout the
+wallet can pay and why the first was passed over.
 
 A payer MUST NOT change how a debt is paid while a send that carries it is
-unresolved (§14.3): it may still land, and a second way would pay it twice. A
-note held for the bill is the test (`PendingSends.of`, `pending_send_blocks`
-in the binding): while one stands, no record of paying another way is written
-and no other lane is opened.
+unresolved (§14.3): that send may still land, and the debt would be paid twice.
+While a note is held for the bill (`PendingSends.of`, `pending_send_blocks` in
+the binding), no record of paying another way is written and no other lane is
+opened.
 
-`choosePayouts` / `choose_payouts` takes a bill and the payer's choices,
-each a participant id and the index of one of that participant's declared
-payouts, and returns the bill with each chosen payout moved to the front of
-that participant's list and the others in their declared order. A request
-rendered from them (§8.5) carries a chosen `zec` payout's address; a chosen
-`swap` or `cash` payout leaves the recipient reported as `payout_not_zec`, for
-the wallet to settle in that lane. Choices are checked in §2.3's order of
-their ids: an id not on the bill is refused with `unknown_participant`, an
-index that is not one of that participant's declared payouts with
-`payout_not_declared`.
+`choosePayouts` / `choose_payouts` takes a bill and the payer's choices, each a
+participant id and the index of one of that participant's declared payouts. It
+returns the bill with each chosen payout moved to the front of that
+participant's list and the others in their declared order.
 
-The choice changes no entry. Every other device keeps reading the order the
-recipient declared, and a payment made this way is recorded as any other.
-A choice for somebody this payer does not currently owe is not a refusal:
-it changes nothing the request carries.
+- A request rendered from it (§8.5) carries a chosen `zec` payout's address. A
+  chosen `swap` or `cash` payout leaves the recipient reported as
+  `payout_not_zec`, for the wallet to settle in that lane.
+- Choices are checked in §2.3's order of their ids. An id not on the bill is
+  refused with `unknown_participant`, and an index that is not one of that
+  participant's declared payouts with `payout_not_declared`.
+- A choice for somebody this payer does not currently owe is not refused, and
+  changes nothing the request carries.
+
+The choice changes no entry: every other device keeps the order the recipient
+declared. A payment made this way is recorded as any other.
 
 ### 14.9 Settling waits for the creator's close
 
-A host MUST NOT start a payment on a bill that is not closed (§10.9): it MUST
-NOT send a request, send a swap deposit, or write a record of a cash payment,
-and refuses each with `bill_not_closed` (`settleRefusal` /
-`settle_refusal`). A debt read off an open bill can still change, and money
-sent against it cannot be taken back.
+A host MUST NOT start a payment on a bill that is not closed (§10.9), because
+the debt can still change. It MUST NOT send a request, send a swap deposit, or
+write a record of a cash payment, and refuses each with `bill_not_closed`
+(`settleRefusal` / `settle_refusal`).
 
-`swapSendRefusal`, `swapDeposit` and `combinedSend` read a bill, not a fold,
-and do not know whether it is closed: a host MUST ask `settleRefusal` of the
-folded bill before calling any of them, as it does before a request. The
-binding's `swap_send_refusal` and `combined_send` fold the entries they are
-handed and refuse an open bill with `bill_not_closed` themselves.
+`swapSendRefusal`, `swapDeposit` and `combinedSend` do not know whether the
+bill is closed: a host MUST ask `settleRefusal` of the folded bill before
+calling any of them, as it does before a request. The binding's
+`swap_send_refusal` and `combined_send` fold the entries they are handed and
+refuse an open bill with `bill_not_closed` themselves.
 
 A host MUST NOT write an expense, a correction or a withdrawal of one on a
 closed bill, and refuses with `bill_closed` (`expenseRefusal` /
-`expense_refusal`). The fold would admit it and reopen the bill (§10.9); a
-host refuses so that what is owed changes only when the creator reopens it.
-Taking somebody off, or merging them (§14.11), restates expenses, so a plan
-for either is refused with `bill_closed` while the bill is closed whenever it
-would restate one and nothing else holds it back (`planRemoval` /
-`plan_removal`, `planMerge` / `plan_merge`). Somebody on no expense still
-comes off a closed bill; a plan a payment or another blocker holds back is
-returned with that blocker, and writes nothing.
+`expense_refusal`). The fold would admit it and reopen the bill (§10.9).
+
+Taking somebody off, or merging them (§14.11), restates expenses. A plan for
+either (`planRemoval` / `plan_removal`, `planMerge` / `plan_merge`) on a closed
+bill:
+
+- is refused with `bill_closed` when it would restate an expense and nothing
+  else holds it back;
+- is returned with its blocker, and writes nothing, when a payment or another
+  blocker holds it back;
+- goes ahead when the person is on no expense.
 
 A host writes a close only for the bill's creator (`closeFor` / `close_for`),
 over the digest its own fold reports (`closedOver` / `closed_over`), and a
-reopening as the withdrawal of the close in force (`reopenFor` /
-`reopen_for`). Both refuse anybody else with `unauthorized_entry`: every fold
-sets their entry aside, and writing it would tell them the bill was closed
-when it is not.
+reopening as the withdrawal of the close in force (`reopenFor` / `reopen_for`).
+Both refuse anybody else with `unauthorized_entry`.
 
 ### 14.10 One transaction for a request and a swap
 
-A payer who owes some people in ZEC and one person in another asset MAY pay
-all of them in one transaction: the request's outputs, and the swap's deposit
-as one more output (`combinedSend` / `combined_send`). One review shows every
-output, ZEC and deposit alike, and one send settles them.
+A payer who owes some people in ZEC and one person in another asset MAY pay all
+of them in one transaction: the request's outputs, and the swap's deposit as
+one more output (`combinedSend` / `combined_send`). One review shows every
+output, and one send settles them.
 
-- The deposit is added only when it needs no memo — a request carries none to
-  a deposit, and one sent without the memo its provider requires is lost — and
-  never for a payee the request already pays.
-- The swap leg is held to everything a deposit sent alone is (`swapSendRefusal`
+- The deposit is added only when it needs no memo, because the request carries
+  none to a deposit and one sent without its memo is lost. It is never added
+  for a payee the request already pays.
+- The swap leg passes every check a deposit sent alone does (`swapSendRefusal`
   / `swap_send_refusal`): the quote is unexpired, the payee still asks to be
   paid that way, and the bill still owes that amount at the bill's rate.
 - One §14.3 note covers the transaction. Its zatoshi are the request's outputs
-  and the deposit together, which is what a person's word that nothing left is
-  checked against. Once it lands, the request's payees are recorded under the
-  transaction's id and the swap under its provider's reference, from the note
-  alone if the app restarted in between (`PendingSends.recordsFor` records the
-  request's half; the swap's record is written as for a deposit sent alone).
+  and the deposit together.
+- Once the transaction lands, the request's payees are recorded under its id
+  and the swap under its provider's reference, from the note alone if the app
+  restarted in between. `PendingSends.recordsFor` records the request's half;
+  the swap's record is written as for a deposit sent alone.
 
-A payer whose swap cannot join the request — a memo, an expired quote, a
-second payee in another asset — sends them one after another; §14.4 holds none
-of them back on account of the others when each pays exactly its own
-settlement.
+A payer whose swap cannot join the request (a memo, an expired quote, a second
+payee in another asset) sends them one after another. §14.4 holds none of them
+back on account of the others when each pays exactly its own settlement.
 
 ### 14.11 Somebody added before they joined
 
 A creator may put a name on a bill for somebody who has not joined yet: a
-`joinBill` written for them, which states no key and which §10.7 binds to
-nobody. When the person joins from their own device, under the id their key
-derives and perhaps another name, the bill holds them twice. A host MAY offer
-the creator to merge the added name into them (`planMerge` / `plan_merge`):
-every expense naming the added name restated naming the person — as payer,
-and in the split — then the added name's joins withdrawn, written in one
-merge as §10.8's removal is.
+`joinBill` written for them, which states no key. When the person joins from
+their own device, the bill holds them twice. A host MAY offer the creator to
+merge the added name into them (`planMerge` / `plan_merge`): every expense
+naming the added name is restated naming the person, as payer and in the split,
+and the added name's joins are withdrawn, written in one merge as §10.8's
+removal is.
 
 - A host MUST refuse to merge a participant whose record states an
   `identityKey`, or to whom §10.7 binds one, with `unauthorized_entry`: they
-  joined as themselves, and folding them into somebody else hands their debts
-  and credits to another person. A merge naming somebody not on the bill, or
-  one person twice, is refused with `unknown_participant`.
-- Only the creator's merge is complete. Anybody else's would restate
-  expenses they did not write and withdraw a join they may not (§10.8).
-- In a split, a figure (`amounts`, `basisPoints`, `shareCounts`) is added
-  onto the person's, so every other figure and the total stand. A list
-  (`among`, an item's `sharedBy`) names the person in the added name's place;
-  one that already names both is left to a person to edit, because one place
-  for two names changes everybody else's share.
-- A restatement MUST leave every other participant's share of that expense,
-  as §4 splits it, exactly as it was, and give the person the added name's
-  share and their own summed. §3 gives leftover units by id and by largest
-  remainder, so a name or a figure moved onto the person can carry a unit
-  across somebody else; such an expense is left to a person to edit.
+  joined as themselves. A merge naming somebody not on the bill, or one person
+  twice, is refused with `unknown_participant`.
+- Only the creator's merge is complete. Anybody else's would restate expenses
+  they did not write and withdraw a join they may not (§10.8).
+- In a split, a figure (`amounts`, `basisPoints`, `shareCounts`) is added onto
+  the person's. A list (`among`, an item's `sharedBy`) names the person in the
+  added name's place. A list that already names both is left to a person to
+  edit.
+- A restatement MUST leave every other participant's share of that expense, as
+  §4 splits it, exactly as it was, and give the person the added name's share
+  and their own summed. Where leftover units (§3) would change somebody else's
+  share, the expense is left to a person to edit.
 - An expense the creator cannot restate, a payment to or from the added name,
-  or a confirmation by them holds the merge back, as each holds back a
-  removal. A merge restates expenses, so §14.9 refuses it with `bill_closed`
-  while the bill is closed.
+  or a confirmation by them holds the merge back. §14.9 applies to a merge on a
+  closed bill.
 
-**A payment to the added name is confirmed by the creator.** The
-added name holds no key, so nobody can confirm a payment to them as
-themselves, and a payment made to them before the person joined holds the
-merge back for good: without a confirmation the bill never settles. A host
-MUST let the creator confirm a payment whose payee states no `identityKey`
-and is bound to no key (§10.7), authored as the creator and signed — §10.5
-admits it from the creator and, under a verifier, from nobody else. One
-written as the payee, unsigned, is anybody's: under a verifier it is set
-aside.
-It MUST NOT offer this to anybody but the creator, nor for a payee who
-states or has bound a key. That includes a payment the creator made to the
-added name: the creator then vouches for both sides, which a confirmation
-exists to prevent between two people who each hold a key, but the added name
-holds none and anybody on the bill can write as them unsigned (§10.7), so
-refusing the creator would stop only an honest host and leave the bill
-unsettled for good. `confirmerFor` / `confirmer_for` answer who writes
-a confirmation of a payment, and `awaitingConfirmationFor` /
-`awaiting_confirmation_for` list what a device may confirm;
-`confirm_payment_for_entry` and `awaiting_my_confirmation` in the binding.
+**A payment to the added name is confirmed by the creator.** The added name
+holds no key, so nobody can confirm as them. A host MUST let the creator
+confirm a payment whose payee states no `identityKey` and is bound to no key
+(§10.7), authored as the creator and signed (§10.5). It MUST NOT offer this to
+anybody but the creator, nor for a payee who states or has bound a key. It does
+offer it for a payment the creator made to the added name, where the creator
+vouches for both sides.
+
+`confirmerFor` / `confirmer_for` answer who writes a confirmation of a payment,
+and `awaitingConfirmationFor` / `awaiting_confirmation_for` list what a device
+may confirm; `confirm_payment_for_entry` and `awaiting_my_confirmation` in the
+binding.
 
 ## 15. The wallet seam
 
