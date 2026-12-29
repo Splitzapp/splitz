@@ -978,8 +978,8 @@ class _DirectPayPanelState extends State<DirectPayPanel> {
 
 /// One request as a single row, the way a wallet lists its activity: an
 /// icon, a status word over who is paid, and the amount over the date. The
-/// full status, request code, the wallet's reason, the txid and "Try again"
-/// open on a tap ([RequestDetails]).
+/// full status, the wallet's reason, the txid and "Try again" open on a tap
+/// ([RequestDetails]).
 class RequestTile extends StatelessWidget {
   const RequestTile({
     super.key,
@@ -1103,9 +1103,8 @@ String? requestPayeeLine(TrackedRequest r) {
 String requestDateText(DateTime at) =>
     DateFormat('MMM d, HH:mm').format(at.toLocal());
 
-/// Everything about one request: each payment, the full status, the
-/// request code with its caveat, the wallet's reason, the txid, and "Try
-/// again" for a request the mailbox never took.
+/// Everything about one request: each payment, the full status, the wallet's
+/// reason, the txid, and "Try again" for a request the mailbox never took.
 class RequestDetails extends StatelessWidget {
   const RequestDetails({
     super.key,
