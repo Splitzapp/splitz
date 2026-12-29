@@ -39,7 +39,7 @@ on it and keeps its own keys, storage and sending (`SPEC.md` §13).
 | `splitz_host/`, `rust/splitz-host` | the wallet layer: signing, storage, sync, swaps |
 | `rust/splitz-ffi`, `tools/package` | the binding for Kotlin, Swift and JavaScript, and its packages |
 | `tools/relay` | a local relay and its tests; the deployed Worker is `tools/relay/cloudflare` |
-| `vectors/` | 1080 cases in 24 files, for any language |
+| `vectors/` | 1081 cases in 24 files, for any language |
 | `tools/` | more checks |
 
 The app in `../app` uses both Dart packages by path.

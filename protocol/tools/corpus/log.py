@@ -447,6 +447,16 @@ FOLD_CASES = [
      BASE + [C, void("v4", "ana", "p1", 6)], C["id"]),
     ("a_participant_still_named_cannot_be_removed",
      BASE + [void("v5", "ana", "j2", 6)], C["id"]),
+    # §10.8. A split names everybody in any of its members, also in one its
+    # type does not read.
+    ("a_split_member_its_type_does_not_read_still_holds_the_removal_back",
+     [C, J_ANA, J_BEN,
+      {"v": 1, "id": "e8", "author": "ana", "kind": "addExpense", "at": AT(6),
+       "expense": {"id": "ana:x8", "description": "taxi", "paidBy": "ana",
+                   "amount": 9000, "at": AT(6),
+                   "split": {"type": "equal", "among": ["ana"],
+                             "shareCounts": {"ben": 1}}}},
+      void("v9", "ana", "j2", 7)], C["id"]),
     # §10.8. An entry the removed person writes after their removal never
     # brings them back: one naming themselves as payer would otherwise restore
     # their join, their payout and a debt owed to them, with no join written.

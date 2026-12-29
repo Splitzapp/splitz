@@ -86,8 +86,9 @@ Arithmetic between two currencies MUST be refused with `currency_mismatch`.
 Every amount, and every total, sum and intermediate product formed from
 amounts, MUST be representable in a signed 64-bit integer. An operation whose
 result would exceed that range MUST be refused with `amount_overflow`, or with
-the narrower code §3 and §7 name, and MUST NOT wrap. The one exception is
-§14.4's total of unconfirmed payments, which stops at the bound.
+the narrower code §3 and §7 name, and MUST NOT wrap. There are two exceptions:
+the products of §3 step 4, which are formed exactly in more bits, and §14.4's
+total of unconfirmed payments, which stops at the bound.
 
 **One expense MUST carry at most `92233720368` minor units in magnitude**,
 refused with `amount_too_large` after the rest of the expense payload has
@@ -120,8 +121,10 @@ different people. Rust compares UTF-8 bytes. Dart compares UTF-16 code units, in
 which `"p\u{1F600}"` sorts before `"p\u{FFFD}"`; in UTF-8 it sorts after.
 
 Every string this order is defined over MUST be a sequence of Unicode scalar
-values. A document or payload carrying one that is not MUST be refused: a lone
-surrogate is refused with `bill_not_scalar_values`. Rust's JSON parser already
+values. A document or payload carrying one that is not MUST be refused. A bill
+document or an entry with a lone surrogate is refused with
+`bill_not_scalar_values`, and a scanned payload with `payload_damaged` (§11.2).
+Rust's JSON parser already
 refuses it. Dart's and Python's accept it, so both MUST apply the check
 explicitly at document and payload ingress.
 
@@ -1181,10 +1184,11 @@ be their derivation (§9.4).
 - every id inside that payload is a string;
 - a `voidEntry` or `amendEntry` names a non-empty target;
 - `at`, `id` and `author` are well formed;
-- last, for a `createBill` (§9.4, §9.5), in this order: its `name` is a string;
-  its `currency` is one (§2.1); its `splitMode` is a string and one §4 defines;
-  `creatorKey` and `nonce` bind it (`create_unbound`); a stated `keyDigest` is
-  32 bytes as unpadded base64url (`bill_type_error`); its id derives.
+- for a `createBill`, in this order: its `name` is a string; its `currency` is
+  one (§2.1); its `splitMode` is a string and one §9.1 allows; `creatorKey` and
+  `nonce` bind it (`create_unbound`); a stated `keyDigest` is 32 bytes as
+  unpadded base64url (`bill_type_error`);
+- last, for every kind, its `id` is the digest §9.4 or §9.5 derives.
 
 **An `addExpense` may carry `targetId` and `basis`**, and is then a restatement
 of the expense at `targetId` (§10.8). Any other kind carrying `basis` ignores
@@ -1617,8 +1621,10 @@ them.
 **Taking somebody off the bill.** A `voidEntry` targeting a `joinBill` MUST be
 refused with `participant_still_named` when any surviving entry that
 participant did not write names them: as an expense's `paidBy` or in its split,
-or as a payment's `from` or `to`. An amended entry names them if either the
-amendment or the entry it corrects does.
+or as a payment's `from` or `to`. A split names everybody in any of its members
+(`among`, `amounts`, `basisPoints`, `shareCounts`, an item's `sharedBy`),
+whatever its `type`. An amended entry names them if either the amendment or the
+entry it corrects does.
 
 - The check runs after every other withdrawal is resolved, so withdrawing their
   expenses first and then removing them is permitted.

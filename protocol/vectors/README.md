@@ -1,6 +1,6 @@
 # Conformance vectors
 
-1080 cases across 24 files. An implementation is conformant when it reproduces
+1081 cases across 24 files. An implementation is conformant when it reproduces
 all of them and keeps `SPEC.md` §14.
 
 ## Shape

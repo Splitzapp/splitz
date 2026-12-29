@@ -7,7 +7,7 @@ the rules. Where this page and `SPEC.md` differ, `SPEC.md` is right.
 
 An implementation must do three things.
 
-**1. Reproduce the corpus.** `vectors/` holds 1080 cases across 24 files. Each
+**1. Reproduce the corpus.** `vectors/` holds 1081 cases across 24 files. Each
 case has a `name`, its inputs, and `expect` (the value you must produce) or
 `error` (the §12 code you must refuse with). `vectors/README.md` describes each
 file.

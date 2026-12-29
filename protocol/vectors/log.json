@@ -1,6 +1,6 @@
 {
   "description": "Entries, merge and folding. SPEC.md sections 9.4 and 10.",
-  "count": 287,
+  "count": 288,
   "cases": [
     {
       "name": "a_bill_with_one_expense",
@@ -8945,6 +8945,151 @@
         "balances": {
           "ana": 4500,
           "ben": -4500
+        }
+      }
+    },
+    {
+      "name": "a_split_member_its_type_does_not_read_still_holds_the_removal_back",
+      "log": [
+        {
+          "v": 1,
+          "author": "ana",
+          "kind": "createBill",
+          "at": "2026-10-28T19:00:00.000Z",
+          "name": "Dinner",
+          "currency": "EUR",
+          "splitMode": "equal",
+          "creatorKey": "a2tra2tra2tra2tra2tra2tra2tra2tra2tra2tra2s",
+          "nonce": "bm5ubm5ubm5ubm5ubm5ubg",
+          "id": "g0a5mrH6D5nx5bJ7KrgwVA"
+        },
+        {
+          "v": 1,
+          "id": "PTdfEJ_Bx2dEWYejZqabfQ",
+          "author": "ana",
+          "kind": "joinBill",
+          "at": "2026-10-28T19:01:00.000Z",
+          "participant": {
+            "id": "ana",
+            "name": "Ana",
+            "payTo": "u13j3q8q8f9hx2nx0w9l52dqksy4png7fgm0lqjh8ahn9enyvz5z9xnwzdcdjmpf756s2y88rnyr9px4f4k9w03sl6fr4vwsqcvg8ggfjx"
+          }
+        },
+        {
+          "v": 1,
+          "id": "Cm6ytDBjnaMwpwYXEzpkHQ",
+          "author": "ben",
+          "kind": "joinBill",
+          "at": "2026-10-28T19:02:00.000Z",
+          "participant": {
+            "id": "ben",
+            "name": "Ben",
+            "payTo": "u1nztelxna9h7w0vtpd2xjhxt4lpu8s9cmdl8n8vcr7actf2ny45nd07cy8cyuhuvw3axcp545y0ktq9cezuzx84jyhex8dk4tdvwhu4dl"
+          }
+        },
+        {
+          "v": 1,
+          "id": "5ZFgn484sA7U-PWORpVUIg",
+          "author": "ana",
+          "kind": "addExpense",
+          "at": "2026-10-28T19:06:00.000Z",
+          "expense": {
+            "id": "ana:x8",
+            "description": "taxi",
+            "paidBy": "ana",
+            "amount": 9000,
+            "at": "2026-10-28T19:06:00.000Z",
+            "split": {
+              "type": "equal",
+              "among": [
+                "ana"
+              ],
+              "shareCounts": {
+                "ben": 1
+              }
+            }
+          }
+        },
+        {
+          "v": 1,
+          "id": "yH6NNXSPWnm0q08qhAC57g",
+          "author": "ana",
+          "kind": "voidEntry",
+          "at": "2026-10-28T19:07:00.000Z",
+          "targetId": "Cm6ytDBjnaMwpwYXEzpkHQ"
+        }
+      ],
+      "billId": "g0a5mrH6D5nx5bJ7KrgwVA",
+      "expect": {
+        "bill": {
+          "v": 1,
+          "id": "g0a5mrH6D5nx5bJ7KrgwVA",
+          "name": "Dinner",
+          "currency": "EUR",
+          "splitMode": "equal",
+          "participants": [
+            {
+              "id": "ana",
+              "name": "Ana",
+              "payTo": "u13j3q8q8f9hx2nx0w9l52dqksy4png7fgm0lqjh8ahn9enyvz5z9xnwzdcdjmpf756s2y88rnyr9px4f4k9w03sl6fr4vwsqcvg8ggfjx"
+            },
+            {
+              "id": "ben",
+              "name": "Ben",
+              "payTo": "u1nztelxna9h7w0vtpd2xjhxt4lpu8s9cmdl8n8vcr7actf2ny45nd07cy8cyuhuvw3axcp545y0ktq9cezuzx84jyhex8dk4tdvwhu4dl"
+            }
+          ],
+          "expenses": [
+            {
+              "id": "ana:x8",
+              "description": "taxi",
+              "paidBy": "ana",
+              "amount": 9000,
+              "at": "2026-10-28T19:06:00.000Z",
+              "split": {
+                "type": "equal",
+                "among": [
+                  "ana"
+                ],
+                "shareCounts": {
+                  "ben": 1
+                }
+              },
+              "currency": "EUR"
+            }
+          ],
+          "payments": [],
+          "confirmedPayments": []
+        },
+        "creator": "ana",
+        "identities": {
+          "bound": {}
+        },
+        "replacedAddresses": [],
+        "paymentAuthors": {},
+        "paymentDigests": {},
+        "expenseEntries": {
+          "ana:x8": "5ZFgn484sA7U-PWORpVUIg"
+        },
+        "expenseAuthors": {
+          "ana:x8": "ana"
+        },
+        "paymentEntries": {},
+        "amendmentOf": {},
+        "rateEntry": null,
+        "rateAuthor": null,
+        "closeEntry": null,
+        "closedOver": "kpiDjGACNsHeHsWKfKFecA",
+        "withdrawn": [],
+        "setAside": [
+          {
+            "id": "yH6NNXSPWnm0q08qhAC57g",
+            "code": "participant_still_named"
+          }
+        ],
+        "balances": {
+          "ana": 0,
+          "ben": 0
         }
       }
     },
