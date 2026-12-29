@@ -24,7 +24,7 @@ rest:
 | `settlement.json` | 6 |
 | `rate.json` | 7 |
 | `zip321.json` | 8 |
-| `obligations.json` | 8.4 |
+| `obligations.json` | 8.5 |
 | `bill-json.json` | 2, 9 |
 | `log.json` | 9.2, 10, 10.5 |
 | `signing.json` | 10.6 |
@@ -2626,9 +2626,10 @@ output, and one send settles them.
   restarted in between. `PendingSends.recordsFor` records the request's half;
   the swap's record is written as for a deposit sent alone.
 
-A payer whose swap cannot join the request (a memo, an expired quote, a second
-payee in another asset) sends them one after another. §14.4 holds none of them
-back on account of the others when each pays exactly its own settlement.
+A second payee in another asset is paid by a swap of their own, sent after this
+one. An expired quote is asked for again. A deposit that needs a memo is not
+sent at all, alone or combined. §14.4 holds none of the sends back on account
+of the others when each pays exactly its own settlement.
 
 ### 14.11 Somebody added before they joined
 

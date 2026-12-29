@@ -11,7 +11,7 @@
 #
 #     tools/package/ios.sh            # -> dist/ios/splitz_ffi.xcframework
 #
-# Needs Xcode and the three Apple targets. Nothing here is published; the
+# Needs Xcode and the Apple targets below. Nothing here is published; the
 # output is the artefact a wallet vendors.
 set -euo pipefail
 
