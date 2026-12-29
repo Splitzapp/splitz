@@ -210,7 +210,7 @@ few seconds after leaving the screen, so `MainActivity` starts
 the wallet. The controller releases it once message 2 is at the mailbox or
 the pairing ends (`WalletHandoff.release`); the system stops it at its
 three-minute limit otherwise. Below Android 15 it is not started. Its
-notification, "Connecting to <wallet>", names no wallet on a locked screen;
+notification, "Connecting to \<wallet>", names no wallet on a locked screen;
 the app asks for no notification permission, so from Android 13 the system
 lists the app as running instead.
 
@@ -427,7 +427,7 @@ record the obligation withholds.
 A settle-up in ZEC is paid only from a paired wallet: Splitz offers no
 other way to pay one, and records a ZEC payment of its own payer only from
 the wallet's answer (§6). While no wallet is paired, the settle screen lists
-each output of the settle-up as a row "You → <name>" with nothing to tap,
+each output of the settle-up as a row "You → \<name>" with nothing to tap,
 and its button reads "Connect Zcash wallet": it starts pairing
 (`ConnectController.startPairing`) and returns to home, where the offer is
 shown. Nothing is written to the bill.
@@ -644,17 +644,17 @@ opened.
 While a request or a swap waits on the paired wallet, the bill screen
 (beside the pending send and beside a held swap that has a request id) and
 a waiting or built-not-sent request's details on the home screen show
-"Open <wallet>" (`OpenWalletButton`, `ConnectController.openWallet`). It
+"Open \<wallet>" (`OpenWalletButton`, `ConnectController.openWallet`). It
 brings the wallet to the front with its launcher activity
 (`MainActivity.launchWallet`, `getLaunchIntentForPackage`), carrying
 nothing: the request is already at the mailbox and the wallet shows it on
-its own approval screen. "<wallet> isn't installed." or "Could not open
-<wallet>." is shown when it does not open.
+its own approval screen. "\<wallet> isn't installed." or "Could not open
+\<wallet>." is shown when it does not open.
 
 The button is shown only when all of these hold (`openableWallet`):
 
 - the pairing's offer was handed to that wallet on this device ("Open in
-  <wallet>", CONNECT §2.1; `noteHandoff`) and the wallet's hello gave the
+  \<wallet>", CONNECT §2.1; `noteHandoff`) and the wallet's hello gave the
   same `walletName`; this is kept with the pairing (`StoredSession.app`)
   and forgotten on disconnect. A pairing made by scanning the offer has
   none: its wallet may be on another device;
@@ -674,7 +674,7 @@ is offered no cancel.
 of the wallet's screen. Until the session has opened a frame of the wallet's
 (`SessionInfo.walletConfirmed`), or the pairing was completed by the wallet's
 return (CONNECT §2.2, `StoredSession.returned`), the wallet card reads
-"Waiting for <wallet> to confirm the connection"
+"Waiting for \<wallet> to confirm the connection"
 (`ConnectController.awaitingWallet`) and every payment request is refused
 (`requestRefusal`): a settle-up and a swap before the bill is closed or a
 note written, a direct payment, and the seal itself. Their buttons are
@@ -798,7 +798,7 @@ carrying the record's digest as the screen showed it
   sets it aside. This includes a payment this
   device made to them through the wallet. The screen names who it confirms
   for and says the creator vouches for it, and the button reads "Confirm for
-  <name>".
+  \<name>".
 
 It is refused when the record's digest changed since it was shown, when the
 confirmer differs from the one the screen named, when it is already
@@ -912,7 +912,7 @@ home; the settle screen's foot offers the same while anything is owed in
 ZEC or USDC (§4.2). With a paired wallet that did not declare `swaps`
 (`ConnectController.takesSwaps`) the sheet says Bob can be asked to be paid
 in ZEC or cash instead, and offers nothing else. With one it offers
-"Send with <wallet>" (`BillBook.swapThroughWallet`):
+"Send with \<wallet>" (`BillBook.swapThroughWallet`):
 
 1. Refused while a send from the bill is unresolved; closes the bill first
    when this device created it (§14.9). The request asks for exactly the
@@ -1002,7 +1002,7 @@ Overrides:
   transaction with the shielded payees.
 
 The payee's confirmation of a `swap` record shows the provider's reference
-as "Swap <reference>, not a Zcash transaction", and offers no
+as "Swap \<reference>, not a Zcash transaction", and offers no
 wallet lookup (SPEC §15.7). `test/swap_wallet_test.dart` holds it to
 `checkPayeeReview`.
 
