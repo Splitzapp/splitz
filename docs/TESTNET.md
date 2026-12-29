@@ -17,14 +17,15 @@ Android 11 or later.
    **zeconnect test wallet**, and tap **Approve** in the wallet. On Android 13
    and earlier both apps show a code instead: if it is the same, tap **The codes
    match** in both.
-5. **Make a bill.** In Splitz, tap **Start a bill**, fill it in and tap **Create
-   bill**. Tap the add-person icon, enter Bob and tap **Add**. When Splitz asks how
-   Bob is paid, paste the same wallet address, so the coins come back to you, and
-   tap **Save**.
-6. **Add an expense.** Tap **Add expense**, enter Dinner and 2, choose Bob under
-   **Paid by**, and tap **Add**. Then open the ⋯ menu and tap **Close for
-   settling**.
-7. **Pay.** Tap **Settle up**, then **Review payment**, and in the wallet
+5. **Make a bill for two people: you and Bob.** Bob is made up, so you need only
+   this phone. In Splitz, tap **Start a bill**, enter Trip, your name and USD, and
+   tap **Create bill**. Tap the add-person icon, enter Bob and tap **Add**. When
+   Splitz asks how Bob is paid, paste your own wallet address again, so the coins
+   come back to you. Tap **Save**.
+6. **Add an expense.** Bob paid $2 for dinner for both of you, so you owe him $1.
+   Tap **Add expense**, enter Dinner and 2, choose Bob under **Paid by**, and tap
+   **Add**. Then open the ⋯ menu and tap **Close for settling**.
+7. **Pay Bob.** Tap **Settle up**, then **Review payment**, and in the wallet
    **Approve and send**. Back in Splitz, tap **Confirm for Bob**.
 
 The bill now says "You owe nothing on this bill."
