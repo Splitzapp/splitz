@@ -6,6 +6,7 @@ library;
 import 'dart:convert';
 
 import '../connect/controller.dart';
+import '../connect/payee.dart';
 import 'bill_book.dart' show bytesOfHex;
 import '../ffi/zeconnect_ffi.dart';
 
@@ -112,10 +113,10 @@ class DirectPay {
               p['zat'] is int &&
               (p['zat'] as int) > 0 &&
               (p['label'] == null || p['label'] is String))
-            PaymentSpec(
-              address: p['address'] as String,
-              amountZat: p['zat'] as int,
-              label: p['label'] as String?,
+            reviewedPayment(
+              p['address'] as String,
+              p['zat'] as int,
+              p['label'] as String?,
             )
           else
             throw const FormatException('direct payment payee'),

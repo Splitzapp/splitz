@@ -50,11 +50,14 @@ address from Splitz.
 
 ## Payments
 
-Your wallet makes payments on the Zcash blockchain to shielded addresses,
-which keep the amount and the people paid private.
+Your wallet makes payments on the Zcash blockchain. Paying a shielded address
+keeps the amount and the person paid private. Two kinds of payment are public:
 
-Paying a debt in USDC is the exception, and it is your choice. Your wallet
-swaps ZEC for USDC, and then:
+**To a transparent address.** Anyone can see the address, the amount and the
+time. Splitz asks before it takes such an address, and marks it as public before
+you pay.
+
+**In USDC.** Your wallet swaps ZEC for USDC, and then:
 
 - the amount and time of the ZEC deposit are public on the Zcash blockchain;
 - the USDC payment is public on its own blockchain;

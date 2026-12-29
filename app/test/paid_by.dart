@@ -6,10 +6,11 @@ sealed class PaidBy {
   const PaidBy();
 }
 
-/// A shielded Zcash address.
+/// A Zcash address; [public] ticks the box that a transparent one needs.
 class PaidZec extends PaidBy {
-  const PaidZec(this.address);
+  const PaidZec(this.address, {this.public = false});
   final String address;
+  final bool public;
 }
 
 /// USDC on [chainLabel] (as the chain picker shows it) to [address].

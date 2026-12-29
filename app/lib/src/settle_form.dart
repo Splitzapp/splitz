@@ -12,7 +12,13 @@ const zecExponent = 8;
 
 /// The specs for [rows] of (address, ZEC amount), or the words for the
 /// first row that is not one.
-(List<PaymentSpec>?, String?) paymentSpecs(List<(String, String)> rows) {
+///
+/// [public] says whether the person chose to use the address of a row, by
+/// its index, although it is public.
+(List<PaymentSpec>?, String?) paymentSpecs(
+  List<(String, String)> rows, {
+  bool Function(int row)? public,
+}) {
   if (rows.isEmpty) return (null, 'Add at least one payee.');
   final specs = <PaymentSpec>[];
   for (final (i, (address, amount)) in rows.indexed) {
@@ -22,7 +28,12 @@ const zecExponent = 8;
     if (zat == null || zat <= 0) {
       return (null, 'Payee ${i + 1}: "$amount" is not an amount of ZEC.');
     }
-    specs.add(PaymentSpec(address: a, amountZat: zat, label: null));
+    specs.add(PaymentSpec(
+      address: a,
+      amountZat: zat,
+      label: null,
+      transparent: public?.call(i) ?? false,
+    ));
   }
   return (specs, null);
 }

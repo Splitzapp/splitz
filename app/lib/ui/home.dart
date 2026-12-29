@@ -13,6 +13,7 @@ import 'package:splitz_host/splitz_host.dart' show shortForm;
 import '../src/bills/bill_book.dart';
 import '../src/bills/prices.dart';
 import '../src/connect/controller.dart';
+import '../src/connect/payee.dart';
 import '../src/connect/wallet_handoff.dart';
 import '../src/ffi/zeconnect_ffi.dart';
 import '../src/settle_form.dart';
@@ -23,6 +24,7 @@ import 'chrome.dart';
 import 'consent_button.dart';
 import 'logo.dart';
 import 'open_wallet.dart';
+import 'public_address.dart';
 
 class Home extends StatefulWidget {
   const Home({
@@ -847,7 +849,8 @@ class DirectPayPanel extends StatefulWidget {
 }
 
 class _DirectPayPanelState extends State<DirectPayPanel> {
-  final List<(TextEditingController, TextEditingController)> _rows = [];
+  final List<(TextEditingController, TextEditingController, PublicChoice)>
+  _rows = [];
   String? _refusal;
 
   @override
@@ -857,7 +860,11 @@ class _DirectPayPanelState extends State<DirectPayPanel> {
   }
 
   void _addRow() => setState(
-    () => _rows.add((TextEditingController(), TextEditingController())),
+    () => _rows.add((
+      TextEditingController(),
+      TextEditingController(),
+      PublicChoice(),
+    )),
   );
 
   /// True while a request is being sealed and sent; a second tap is
@@ -867,8 +874,8 @@ class _DirectPayPanelState extends State<DirectPayPanel> {
   Future<void> _submit() async {
     if (_sending) return;
     final (specs, why) = paymentSpecs([
-      for (final (a, z) in _rows) (a.text, z.text),
-    ]);
+      for (final (a, z, _) in _rows) (a.text, z.text),
+    ], public: (i) => _rows[i].$3.allows(_rows[i].$1.text));
     if (why != null) {
       setState(() => _refusal = why);
       return;
@@ -901,8 +908,9 @@ class _DirectPayPanelState extends State<DirectPayPanel> {
     _rows.removeRange(1, _rows.length);
     _rows.first.$1.clear();
     _rows.first.$2.clear();
+    _rows.first.$3.set('', false);
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      for (final (a, z) in gone) {
+      for (final (a, z, _) in gone) {
         a.dispose();
         z.dispose();
       }
@@ -911,7 +919,7 @@ class _DirectPayPanelState extends State<DirectPayPanel> {
 
   @override
   void dispose() {
-    for (final (a, z) in _rows) {
+    for (final (a, z, _) in _rows) {
       a.dispose();
       z.dispose();
     }
@@ -924,7 +932,7 @@ class _DirectPayPanelState extends State<DirectPayPanel> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const Text('Pay addresses directly (not recorded on a bill)'),
-        for (final (i, (a, z)) in _rows.indexed)
+        for (final (i, (a, z, public)) in _rows.indexed) ...[
           Row(
             children: [
               Expanded(
@@ -955,6 +963,8 @@ class _DirectPayPanelState extends State<DirectPayPanel> {
               ),
             ],
           ),
+          PublicAddressChoice(field: a, choice: public, tag: '$i'),
+        ],
         TextButton(
           key: const Key('addPayee'),
           onPressed: _addRow,
@@ -1126,7 +1136,10 @@ class RequestDetails extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             for (final PaymentSpec p in r.payments)
-              Text('${zecText(p.amountZat)} → ${p.address}'),
+              Text(
+                '${zecText(p.amountZat)} → ${p.address}'
+                '${isPublicPayee(p.address) ? ' (public)' : ''}',
+              ),
             if (r.swap case final s?)
               Text(
                 '${zecText(s.zat)} → ${swapAssetName(s.asset)}, '

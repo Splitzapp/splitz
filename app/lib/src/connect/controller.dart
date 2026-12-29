@@ -8,12 +8,12 @@ import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
-import 'package:splitz_core/splitz_core.dart' show isPayableAddress;
 import 'package:splitz_host/splitz_host.dart' show shortForm;
 
 import '../bills/prices.dart' show LivePrices;
 import '../ffi/zeconnect_ffi.dart';
 import 'mailbox.dart';
+import 'payee.dart';
 import 'wallet_handoff.dart';
 
 /// A mailbox frame kept in storage: a fetched frame not yet reflected in the
@@ -394,12 +394,11 @@ const testnetOnlyWords =
     'This is the testnet version of Splitz, for test coins only. Pair a '
     'wallet that is on Zcash testnet.';
 
-/// Shown when a payee's address is not a Unified Address with an Orchard
-/// receiver (§8.6 `payable`): since NU8, ZIP 219 forbids paying Sapling from
-/// any other pool.
+/// Shown when a payee's address is of no [PayeeKind].
 const notPayableWords =
-    'Only a Unified Address with an Orchard receiver can be paid. '
-    'Sapling addresses cannot be paid since NU8.';
+    'That address cannot be paid. Use a Unified Address with an Orchard '
+    'receiver, or a transparent address. Sapling and TEX addresses cannot be '
+    'paid.';
 
 /// Words for a refusal, shown to the person.
 String describeConnectError(Object e) => switch (e) {
@@ -1315,15 +1314,18 @@ class ConnectController extends ChangeNotifier {
 
   // ------------------------------------------------------------- payments
 
-  /// Why [address] itself cannot be paid by the paired wallet: it is not
-  /// §8.6 `payable` (ZIP 219), or is on another network. Null when it can,
-  /// and when only the wallet stands in the way, which the core answers.
-  String? _payeeRefusal(String address) {
-    if (!isPayableAddress(address)) return notPayableWords;
+  /// Why the address of [p] itself cannot be paid by the paired wallet: it is
+  /// of no [PayeeKind], is public without the person's choice, or is on
+  /// another network. Null when it can, and when only the wallet stands in
+  /// the way, which the core answers.
+  String? _payeeRefusal(PaymentSpec p) {
+    final kind = payeeKind(p.address);
+    if (kind == null) return notPayableWords;
+    if (kind == PayeeKind.public && !p.transparent) return publicUnchosenWords;
     final w = wallet;
     if (w == null) return null;
     try {
-      checkPayee(address, w.network, true);
+      checkAnyPayee(p.address, w.network, true);
       return null;
     } on ConnectErrorException catch (e) {
       return describeConnectError(e);
@@ -1354,9 +1356,9 @@ class ConnectController extends ChangeNotifier {
       : null;
 
   /// Sends one request paying every payee in one transaction. A refusal by
-  /// the core (unshielded address, undeclared multi-recipient, more payments
-  /// than the wallet's `max_payments`, amount) leaves nothing sent and comes
-  /// back as words.
+  /// the core (an address of no [PayeeKind], undeclared multi-recipient, more
+  /// payments than the wallet's `max_payments`, amount) leaves nothing sent
+  /// and comes back as words.
   ///
   /// [onSealed] is given the request's id before its frame can be sent, and
   /// the frame waits for it, so a caller can keep the request before it can
@@ -1372,7 +1374,7 @@ class ConnectController extends ChangeNotifier {
     // One payee who cannot be paid refuses the whole request before anything
     // is sealed, and is named when there are several.
     for (final (i, p) in payments.indexed) {
-      final why = _payeeRefusal(p.address);
+      final why = _payeeRefusal(p);
       if (why == null) continue;
       if (payments.length == 1) return why;
       final label = p.label;

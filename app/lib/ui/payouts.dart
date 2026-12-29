@@ -1,7 +1,6 @@
-/// How somebody added by hand is paid (SPEC §9.1): a shielded Zcash
-/// address, USDC on one of [usdcChains], or cash. The
-/// picker writes one payout; BillBook checks it (`checkedPayout`) and ranks
-/// it first (`rankedPayouts`).
+/// How somebody added by hand is paid (SPEC §9.1): a Zcash address, USDC on
+/// one of [usdcChains], or cash. The picker writes one payout; BillBook checks
+/// it (`checkedPayout`) and ranks it (`rankedPayouts`).
 library;
 
 import 'package:flutter/material.dart';
@@ -12,7 +11,9 @@ import 'package:splitz_host/splitz_host.dart' show shortForm;
 import '../src/bills/bill_book.dart';
 import '../src/bills/usdc_assets.dart';
 import '../src/connect/controller.dart';
+import '../src/connect/payee.dart';
 import 'open_wallet.dart';
+import 'public_address.dart';
 
 /// The chains a USDC payout may name, by the ids NEAR Intents' 1Click
 /// token list gives them (test/swap_fixtures.dart `tokensBody`, USDC listed
@@ -53,7 +54,9 @@ String swapAssetName(String asset) {
 String payoutText(protocol.Participant p) {
   switch (splitz.laneFor(p)) {
     case splitz.SettleLane.zec:
-      return 'ZEC to ${shortForm(p.publishedAddress ?? p.payTo ?? '')}';
+      final address = p.publishedAddress ?? p.payTo ?? '';
+      return 'ZEC to ${shortForm(address)}'
+          '${isPublicPayee(address) ? ' (public)' : ''}';
     case splitz.SettleLane.swap:
       final first = p.payouts.first;
       return '${first.asset} on ${chainName(first.chain!)} to '
@@ -64,6 +67,15 @@ String payoutText(protocol.Participant p) {
       return 'No way to be paid yet';
   }
 }
+
+/// Whether [p] declares a shielded Zcash address.
+bool hasShieldedAddress(protocol.Participant? p) =>
+    p != null &&
+    [
+      if (p.payouts.isEmpty) p.payTo else
+        for (final q in p.payouts)
+          if (q.type == 'zec') q.address,
+    ].any((a) => a != null && payeeKind(a) == PayeeKind.shielded);
 
 enum PayoutKind { zec, usdc, cash }
 
@@ -86,6 +98,12 @@ class PayoutDraft {
   final zec = TextEditingController();
   final usdc = TextEditingController();
   String? chain;
+
+  /// The choice to use [zec] although it is public.
+  final public = PublicChoice();
+
+  /// Whether the person chose the public address entered.
+  bool get publicChosen => kind == PayoutKind.zec && public.allows(zec.text);
 
   /// The payout entered; BillBook refuses it when incomplete.
   protocol.Payout get payout => switch (kind) {
@@ -114,6 +132,7 @@ class PayoutPicker extends StatefulWidget {
     this.tag = '',
     this.zecKey,
     this.wallet,
+    this.keepsShielded = false,
   });
 
   final PayoutDraft draft;
@@ -122,6 +141,10 @@ class PayoutPicker extends StatefulWidget {
   /// address for this session (ACCESS §4). Given only for the person on
   /// this device, and used only when the wallet declared `access`.
   final ConnectController? wallet;
+
+  /// Whether this person has a shielded address on the bill: a public one
+  /// entered here is kept after it (`rankedPayouts`).
+  final bool keepsShielded;
 
   /// The Zcash address field's key, in place of `payZec$tag`.
   final Key? zecKey;
@@ -171,6 +194,12 @@ class _PayoutPickerState extends State<PayoutPicker> {
               decoration: const InputDecoration(
                 hintText: 'Where they are paid (Unified Address with Orchard)',
               ),
+            ),
+            PublicAddressChoice(
+              field: d.zec,
+              choice: d.public,
+              tag: t,
+              keepsShielded: widget.keepsShielded,
             ),
             if (widget.wallet case final c? when c.givesAddress)
               _WalletAddress(controller: c, field: d.zec),
@@ -326,23 +355,36 @@ class _WalletAddressState extends State<_WalletAddress> {
 }
 
 /// Asks how [name] is paid, starting from [initial]. Answers the payout
-/// entered, or null when cancelled. The draft lives as long as the dialog,
+/// entered and whether the person chose its public address, or null when
+/// cancelled. The draft lives as long as the dialog,
 /// so its fields outlast the closing animation.
-Future<protocol.Payout?> askPayout(
+Future<(protocol.Payout, bool public)?> askPayout(
   BuildContext context, {
   required String name,
   required protocol.Payout initial,
   ConnectController? wallet,
-}) => showDialog<protocol.Payout>(
+  bool keepsShielded = false,
+}) => showDialog<(protocol.Payout, bool)>(
   context: context,
-  builder: (_) => _PayoutDialog(name: name, initial: initial, wallet: wallet),
+  builder: (_) => _PayoutDialog(
+    name: name,
+    initial: initial,
+    wallet: wallet,
+    keepsShielded: keepsShielded,
+  ),
 );
 
 class _PayoutDialog extends StatefulWidget {
-  const _PayoutDialog({required this.name, required this.initial, this.wallet});
+  const _PayoutDialog({
+    required this.name,
+    required this.initial,
+    this.wallet,
+    required this.keepsShielded,
+  });
   final String name;
   final protocol.Payout initial;
   final ConnectController? wallet;
+  final bool keepsShielded;
 
   @override
   State<_PayoutDialog> createState() => _PayoutDialogState();
@@ -365,6 +407,7 @@ class _PayoutDialogState extends State<_PayoutDialog> {
         draft: _draft,
         zecKey: const Key('editAddress'),
         wallet: widget.wallet,
+        keepsShielded: widget.keepsShielded,
       ),
     ),
     actions: [
@@ -374,7 +417,8 @@ class _PayoutDialogState extends State<_PayoutDialog> {
       ),
       TextButton(
         key: const Key('saveAddress'),
-        onPressed: () => Navigator.of(context).pop(_draft.payout),
+        onPressed: () =>
+            Navigator.of(context).pop((_draft.payout, _draft.publicChosen)),
         child: const Text('Save'),
       ),
     ],

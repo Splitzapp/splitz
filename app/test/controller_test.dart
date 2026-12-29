@@ -386,7 +386,7 @@ void main() {
   test('unshielded, wrong-network and out-of-range amounts refused', () async {
     final (c, _, _) = await paired();
     for (final (spec, words) in [
-      (const PaymentSpec(address: transparent7, amountZat: 1, label: null), 'Orchard receiver'),
+      (const PaymentSpec(address: transparent7, amountZat: 1, label: null), 'Tick the box'),
       (const PaymentSpec(address: tex9, amountZat: 1, label: null), 'Orchard receiver'),
       (const PaymentSpec(address: mainOrchardUa4, amountZat: 1, label: null), 'different Zcash network'),
       (const PaymentSpec(address: orchardUa2, amountZat: 0, label: null), 'Amount refused'),

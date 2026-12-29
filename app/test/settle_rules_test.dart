@@ -13,6 +13,7 @@ import 'package:splitz_app/src/bills/bill_book.dart';
 import 'package:splitz_app/src/connect/controller.dart';
 import 'package:splitz_app/src/connect/mailbox.dart';
 import 'package:splitz_app/src/connect/native.dart';
+import 'package:splitz_app/src/connect/payee.dart';
 import 'package:splitz_app/src/ffi/zeconnect_ffi.dart';
 import 'package:splitz_app/ui/bills.dart';
 import 'package:splitz_core/host.dart' as splitz;
@@ -224,11 +225,12 @@ void main() {
     });
   }
 
-  test('before a wallet is paired, a transparent, TEX, Sapling, Sapling-only '
-      'Unified or other-network address is not shown as payable; an Orchard '
-      'one on the network is, alone or beside Sapling', () async {
+  test('before a wallet is paired, a TEX, Sapling, Sapling-only Unified or '
+      'other-network address is not shown as payable; a transparent one and an '
+      'Orchard one on the network are, the latter alone or beside Sapling', () async {
     for (final (address, network) in [
-      (transparent7, Network.test),
+      (transparent7, Network.main),
+      (publicMainP2pkh, Network.test),
       (tex9, Network.test),
       (sapling4, Network.test),
       (mainSapling4, Network.main),
@@ -246,6 +248,8 @@ void main() {
     expect(book.view(id)!.toPay.any((l) => l.id == 'dan'), isTrue);
     final (both, tid) = await annOwes(dan: true, danAddress: saplingOrchardUa8);
     expect(both.view(tid)!.toPay.any((l) => l.id == 'dan'), isTrue);
+    final (t, pid) = await annOwes(dan: true, danAddress: transparent7);
+    expect(t.view(pid)!.toPay.any((l) => l.id == 'dan'), isTrue);
     // A bill holding a Sapling-only payee still pays everyone else.
     final (s, sid) = await annOwes(dan: true, danAddress: saplingOnlyUa4);
     expect(s.view(sid)!.toPay.map((l) => l.id), unorderedEquals(['bob', 'cat']));
@@ -301,11 +305,14 @@ void main() {
       }
     }
 
-    test('creating a bill: transparent, TEX, Sapling and another network refused; Orchard taken', () async {
+    test('creating a bill: TEX, Sapling and another network refused, and a transparent address nobody chose; Orchard taken', () async {
       final book = BillBook(storage: InMemoryBillStorage(), secrets: await seeded(), network: Network.test);
       await book.load();
+      expect(
+          await refusal(() => book.createBill(name: 'D', myName: 'Ann', currency: 'USD', people: [('Bob', transparent7)])),
+          publicUnchosenWords);
       for (final bad in [
-        transparent7,
+        publicMainP2pkh,
         tex9,
         mainOrchardUa4,
         'not an address',
@@ -334,7 +341,7 @@ void main() {
 
     test('setting an address and joining: the same rule', () async {
       final (book, id) = await annOwes();
-      expect(await refusal(() => book.setAddress(billId: id, id: 'bob', address: transparent7)), words);
+      expect(await refusal(() => book.setAddress(billId: id, id: 'bob', address: transparent7)), publicUnchosenWords);
       expect(await refusal(() => book.setAddress(billId: id, id: 'bob', address: saplingOnlyUa4)), words);
       expect(await refusal(() => book.setAddress(billId: id, id: 'bob', address: sapling4)), words);
       expect(book.view(id)!.bill.participant('bob')!.payTo, orchardUa2, reason: 'unchanged');
@@ -359,7 +366,10 @@ void main() {
       await book.load();
       expect(await refusal(() => book.createBill(name: 'D', myName: 'Ann', currency: 'USD', people: [('Bob', orchardUa4)])),
           isNull);
-      for (final no in [transparent7, tex9, sapling4]) {
+      expect(
+          await refusal(() => book.createBill(name: 'D', myName: 'Ann', currency: 'USD', people: [('Bob', transparent7)])),
+          publicUnchosenWords);
+      for (final no in [tex9, sapling4]) {
         expect(await refusal(() => book.createBill(name: 'D', myName: 'Ann', currency: 'USD', people: [('Bob', no)])),
             words);
       }

@@ -115,8 +115,9 @@ Future<void> addSomeoneShown(WidgetTester t, String name, PaidBy? paid) async {
   switch (paid) {
     case null:
       await tapShown(t, find.text('Cancel'));
-    case PaidZec(:final address):
+    case PaidZec(:final address, :final public):
       await enterShown(t, find.byKey(const Key('editAddress')), address);
+      if (public) await tapShown(t, find.byKey(const Key('usePublic')));
       await tapShown(t, find.byKey(const Key('saveAddress')));
     case PaidUsdc(:final chainLabel, :final address):
       await tapShown(t, find.byKey(const Key('payKind-usdc')));
@@ -290,14 +291,14 @@ void main() {
     await pumpUntil(t, find.byKey(const Key('walletName')));
     expect(await store.load(), isNotNull, reason: 'session saved in secure storage');
 
-    // A transparent payee is refused on screen and nothing is sent.
+    // A transparent payee nobody chose is refused on screen and nothing is sent.
     await t.scrollUntilVisible(find.byKey(const Key('request')), 200,
         scrollable: find.byType(Scrollable).first);
     await enterShown(t, find.byKey(const Key('address0')), transparent7);
     await enterShown(t, find.byKey(const Key('amount0')), '0.0015');
     await tapShown(t, find.byKey(const Key('request')));
     await pumpUntil(t, find.byKey(const Key('refusal')));
-    expect(textOf(t, const Key('refusal')), contains('Unified Address with an Orchard receiver'));
+    expect(textOf(t, const Key('refusal')), contains('payments to it are public'));
     expect(controller.requests, isEmpty);
 
     // Two shielded payees, one request.

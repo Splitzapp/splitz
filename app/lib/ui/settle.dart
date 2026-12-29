@@ -17,6 +17,7 @@ import 'package:splitz_host/splitz_host.dart' show displayText, shortForm;
 import '../src/bills/bill_book.dart';
 import '../src/bills/wallet_quote.dart';
 import '../src/connect/controller.dart';
+import '../src/connect/payee.dart';
 import '../src/settle_form.dart' show zecText;
 import 'chrome.dart';
 import 'home.dart' show requestStatusSentence;
@@ -313,7 +314,11 @@ class _SettleScreenState extends State<SettleScreen> with BillActions {
                         detail: '${zecText(d.zat)} to ${shortForm(d.address)}',
                         detailKey: Key('toPay$i'),
                         figure: fiatText(d.minor, cur),
-                        below: _rerouted(v, d.id),
+                        below: [
+                          if (isPublicPayee(d.address))
+                            Note(publicWords, textKey: Key('toPayPublic$i')),
+                          ..._rerouted(v, d.id),
+                        ],
                       ),
                     for (final (i, d) in v.swapsToPay.indexed)
                       PayRow(

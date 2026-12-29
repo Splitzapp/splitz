@@ -167,7 +167,7 @@ void main() {
       (tester) async {
     final (c, w) = await tester.runAsync(() => paired(access: true)) ??
         (throw StateError('not paired'));
-    protocol.Payout? saved;
+    (protocol.Payout, bool)? saved;
     await tester.pumpWidget(MaterialApp(
       home: Builder(
         builder: (ctx) => TextButton(
@@ -195,7 +195,7 @@ void main() {
     expect(find.byKey(const Key('walletAddressWaiting')), findsNothing);
     await tester.tap(find.byKey(const Key('saveAddress')));
     await tester.pumpAndSettle();
-    expect(saved?.address, orchardUa2);
+    expect(saved?.$1.address, orchardUa2);
   });
 
   testWidgets('on the bill: offered on this person\'s own chip, not on Bob\'s',

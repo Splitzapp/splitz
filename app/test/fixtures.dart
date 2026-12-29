@@ -8,6 +8,11 @@ const sapling4 =
     'ztestsapling1qszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqg5u7gee';
 const transparent7 =
     'tmAMWUnnjjpM7TDb81PykSxGJpThsw453ND';
+// P2PKH and P2SH, from zeconnect's core/tests/vectors/ua-revisions.json.
+const publicTestP2pkh = 'tmBGbGFCAGzzZKynp1TD1xVFnmLthXdapG6';
+const publicTestP2sh = 't2873udJLJhQopbsYPZZv558cRNKmTQoqTa';
+const publicMainP2pkh = 't1HxutHFt2Sejz7fs92wFVAbsFM7NDjsBG6';
+const publicMainP2sh = 't3JevopkKaLy85HNJG8bqunxoPsQ5o8GRya';
 const tex9 =
     'textest1pyysjzgfpyysjzgfpyysjzgfpyysjzgfxs8e2p';
 const mainSapling4 =

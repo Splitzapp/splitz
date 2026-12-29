@@ -570,24 +570,30 @@ void main() {
     return id;
   }
 
-  test('transparent, TEX, Sapling and Sapling-only Unified payees are left '
-      'out as bad_address; Orchard, alone or beside Sapling, is paid in one '
-      'request', () async {
+  test('TEX, Sapling and Sapling-only Unified payees are left out as '
+      'bad_address; Orchard, alone or beside Sapling, and transparent ones '
+      'are paid in one request', () async {
     final (c, book, w) = await paired(nu63: true);
     final id = await annOwesSeven(book);
     final v = book.view(id)!;
     expect(
       {for (final (n, why) in v.unpayable) n: why},
       {
-        for (final n in ['Tia', 'Tex', 'Sid', 'Sua', 'Spa'])
+        for (final n in ['Tex', 'Sid', 'Sua', 'Spa'])
           n: unpayableWords['bad_address'],
       },
     );
-    expect(v.toPay.map((l) => l.to), unorderedEquals(['Ora', 'Sam']));
+    expect(v.toPay.map((l) => l.to), unorderedEquals(['Tia', 'Ora', 'Sam']));
     expect(await book.settleUp(id, c, reviewedUri: v.owed!.uri), isNull);
     final req = await w.nextRequest();
-    expect(req.payments.map((p) => (p.address, p.label)).toList(),
-        unorderedEquals([(saplingOrchardUa8, 'Ora'), (orchardUa4, 'Sam')]));
+    expect(
+      req.payments.map((p) => (p.address, p.label, p.transparent)).toList(),
+      unorderedEquals([
+        (transparent7, 'Tia', true),
+        (saplingOrchardUa8, 'Ora', false),
+        (orchardUa4, 'Sam', false),
+      ]),
+    );
     c.dispose();
   });
 

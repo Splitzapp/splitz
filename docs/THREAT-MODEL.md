@@ -112,7 +112,7 @@ service, E elevation of privilege.
 | R: the wallet denies or misreports a send | Status 3 for a send in doubt (CONNECT §6.3); the request code (§6.2.1) | Status answers are the wallet's word, not on-chain proof (CONNECT §8) |
 | I: stolen session state exposes past traffic | A rekey every 20 messages or 1 day overwrites the old root (CONNECT §5.3; controls `leak_state`, `leak_old_root`) | Stolen state gives the request code key and the current epoch, which lasts longer than 20 messages or a day while the other side is away |
 | D: a RekeyAccept is lost | The offer is sent again after `RESEND` = 14 days (CONNECT §5.3) | Until then, frames of the new epoch do not reach the side that offered it (CONNECT §8) |
-| E: the app has the wallet pay a transparent or TEX address | The receiver typecodes decide (CONNECT §6.2 rule 1; `check_payee`) | — |
+| E: the app has the wallet pay an address the person did not know was public | The decoded address decides, never its prefix (CONNECT §6.2 rule 1). The core refuses a transparent address the app did not mark. The app marks one only after the person's choice or on the reviewed bill, and the wallet says it is public (rule 13). TEX and Sapling addresses are refused | — |
 | E: the app redirects funds with a label | Labels are restricted and shown beside the address (CONNECT §6.2 rule 8) | The label is the app's unauthenticated claim |
 
 ### 4.3 Transport (Tor, OHTTP, relay, TLS front)

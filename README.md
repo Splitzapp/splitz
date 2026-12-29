@@ -2,8 +2,8 @@
 
 # Splitz
 
-Split bills with anyone and settle them in shielded Zcash. Your own wallet
-approves and sends every payment; Splitz never holds your keys.
+Split bills with anyone and settle them in Zcash, shielded by default. Your own
+wallet approves and sends every payment; Splitz never holds your keys.
 
 **[Try it on your Android phone](docs/TESTNET.md)** with free test coins.
 
@@ -15,7 +15,8 @@ https://github.com/user-attachments/assets/1d1866e9-2de1-4517-a205-1997aeec91cf
 
 - Split expenses and invite people by QR code or a code they paste.
 - See who owes whom, in the fewest payments.
-- Pay everyone you owe in ZEC in one shielded transaction.
+- Pay everyone you owe in ZEC in one transaction.
+- Shielded addresses by default; transparent ones by choice, marked as public.
 - Pay a USDC debt through a swap in your wallet, or settle in cash.
 - Bills are encrypted on your device and when they sync.
 
@@ -33,7 +34,7 @@ No wallet for real money supports zeconnect yet. You can try it with the
 ## Note
 
 - This code has not had an external audit.
-- A USDC swap deposit is public on chain.
+- Payments to transparent addresses and USDC swap deposits are public on chain.
 - The post-quantum protection covers the session with your wallet. Payments on
   chain use Zcash's own cryptography.
 - Most of the code and documentation here was written with AI tools (Claude

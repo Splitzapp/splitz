@@ -179,7 +179,7 @@ void main() {
     await book.setAddress(billId: id, id: 'cat', address: orchardUa4);
     expect(book.view(id)!.bill.participant('cat')!.payTo, orchardUa4);
     await expectLater(book.setAddress(billId: id, id: 'cat', address: mainOrchardUa4),
-        throwsA(isA<BillRefusal>().having((e) => e.words, 'words', startsWith('That is not a Unified Address with an Orchard receiver'))));
+        throwsA(isA<BillRefusal>().having((e) => e.words, 'words', startsWith('That address cannot be paid on this network'))));
     c.dispose();
   });
 

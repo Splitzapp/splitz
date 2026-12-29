@@ -17,6 +17,7 @@ import 'package:splitz_core/splitz_core.dart' as protocol;
 import 'package:splitz_host/splitz_host.dart';
 
 import '../connect/controller.dart';
+import '../connect/payee.dart';
 import '../ffi/zeconnect_ffi.dart';
 import '../settle_form.dart' show zecText;
 import 'direct_pays.dart';
@@ -48,10 +49,11 @@ String rateText(protocol.ExchangeRate rate) =>
     '1 ZEC = ${rateFigure(rate)} ${rate.currency}';
 
 /// Shown when an address typed for a payee is refused: not on this network,
-/// or not a Unified Address with an Orchard receiver (§8.6 `payable`).
+/// or of no [PayeeKind].
 const notPayableHereWords =
-    'That is not a Unified Address with an Orchard receiver on this network. '
-    'Sapling addresses cannot be paid since NU8.';
+    'That address cannot be paid on this network. Use a Unified Address with '
+    'an Orchard receiver, or a transparent address. Sapling and TEX addresses '
+    'cannot be paid.';
 
 /// The screen's words for each §8.5 reason a recipient cannot be paid.
 /// `bad_address` is about the address itself; when the paired wallet or the
@@ -1426,18 +1428,18 @@ class BillBook extends ChangeNotifier {
 
   /// Why [address] cannot be paid, in words, or null when it can.
   ///
-  /// The address comes first: without an Orchard receiver (§8.6 `payable`,
-  /// ZIP 219) no wallet pays it, and its owner has to give another. Then
-  /// zeconnect's `check_payee` for the paired wallet: its network, and
-  /// Orchard only when it declared `nu63` (CONNECT §6.2 rules 1, 2 and 7).
+  /// The address comes first: one of no [PayeeKind] is paid by no wallet,
+  /// and its owner has to give another. Then zeconnect's `check_any_payee`
+  /// for the paired wallet: its network, and Orchard only when it declared
+  /// `nu63` (CONNECT §6.2 rules 1, 2 and 7).
   /// While none is paired, [network] stands for the wallet's.
   String? _whyNotPayable(String address) {
-    if (!protocol.isPayableAddress(address)) return unpayableWords['bad_address'];
+    if (payeeKind(address) == null) return unpayableWords['bad_address'];
     final w = _rules;
     final net = w?.network ?? network;
     if (net == null) return null;
     try {
-      checkPayee(address, net, w?.nu63 ?? true);
+      checkAnyPayee(address, net, w?.nu63 ?? true);
       return null;
     } on ConnectErrorExceptionOrchardNeedsNu63 {
       return walletWithoutNu63Words;
@@ -1856,7 +1858,8 @@ class BillBook extends ChangeNotifier {
   }
 
   /// Opens a bill in [currency] with [myName] on it and [people], each with
-  /// the shielded address they are paid at. Returns the bill id.
+  /// the shielded address they are paid at; a public one is refused here and
+  /// set with [setPayout]. Returns the bill id.
   ///
   /// When the last price refresh priced [currency], the bill opens with that
   /// price as the creator's rate (§7, §10.1); otherwise it opens unpriced and
@@ -1919,7 +1922,7 @@ class BillBook extends ChangeNotifier {
       if (payout == null && a.isEmpty) {
         throw BillRefusal('$n needs a Unified Address with an Orchard receiver.');
       }
-      if (payout == null) _checkShielded(a);
+      if (payout == null) _checkEntered(a);
       final id = _idFor(n, taken);
       taken.add(id);
       addPersonEntry(host: host, folded: log.fold(), id: id, name: n);
@@ -2177,10 +2180,11 @@ class BillBook extends ChangeNotifier {
     required String billId,
     required String name,
     protocol.Payout? payout,
+    bool public = false,
   }) => _guard(() async {
     final n = name.trim();
     if (n.isEmpty) throw const BillRefusal('Give them a name.');
-    final p = payout == null ? null : _enteredPayout(payout);
+    final p = payout == null ? null : _enteredPayout(payout, public: public);
     final folded = await _fold(billId);
     final id = _idFor(n, {me, for (final q in folded.bill.participants) q.id});
     // The host's rule for a person added by hand: refused under an id
@@ -2212,13 +2216,16 @@ class BillBook extends ChangeNotifier {
 
   /// Sets how [id], somebody added by hand, is paid (§9.1): [payout] first,
   /// then every payout they declared that it does not replace, in their
-  /// order (`rankedPayouts`). A `zec` payout is also written as their
-  /// `payTo`. Refused for somebody who sets their own payouts, while a send
-  /// from the bill is unresolved, and for a payout [checkedPayout] refuses.
+  /// order (`rankedPayouts`): a public Zcash address after a shielded one
+  /// they keep. Their first `zec` payout is also written as their `payTo`.
+  /// Refused for somebody who sets their own payouts, while a send from the
+  /// bill is unresolved, and for a payout [_enteredPayout] refuses; [public]
+  /// is the person's choice of a public address.
   Future<void> setPayout({
     required String billId,
     required String id,
     required protocol.Payout payout,
+    bool public = false,
   }) => _guard(() async {
     final folded = await _fold(billId);
     final who = folded.bill.participant(id);
@@ -2229,10 +2236,12 @@ class BillBook extends ChangeNotifier {
     if (!mine && folded.identities.bound.containsKey(id)) {
       throw BillRefusal('${folded.bill.displayNameOf(id, creatorId: folded.creatorId)} sets their own address.');
     }
-    final p = _enteredPayout(payout);
+    final p = _enteredPayout(payout, public: public);
     await _refuseWhileSending(billId);
     final ranked = rankedPayouts(who, p);
-    final payTo = p.type == 'zec' ? p.address : who.payTo;
+    final payTo = p.type == 'zec'
+        ? ranked.firstWhere((q) => q.type == 'zec').address
+        : who.payTo;
     final payouts = ranked.length == 1 && p.type == 'zec'
         ? null
         : [for (final q in ranked) _payoutJson(q)];
@@ -2274,28 +2283,29 @@ class BillBook extends ChangeNotifier {
   /// address that holds no white space, or `cash`. Anything else is refused
   /// (`payout_incomplete`, `bill_unknown_payout_method`).
   /// [checkedPayout], and for a `zec` payout, an address a payment can be
-  /// sent to: a Unified Address with an Orchard receiver (§8.6 `payable`,
-  /// ZIP 219), decided by its receivers, on the paired wallet's network or
-  /// else this book's (CONNECT §6.2 rules 1 and 2, `checkPayee`).
+  /// sent to: one with a [PayeeKind], on the paired wallet's network or else
+  /// this book's (CONNECT §6.2 rules 1 and 2, `checkAnyPayee`). A public one
+  /// is taken only when the person chose it, [public] (§9.1).
   /// An Orchard receiver is taken whatever the paired wallet declared: rule
   /// 7 limits what a wallet pays, not where somebody may be paid. With
   /// neither network, an address of any network is taken.
-  protocol.Payout _enteredPayout(protocol.Payout payout) {
+  protocol.Payout _enteredPayout(protocol.Payout payout, {bool public = false}) {
     final p = checkedPayout(payout);
-    if (p.type == 'zec') _checkShielded(p.address!);
+    if (p.type == 'zec') _checkEntered(p.address!, public: public);
     return p;
   }
 
-  void _checkShielded(String address) {
-    if (!protocol.isPayableAddress(address)) {
-      throw const BillRefusal(notPayableHereWords);
-    }
+  void _checkEntered(String address, {bool public = false}) {
+    final kind = payeeKind(address);
+    if (kind == null) throw const BillRefusal(notPayableHereWords);
     final net = _rules?.network ?? network;
-    if (net == null) return;
     try {
-      checkPayee(address, net, true);
+      if (net != null) checkAnyPayee(address, net, true);
     } on ConnectErrorException {
       throw const BillRefusal(notPayableHereWords);
+    }
+    if (kind == PayeeKind.public && !public) {
+      throw const BillRefusal(publicUnchosenWords);
     }
   }
 
@@ -2922,10 +2932,10 @@ class BillBook extends ChangeNotifier {
     final sent = owed.carriedZatoshi;
     final specs = [
       for (final i in take)
-        PaymentSpec(
-          address: payments[i].address,
-          amountZat: payments[i].zatoshi,
-          label: payeeLabel(folded.bill, owed.request.recipients[i], creatorId: folded.creatorId),
+        reviewedPayment(
+          payments[i].address,
+          payments[i].zatoshi,
+          payeeLabel(folded.bill, owed.request.recipients[i], creatorId: folded.creatorId),
         ),
     ];
     final note = PendingSend(
@@ -3730,12 +3740,16 @@ class BillBook extends ChangeNotifier {
     String text, {
     required String myName,
     String payTo = '',
+    bool public = false,
   }) => _guard(() async {
     final name = myName.trim();
     if (name.isEmpty) throw const BillRefusal('Say what you are called.');
     final address = payTo.trim().isEmpty
         ? null
-        : _enteredPayout(protocol.Payout(type: 'zec', address: payTo)).address;
+        : _enteredPayout(
+            protocol.Payout(type: 'zec', address: payTo),
+            public: public,
+          ).address;
     final (billId, key, entries) = switch (splitz.readScan(text)) {
       splitz.ScanRefused(:final code) => throw BillRefusal(_words(code)),
       splitz.ScannedInvite(:final invite) =>

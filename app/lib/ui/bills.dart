@@ -410,7 +410,14 @@ class _BillScreenState extends State<BillScreen> with BillActions {
       initial: const protocol.Payout(type: 'zec', address: ''),
     );
     if (!mounted) return;
-    await run(() => book.addPerson(billId: billId, name: name, payout: payout));
+    await run(
+      () => book.addPerson(
+        billId: billId,
+        name: name,
+        payout: payout?.$1,
+        public: payout?.$2 ?? false,
+      ),
+    );
   }
 
   Future<void> _editAddress(BillView v, String id) async {
@@ -423,9 +430,12 @@ class _BillScreenState extends State<BillScreen> with BillActions {
           protocol.Payout(type: 'zec', address: who?.publishedAddress ?? ''),
       // Only the person on this device is paid at their wallet's address.
       wallet: id == v.me ? widget.controller : null,
+      keepsShielded: hasShieldedAddress(who),
     );
-    if (payout != null) {
-      await run(() => book.setPayout(billId: v.id, id: id, payout: payout));
+    if (payout case (final p, final public)) {
+      await run(
+        () => book.setPayout(billId: v.id, id: id, payout: p, public: public),
+      );
     }
   }
 

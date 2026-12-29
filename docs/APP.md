@@ -290,20 +290,27 @@ request (CONNECT §6.2 rule 9). A request to several people is never sent as a
 Control and text-direction characters are removed and the name is cut to 96
 bytes.
 
-**Shielded only.** The app pays only a Unified Address with an Orchard receiver,
-on the wallet's network. It never asks for a transparent payment, and pays no
-Sapling address (ZIP 219).
+**Addresses.** The app pays a Unified Address with an Orchard receiver, or a
+transparent P2PKH or P2SH address, on the wallet's network. It pays no Sapling
+address (ZIP 219) and no TEX address.
+
+- **A transparent address is a choice.** Where one is typed, the app says that
+  payments to it are public, and takes it only once "Use it anyway" is ticked. The
+  tick holds for that address alone.
+- **Shielded first.** A person who gives both is paid at the shielded one
+  (SPEC §9.1).
+- **Before paying,** the settle screen marks each transparent payment as public
+  (SPEC §14.2), and the wallet marks it again on its approval screen (CONNECT §6.2
+  rule 13).
 
 - A person with any other address, or none, is left out. The app says why. The debt
   stays owed and everybody else is paid.
 - The app says who can fix it: the person, with another address, or you, with
   another or updated wallet.
-- A wallet that has not declared `nu63` (CONNECT §6.2 rule 7) can pay nobody.
+- A wallet that has not declared `nu63` (CONNECT §6.2 rule 7) can pay only
+  transparent addresses.
 - If nobody can be paid, nothing is sent.
 - zeconnect checks every address again. If one fails, nothing is sent.
-
-Differs from SPEC §14.2, "Every output to a transparent address": this app never
-asks for one. The one public payment is the deposit of a USDC swap (§9).
 
 **No memo.** Differs from SPEC §8.5, "Each output to an address that can receive a
 memo … carries one": the request carries no memo. The app matches a payment to
@@ -548,8 +555,8 @@ or why it cannot say.
 
 **How somebody is paid** (SPEC §9.1). One of three, chosen on the bill:
 
-- **Zcash:** a Unified Address with an Orchard receiver. The app checks it when
-  you type it, as a settle-up does (§4).
+- **Zcash:** a Unified Address with an Orchard receiver, or a transparent address
+  by choice. The app checks it when you type it, as a settle-up does (§4).
 - **USDC** on one of 15 chains: Aptos, Arbitrum, Avalanche, Base, BNB Chain,
   Ethereum, Gnosis, Monad, NEAR, Optimism, Polygon, Solana, Stellar, Sui and
   X Layer. The list is fixed in the app.
@@ -615,8 +622,6 @@ provider's reference. No wallet lookup is offered.
 
 Differs from:
 
-- CONNECT §6.2 rule 1 and §4 "Shielded only": the deposit is a transparent payment.
-  It never goes in a payment request. The wallet makes it, as part of the swap.
 - SPEC §15.7: the wallet does the quote and status steps.
 - SPEC §14.10, one transaction for a request and a swap: not offered.
 

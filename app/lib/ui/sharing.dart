@@ -10,8 +10,10 @@ import 'package:qr_flutter/qr_flutter.dart';
 import 'package:splitz_host/splitz_host.dart' show RemovalPlan;
 
 import '../src/bills/bill_book.dart';
+import '../src/connect/payee.dart';
 import '../src/sensitive_clipboard.dart';
 import 'chrome.dart';
+import 'public_address.dart';
 import 'settle.dart' show Note;
 
 /// Words for how the shared bills last synced, or null when this build
@@ -180,6 +182,7 @@ class _JoinBillScreenState extends State<JoinBillScreen> {
   final _code = TextEditingController();
   final _me = TextEditingController();
   final _address = TextEditingController();
+  final _public = PublicChoice();
   String? _refusal;
   bool _joining = false;
 
@@ -191,6 +194,7 @@ class _JoinBillScreenState extends State<JoinBillScreen> {
         _code.text,
         myName: _me.text,
         payTo: _address.text,
+        public: _public.allows(_address.text),
       );
       final answer = await widget.book.answerFor(id);
       if (!mounted) return;
@@ -280,6 +284,7 @@ class _JoinBillScreenState extends State<JoinBillScreen> {
               controller: _address,
               decoration: const InputDecoration(hintText: 'Your Unified Address with Orchard (optional)'),
             ),
+            PublicAddressChoice(field: _address, choice: _public),
             const SizedBox(height: 8),
             const Note(
               'No address? Join without one. Later, tap your name on the bill '

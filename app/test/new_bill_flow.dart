@@ -38,8 +38,12 @@ Future<void> addSomeone(WidgetTester t, String name, PaidBy? paid) async {
   switch (paid) {
     case null:
       await t.tap(find.text('Cancel'));
-    case PaidZec(:final address):
+    case PaidZec(:final address, :final public):
       await t.enterText(find.byKey(const Key('editAddress')), address);
+      if (public) {
+        await t.pump();
+        await t.tap(find.byKey(const Key('usePublic')));
+      }
       await t.tap(find.byKey(const Key('saveAddress')));
     case PaidUsdc(:final chainLabel, :final address):
       await t.tap(find.byKey(const Key('payKind-usdc')));
