@@ -35,8 +35,6 @@ again**.
 
 **Note**
 
-- The wallet is an unofficial Vizor wallet. Never enter the recovery phrase of
-  a real one.
-- "ZEC" on a screen means test coins.
-- The faucet is not ours. It sees your IP address and test address, and pays
-  each IP address once every 24 hours.
+- Unofficial Vizor wallet: never enter a real recovery phrase.
+- "ZEC" means test coins.
+- The faucet is not ours. It sees your IP address and pays it once a day.
