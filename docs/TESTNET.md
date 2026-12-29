@@ -22,8 +22,8 @@ Android 11 or later.
    tap **Create bill**. Tap the add-person icon, enter Bob and tap **Add**. When
    Splitz asks how Bob is paid, paste your own wallet address again, so the coins
    come back to you. Tap **Save**.
-6. **Add an expense.** Bob paid $2 for dinner for both of you, so you owe him $1.
-   Tap **Add expense**, enter Dinner and 2, choose Bob under **Paid by**, and tap
+6. **Add an expense.** Bob paid $60 for dinner for both of you, so you owe him $30.
+   Tap **Add expense**, enter Dinner and 60, choose Bob under **Paid by**, and tap
    **Add**. Then open the ⋯ menu and tap **Close for settling**.
 7. **Pay Bob.** Tap **Settle up**, then **Review payment**, and in the wallet
    **Approve and send**. Back in Splitz, tap **Confirm for Bob**.
