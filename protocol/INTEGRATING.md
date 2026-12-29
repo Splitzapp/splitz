@@ -1,23 +1,38 @@
-# Integrating splitz into a wallet
+# Add Splitz bills to a wallet
 
-The whole surface is four steps: net the bill, plan the settlement, price it,
-render one payer's obligation as a payment request. `settleBill` does the first
-two of those and `renderObligation` the last two. A wallet that pays uses
-`obligationFor` instead, which also leaves out what was already paid.
+With Splitz, friends split a bill and settle it in Zcash. This page is for a
+wallet developer who wants to show these bills and pay them.
 
-There are two imports, and a wallet usually wants both. The protocol —
-`package:splitz_core/splitz_core.dart`, `splitz_core::` — is what this page's first two
-sections show. The wallet seam — `package:splitz_core/host.dart`,
-`splitz_core::host::` — is the layer above it: something that assembles an entry
-and derives §9.5's id, a log that merges and folds, the two scans that move a
-bill between phones, and one payer's obligation from a folded bill. See **The
-wallet seam** below.
+- **The library** keeps the bill, finds the fewest payments that settle it, and
+  writes one payment request for everything a payer owes.
+- **Your wallet** keeps the keys, stores the data, builds and sends the
+  transaction, and draws the screens.
 
-A wallet in Kotlin, Swift or JavaScript reaches the same protocol through
-`splitz-ffi`, which is those two layers across a foreign function boundary.
-See **Kotlin, Dart and JavaScript**.
+"§" on this page is a section of `SPEC.md`, which holds the full rules.
 
-Neither package is published to a registry. Add them by git, pinned to a commit:
+| Word | Meaning |
+|---|---|
+| entry | one line of a bill's log: a join, an expense, a rate, a payment |
+| fold | work out the bill from its entries |
+| obligation | what one payer owes now, and the request that pays it |
+| relay | a server that passes encrypted entries between phones |
+
+## Install
+
+| Your wallet is in | Use |
+|---|---|
+| Dart | `splitz_core` and `splitz_host` |
+| Rust | the crates `splitz-core` and `splitz-host` |
+| Kotlin, Swift or JavaScript | the binding, `splitz-ffi`: see [Kotlin, Dart and JavaScript](#kotlin-dart-and-javascript) |
+
+- `package:splitz_core/splitz_core.dart` (Rust: `splitz_core::`) is the protocol.
+- `package:splitz_core/host.dart` (Rust: `splitz_core::host::`) writes entries,
+  folds the log and prepares payments.
+- `package:splitz_host/splitz_host.dart` (Rust: `splitz_host::`) adds keys,
+  encryption, storage, sync, prices, swaps and checks for your screens. Do not
+  ship `package:splitz_host/dev.dart`: it is only for development.
+
+No package is on a registry. Add them by git, pinned to a commit:
 
 ```yaml
 dependencies:
@@ -33,11 +48,436 @@ dependencies:
 splitz_core = { package = "splitz-core", git = "https://github.com/Splitzapp/splitz", rev = "<commit>" }
 ```
 
+This page writes names the Dart way: `settleRefusal`. Rust writes
+`settle_refusal`. The binding uses `camelCase` in Kotlin, Swift and Dart, and
+`snake_case` in JavaScript, also for record fields.
+
+## What your wallet supplies
+
+| | `BillHost` (Dart, Rust) | `HostFacts` (binding) | Rule |
+|---|---|---|---|
+| Your participant id | `me` | `me` | Every entry this device writes carries this id. Derive it from the signing key: step 1. |
+| The time | `now` | `now` | A §9.3 instant. Read the clock when you write an entry, never while folding. |
+| Randomness | `randomBytes` | `nonce`, 16 bytes | Must be unpredictable. If it can be guessed, two bills can become one. |
+| Signing | `sign`, `verify` | the `seed` argument | Ed25519 over the bytes of `signingMessage(entry, billId)` (§10.6). Verify on the bill you are folding, never on one named in the entry. Without a verifier, the fold confirms nobody's identity. |
+| Payable addresses | `readsAddress` | `paysEveryAddress` | Default: only a Unified Address with an Orchard receiver is paid, and others are reported `bad_address`. Change it only if your wallet also pays transparent and Sapling addresses. |
+| Sending | `broadcast` | you send the request yourself | Report one of three outcomes: step 8. |
+
+Your wallet also builds the transaction and stores the data and keys (§13).
+`splitz_host` reaches your wallet through the seven interfaces of §15. The binding
+never calls your code.
+
+## Steps
+
+**1. Make the signing identity.** With a BIP39 phrase, use
+`identitySecretFromMnemonic` (binding: `identitySeedFromMnemonic`): the same
+phrase then gives the same person in every wallet (§15.1). Without one, make a
+random seed once and keep it in the keychain. Write every entry under
+`participantId(key)` (binding: `participantIdForKey`). A join that states a key
+under another id is set aside with `participant_id_not_derived`. Only the
+creator's id may differ, because the invite names their key (§10.7).
+
+**2. Open or join the bill.** The creator makes the bill's key, then calls
+`createBill` with it, and shares an invite. Each person joins from their own
+device with `joinBill`. Anybody with the invite can write a join under your id
+with their own address, so write your own signed join until `joinedAsMe` is true
+(binding: until `joinNeeded` answers none).
+
+**3. Add expenses and one rate**, with `addExpense` and `setRate`. If each phone
+used its own live rate, the amounts would differ and the bill would never close.
+
+**4. Merge and fold.** Merge the entries from other phones in any order, then
+fold with your verifier. Show `setAside`: the entries the fold refused, each with
+a §12 code.
+
+**5. Wait for the close** (§14.9). Nobody pays before the creator closes the
+bill. Ask `settleRefusal` before every request, swap and cash record: it answers
+`bill_not_closed`. While the bill is closed, change no expense: `expenseRefusal`
+answers `bill_closed`. An expense from a phone that had not seen the close
+reopens the bill: show who wrote it.
+
+**6. Ask what this payer owes** with `obligationFor` (binding: `obligationOf`).
+It leaves out debts paid but not yet confirmed (§14.4). It answers nothing when
+the bill has no rate, which is not an error.
+
+**7. Show the review.** Show everything §14.2 lists. Test the screen with
+`checkPayerReview`.
+
+**8. Send**, in this order:
+
+1. Pull the bill from the relay, if you use one.
+2. Work the request out again and send nothing if it changed: `requestStands`
+   compares the two. On the binding, call `obligationVia` again with the payer's
+   payout choices (empty when there are none) and compare `uri`.
+3. Store the pending-send note. `settle` does not store one.
+4. Read the request with your wallet's own ZIP 321 reader and give the result to
+   `checkProposal`. Sign only when `missing` and `unexpected` are both empty
+   (§14.6).
+5. Broadcast one transaction for all payees.
+6. Act on the outcome (§14.3):
+
+| Outcome | Payment records | Note |
+|---|---|---|
+| Reached the network | one per payee, each with its own id (§10.5) | remove it once the records are on the bill |
+| Refused, nothing spent | none | remove it |
+| Built, but not known to be sent | none | keep it, and block every other send from this bill |
+
+**9. The payee confirms** with `confirmPayment`. Only then is the debt settled.
+
+## What you must not get wrong
+
+**Money**
+
+- **A payment record is only a claim** until the payee confirms it (§10.5). Show
+  the payer that it is waiting. Do not ask them to pay again.
+- **An unresolved send may still arrive**, so sending again can pay twice. Keep
+  the note across a restart. A note you cannot read also blocks.
+- **Report every payee the request leaves out**, with the reason. Otherwise the
+  payer believes everything is paid. Payees who want a swap or cash are left out
+  too, and so is a debt too large for one request (`unpriceable`).
+- **Check every address.** Your wallet MUST check that the address is on its own
+  network: `parseAddress` tells you. A wallet that sends only shielded payments
+  MUST refuse an address that is not `payable` (§14.6).
+- **Show a changed address.** Your wallet MUST do this before the payer pays to
+  it: an entry can redirect a payout.
+- **Show the part no debt explains**, `Settlement.unexplained`: somebody may have
+  written a false refund. On the binding it is `amount` less the sum of `covers`,
+  never below 0. Call it a refund only when `refundsBehind` answers one, and name
+  who wrote it.
+- **Explain a rerouted payment.** A payer may be asked to pay somebody they
+  never owed. Name each other person whose debt it covers, and the amount:
+
+```
+Cai pays $162.50 in ONE transaction:
+    $70.04     to Ana
+    $92.46     to Dee   <- rerouted: covers Ana $92.46
+```
+
+- **Never compute an amount from `fiat`.** It only says what a payment was priced
+  as. It is a proposed ZIP 321 parameter, off by default (§8.4).
+- **Do not withdraw a payment that may be real:** your own while its transaction
+  is mined or still sending, one your wallet received, or a confirmed one (§14.4,
+  §14.7). The library accepts withdrawing a confirmed one, so your wallet has to
+  refuse it.
+- **The fee you showed is a maximum.** If the real fee is higher, discard the
+  transaction (§14.2).
+
+**Privacy**
+
+- Never look up a transaction id on a server. Read what arrived from your
+  wallet's own data (§14.7).
+- Say that a payment to a transparent address is public (§14.2).
+- Send relay traffic over the route your wallet uses, Tor included (§15.5).
+
+**Everything else**
+
+- **Amounts are whole smallest units.** `1234` is €12.34, ¥1234 or 1.234 KWD.
+  Use `currencyExponent` for the decimals, and refuse a code it does not know,
+  such as `XAU`.
+- **Do not compare `setAside` or `refused` lists between phones.** Bills and
+  balances agree; these lists may not (§10.3).
+- **Do not write recovery code for a bill that will not open.** A bad entry is
+  set aside and the rest of the bill opens.
+- **An expired invite still parses.** Compare it with your clock using
+  `isInviteExpired` (binding: `inviteExpiry`) and decide what to do.
+- **Show a refusal in words.** `describeCode` gives a sentence for each §12 code.
+  If it gives none, show the code.
+- **Raising `exactLimit` is slow.** Up to this many people, the plan has the
+  fewest possible payments. The default is 14 and the maximum 20
+  (`exact_limit_too_large`). Above the limit the plan is still right, may use
+  more payments, and says `isOptimal: false`. The call blocks: run it off the UI
+  thread. Median times in Dart on one desktop CPU (a Rust debug build is several
+  times slower than a release build):
+
+| people | 14 | 16 | 18 | 20 |
+|---|---|---|---|---|
+| median | 5.2 ms | 47 ms | 445 ms | 4.3 s |
+
+## Functions by task
+
+Rust and JavaScript write these names in snake case. An empty cell means there is no
+single function for it.
+
+### Write entries
+
+| Task | Dart, Rust | Binding |
+|---|---|---|
+| Make a bill key from 32 secure random bytes; check one | | `newBillKey`, `billKeyProblem` |
+| Identity | `participantId`, `identitySecretFromMnemonic` | `identitySeedFromMnemonic`, `identitySeedFromSecret`, `identityKeyFromSeed`, `participantIdForKey` |
+| Open, join | `createBill`, `joinBill`, `joinedAsMe` | `createBillEntry`, `joinBillEntry`, `joinNeeded` |
+| Expense | `addExpense`, `amendExpense` | `addExpenseEntry`, `amendExpenseEntry` |
+| Rate | `setRate` | `setRateEntry` |
+| Replace an entry this device wrote, whole and of the same kind (§10.4) | `amendEntry` | `amendEntryFor` |
+| Withdraw an entry (§10.8) | `voidEntry` | `voidEntryFor`; ask `entryRefusal` first |
+| Close and reopen, creator only (§10.9) | `closeFor`, `reopenFor` | `closeEntryFor`, `reopenEntryFor` |
+| May I pay; may I change an expense | `settleRefusal`, `expenseRefusal` | `settleRefusalOf`, `expenseRefusalOf` |
+| Who may correct an expense; which entry to withdraw to remove it (§10.8) | `expenseCorrectors`, `expenseWithdrawalTarget` | the same |
+
+Withdraw an expense only through `expenseWithdrawalTarget`: withdrawing a
+restated expense itself would put a removed person back.
+
+### Read and share a bill
+
+| Task | Dart, Rust | Binding |
+|---|---|---|
+| Merge, fold | `BillLog`, `mergeLogs`, `foldLog` | `mergeEntries`, `foldEntries` |
+| History, newest first | `activityOf` | `historyOf` |
+| Totals per person and currency over all bills | `totalsAcross` | `totalsOf` |
+| Invite (§11.1) | `inviteFor`, `renderInviteLink` | `inviteForBill`, `renderInviteLink`, `inviteExpiry` |
+| Read a scan, link or pasted text | `readScan`, `acceptScan` | `readScanned` |
+| Whole bill as one QR code, or none if too big (§11.2) | `shareableBill` | `shareableBillPayload` |
+| Only what a peer lacks, as one QR code; if too big, use a relay (§14.5) | `deltaFor` | `deltaForPeer`, `copyKey` |
+| Names on screen (§9.1) | `displayNameOf`, `nameSkeleton`, `displayText` | `displayNames`, `nameSkeleton`, `displayText` |
+
+Totals never add two currencies together, and name any bill they cannot count.
+An invite link keeps the invite after the `#`, which a browser never sends to the
+link's host.
+
+### Pay
+
+| Task | Dart, Rust | Binding |
+|---|---|---|
+| What I owe | `obligationFor` | `obligationOf` |
+| The same, with another payout the payer chose (§14.8) | `obligationVia` | `obligationVia`, `declaredPayoutIndex` |
+| The next payout your wallet can pay | `payoutFallback`, `rankedPayouts` | the same |
+| Render a request yourself | `renderObligation` | |
+| Read an address | `parseAddress`, `isTransparentAddress` | `parseAddress` |
+| Compare the wallet's reading with the request | `checkProposal`, `proposalProblem` | the same |
+| Read, build and broadcast in the safe order | `sendPaymentRequest`, `sendReviewedPaymentRequest` | `feeRaisedProblem` |
+| Pending-send note | `PendingSends`: `begin`, `end`, `recordsFor`, `resolve` | `pendingSendBlocks`, `pendingSendNote`, `pendingSendAfter`, `pendingSendRecords` |
+| May a person clear the note (§14.3) | `unsentClaimRefusal`, `namedSendRefusal` | `pendingSendUnsentRefusal`, `pendingSendNamedRefusal` |
+| Record a payment | `settle`, `recordSend`, `recordPayment` | `paymentEntriesForSend`, `recordPaymentEntry` |
+| May I withdraw my payment record (§14.4) | `ownPaymentWithdrawalRefusal` | the same |
+
+- `obligationVia` takes a map from participant id to the index of the payout the
+  payer chose. It changes this payment only. Do not offer the choice while a send
+  is unresolved.
+- `renderObligation` refuses a list that is not one payer's
+  (`obligation_mixed_payers`). Without `readsAddress`
+  (`render_obligation_reading` in Rust) it also carries transparent and Sapling
+  addresses. Without `skipUnpayable`, one payee it cannot pay refuses the whole
+  request.
+- `sendPaymentRequest` reports a refusal before a transaction exists as `failed`.
+  `sendReviewedPaymentRequest` also refuses a fee above the one shown.
+- On the binding, check `pendingSendBlocks` and store the `pendingSendNote` string
+  in one step, before you call the wallet. Afterwards store what
+  `pendingSendAfter` gives, or delete the note when it gives none. When a person
+  says the send arrived, merge what `pendingSendRecords` gives, then delete the
+  note.
+- The library refuses to write a payment of nothing (`payment_not_positive`), a
+  swap without a reference (`swap_missing_reference`) and a payout with nowhere to
+  pay (`payout_incomplete`).
+
+### Confirm
+
+| Task | Dart, Rust | Binding |
+|---|---|---|
+| Payments this device may confirm | `awaitingConfirmationFor`, `confirmerFor` | `awaitingMyConfirmation` |
+| Confirm | `confirmPayment` | `confirmPaymentEntry`, `confirmPaymentForEntry` |
+| What to tell the payee first | `concernsBeforeConfirming` | the same |
+| Find payments your wallet received (§14.7) | `receivedTransactions`, `memoTxids`, `arrivalsFor` | `receivedTransactions`, `memoTxids`, `arrivalsOf` |
+| Turn a transaction id into the order a send reports | `txidInSendOrder` | the same |
+| May I withdraw a record of a payment to me | `Arrivals.covering` | `arrivedWithdrawalRefusal` |
+
+Give `receivedTransactions` your wallet's history: each transaction's id, mined
+height, balance change and whether it expired. Add its text memos if your wallet
+can read them. Pass all bills to `arrivalsFor` at once, so one transaction counts
+once. Offer only `arrived` records, and confirm only after the payee agrees. Tell
+the payee about the others:
+
+| Answer | Meaning |
+|---|---|
+| `short` | Less ZEC arrived than the record says. |
+| `unstated` | The record states no ZEC, so it cannot be checked. |
+| `underpriced` | At the bill's rate the ZEC is worth under 95% of the debt, or the bill has no rate. |
+| `unbound` | The memos do not name this bill. Without memos this is not checked. |
+| `disputed` | Records from more than one payer name this transaction. The payee decides which one it pays. |
+
+### Remove or merge people
+
+| Task | Dart, Rust | Binding |
+|---|---|---|
+| Add a name for somebody not here (§14.11) | `joinBill` with `HostAs` | `addPersonEntry` |
+| Plan taking somebody off (§10.8) | `planRemoval`, `mayWithdrawJoins` | `planRemoval` |
+| Plan merging an added name into the person who joined | `planMerge` | `planMerge` |
+| What each person's share changes by | `RemovalPlan.shareChanges` | `removalShareChanges` |
+| Is the plan still the one agreed to | `RemovalPlan.sameAs` | `sameRemovalPlan` |
+| Write the plan | `removalEntries` | `removalEntries` |
+| Change one split | `splitWithout`, `splitMerged` | the same |
+
+- Show the share changes. Plan again just before writing, and write nothing if the
+  plan changed. Write all its entries **in one merge**.
+- Write only a `complete` plan: nothing else names the person, and this device may
+  withdraw their joins. Only the creator, or the person themselves, may do that.
+  Only the creator's merge is complete.
+- Removal does not change the bill's key. The removed person can still read the
+  bill and could join again.
+- A name that has a key cannot be merged. An expense whose split lists both names
+  has to be edited by a person first (§14.11).
+- The creator confirms payments to a name they added, because that name has no key.
+
+### Prices
+
+| Task | Dart, Rust | Binding |
+|---|---|---|
+| Coinbase: most currencies | `CoinbaseZecPrices` | `coinbasePriceRequest`, `zecPriceFromCoinbase` |
+| Binance: USD only, taking USDC as USD | `BinanceZecPrices` | `binancePriceRequest`, `zecPriceFromBinance` |
+| CoinGecko, or your own proxy of it | `CoinGeckoZecPrices` | `zecPriceRequest`, `zecPriceFromResponse` |
+| Two sources that must agree | `AgreeingZecPrices` | `agreedPrice` |
+| The first source that answers | `FirstZecPrices` | |
+| How far the bill's rate is from a live one, in percent | `ratePercentOff` | `ratePercentOff` |
+
+Ask both for USD: pass Coinbase's price first, Binance's second, and 200 (basis
+points, 2%) to `agreedPrice`. Pass none for a failed read. When both agree, it
+answers the second (§15.6). For other currencies ask Coinbase alone. With the
+binding, your wallet makes the HTTP calls.
+
+### Swaps
+
+A swap pays somebody who wants another asset than ZEC (§15.7).
+
+| Task | Dart, Rust | Binding |
+|---|---|---|
+| Read the provider's HTTP answer | `swapAnswer` | the same |
+| Assets, quote, status | `SwapProvider` | `swapAssetsFromTokens`, `zecAssetIn`, `swapQuoteRequest`, `swapQuoteFromResponse`, `swapStatusFromResponse` |
+| Size the deposit at the bill's rate | `fiatToZatoshi` | the same |
+| Check the quote just before sending | `swapSendRefusal` | the same |
+| Request and note for the deposit | `swapDeposit` | the same |
+| ZEC payees and the swap in one transaction (§14.10) | `combinedSend` | the same |
+| Record the swap | `swapRecordNote` | `swapPaymentEntry` |
+| Records to withdraw after a failed swap | `failedSwapWithdrawals` | the same |
+
+- Call `swapAnswer(status, body)` before you read a body. It refuses a 4xx or 5xx,
+  so an error is never read as a price. Only a 5xx is worth a retry.
+- A provider's status never confirms a payment.
+- For a combined send, show every output, and for the deposit the asset, the chain
+  and the least the payee gets. Record the ZEC payees under the transaction id and
+  the swap under its own reference. A quote that has expired or needs a memo is
+  refused. A second swap goes in its own send.
+
+### Amounts as text
+
+| Task | Dart, Rust | Binding |
+|---|---|---|
+| Read a typed amount; a refund keeps its minus sign | `parseAmountIn`, `parseSignedAmountIn`, `parseMinorUnits` | the same |
+| Write ZEC, the rate, a token amount | `renderAmount`, `rateFigure`, `formatBaseUnits` | the same |
+| Shorten an address or reference | `shortForm` | the same |
+
+### Check your screens and your code
+
+Run these in your tests. Only an empty answer passes.
+
+| Check | What it reads |
+|---|---|
+| `checkPayerReview` | the obligation, the bill, and the text on your review screen |
+| `checkPayeeReview` | a payment record, and the text on the payee's confirm screen |
+| `checkSecretStore`, `checkBillStorage`, `checkSplitsRelay`, `checkZecPrices` (Dart, Rust) | your keychain, storage, relay and price source, against §15 |
+
+- Pass the screen's text as a list of strings. Letter case must match. Write
+  amounts with `renderAmount`, rates with `rateFigure`, and an address whole or as
+  its first 20 characters or more.
+- Pass your own words for each §8.5 reason and for `replaced_address`. Also pass
+  `lowerWords` (paid by a lower preference), `unexplainedWords` (more than the
+  debts explain) and `publicWords` (public on chain). For `checkPayeeReview`, pass
+  `absentWords` (a figure the record lacks).
+- Pass the same `via` you gave `obligationVia`, and a swap's deposit address in
+  `deposits`.
+- On the binding, `checkPayerReview` also takes `facts`, `billId` and `entries`. It
+  refuses an obligation that `obligationOf` or `obligationVia` did not write.
+
+## A relay client
+
+A relay lets phones catch up when people are apart. A bill works without one
+(§15.5). Dart and Rust have `HttpSplitsRelay` and `SplitsSync`. The Android,
+Swift and npm packages have `SplitzRelay`:
+
+| language | construct | push | pull |
+|---|---|---|---|
+| Kotlin | `SplitzRelay(origin, timeoutMillis = 30_000)` | `push(channel, blobs)`, blocking | `pull(billId, billKey): OpenedBlobs`, blocking |
+| Swift | `try SplitzRelay(origin:session: = .shared)` | `try await push(channel:blobs:)` | `try await pull(billId:billKey:) -> OpenedBlobs` |
+| JavaScript | `new SplitzRelay(origin, { fetch })` | `await push(channel, blobs)` | `await pull(billId, billKey)` |
+
+- The channel is `channelForBill(billId)`. The blobs come from `blobsToPush`.
+- Give the entries `pull` returns to `mergeEntries`. `tooNew` counts entries from a
+  newer app: ask the person to update. `foreignKey` means the key is not this
+  bill's.
+- The Kotlin client blocks: call it off the main thread. The JavaScript client uses
+  the global `fetch` (Node 18 or later) unless you pass one.
+
+**When to sync** (§15.5). A relay must not learn which bill is open or when
+somebody is typing.
+
+- Sync every bill every `relaySyncSeconds()` (30) seconds while your wallet runs,
+  whatever is on screen. Pull every bill before you push any.
+- Push a new entry at the next tick, not at once. Push once more when your wallet
+  leaves the foreground.
+- Pull the bill before you send or withdraw a payment record. If the channel cannot
+  be read, refuse the withdrawal; a send may go ahead.
+
+**Errors.** Each failure is a host error: `SplitzException.Host` in Kotlin,
+`SplitzError.Host` in Swift, `SplitzErrorHost` in JavaScript. Its `transient` says
+whether a retry can work:
+
+| `transient` | Cause |
+|---|---|
+| yes | The relay was not reached, did not answer `{"ok":true}` to a push (any HTTP status), or answered a page that is not JSON or has no `blobs` list. |
+| no | The origin has a query or a fragment, the channel or a blob is badly formed, a blob is over 65536 characters, or JavaScript has no `fetch`. |
+
+**Your own client**, for example over Tor. The binding makes each URL and body
+and reads each answer (§15.5 has the wire format):
+
+| Function | Use |
+|---|---|
+| `relayChannelUrl(origin, channel)` | the URL to push to |
+| `relayPushBatches(blobs)` | split a push into requests of at most 16 MiB |
+| `relayPushBody(channel, blobs, base)` | the body with its proof of work, about 2^16 hashes at base 16: run it off the UI thread |
+| `relayPushAnswer(body)` | read the answer to a push |
+| `relayWorkAsked(body, 16)` | a relay may ask for more work, up to 24: stamp again with that base and send once more |
+| `relayPageUrl(origin, channel, from)` | the URL of one page: start at 0 |
+| `relayFetchPage(body, from)` | read a page: ask again from its `next` until there is none |
+| `relayMaxPages()` | give up after this many pages |
+| `openBlobs(blobs, billId, billKey)` | open one page before you ask for the next, and keep only the entries |
+
+To keep your own read position with `SplitzRelay`, call `fetchPages(channel,
+from, take)` (JavaScript: `fetchPages(channel, take, from)`). It gives `take` one
+page at a time and stops when `take` answers false.
+
+## Build the binding
+
+Run in `rust/`. The library ends in `.dylib` on macOS and `.so` on Linux:
+
+```
+cargo build -p splitz-ffi --release
+cargo run --bin uniffi-bindgen -p splitz-ffi -- generate --no-format \
+    --library target/release/libsplitz_ffi.dylib --language kotlin --out-dir .
+```
+
+This writes `uniffi/splitz_ffi/splitz_ffi.kt`. The generator also writes
+`swift`, `python` and `ruby`. Dart and JavaScript need third-party generators.
+
+- Generators must support `uniffi` 0.31: the crate pins `=0.31.0`.
+- For Dart, build the crate with uniffi's `scaffolding-ffi-buffer-fns` feature
+  and pass `--crate <name>` to `uniffi-bindgen-dart`. Without them the generated
+  code looks for symbols the library does not have.
+
+These scripts build a package for your project. None of them publishes it:
+
+| Script | Writes | Use |
+|---|---|---|
+| `tools/package/android.sh` | `dist/android/splitz`, a Gradle module | `gradle assembleRelease` makes an AAR for `arm64-v8a`, `armeabi-v7a`, `x86_64` and `x86` |
+| `tools/package/ios.sh` | `dist/ios/SplitzFFI`, a Swift package for devices, simulators and macOS | add it with `.package(path:)`, then `import SplitzFFI` |
+| `tools/package/npm.sh` | `dist/npm`, packed as a tarball | `import * as splitz from "splitz-ffi"` |
+
+- **Android:** minimum API 21, and your app must compile against SDK 36 or
+  later. If you copy the bare `.aar`, also add
+  `net.java.dev.jna:jna:5.17.0@aar`.
+- **npm:** one run builds only for the machine it runs on. For more platforms,
+  build on each and merge the `prebuilds/` directories yourself.
+
 ## Dart
 
-A whole program, run by `tools/examples/run.sh`. It plans one payer's share,
-renders it as one request, and records what the send paid — one record per
-payee, each under its own id (§10.5).
+A program that pays two people in one request and writes one record for each. It
+spells the loop out to show the parts: your wallet uses `obligationFor` instead.
 
 ```dart file=dart/example/integrating.dart
 import 'package:splitz_core/splitz_core.dart';
@@ -192,6 +632,8 @@ void main() {
 
 ## Rust
 
+One payee, up to the payment request.
+
 ```rust file=rust/splitz-core/examples/integrating.rs
 use splitz_core::{
     bill_memo, decode_bill, fiat_to_zatoshi, is_payable_address, render_uri, settle_bill,
@@ -260,9 +702,8 @@ fn main() -> splitz_core::Result<()> {
 
 ## The wallet seam
 
-One import above the protocol, in both languages. It holds no key, opens no
-socket and reads no clock of its own: everything it cannot do is declared as
-one interface the wallet implements.
+The `host` layer, which most wallets start from. In Dart, `broadcast` and `sign`
+return futures; in Rust they block.
 
 ```dart file=dart/example/seam.dart
 import 'dart:typed_data';
@@ -416,97 +857,10 @@ fn main() -> splitz_core::Result<()> {
 }
 ```
 
-What the seam adds, in both:
-
-| | Dart | Rust |
-|---|---|---|
-| The wallet's obligations | `BillHost` | `splitz_core::host::BillHost` |
-| Entries, with §9.5's id already derived | `createBill`, `joinBill`, `addExpense`, `recordPayment`, `confirmPayment`, `setRate`, `voidEntry` | the same names in snake case |
-| A signature over §10.6's message | `signEntry` | `sign_entry` |
-| One bill's log, merged and folded | `BillLog`, `FoldedBill` | `BillLog`, `FoldedBill` |
-| What a camera produced | `readScan`, `inviteFor`, `shareableBill`, `deltaFor`, `acceptScan` | the same names in snake case |
-| One payer's obligation, and sending it | `obligationFor`, `settle` | `obligation_for`, `settle` |
-
-`tools/parity/surface.py` diffs the two seams the way it diffs the two
-protocol surfaces, and records every divergence with its reason in
-`tools/parity/allow-host.txt`.
-
-Three differences are idiom and are stated at the declarations: Dart names
-each obligation as a typedef and Rust declares it as a trait method; Dart's
-`broadcast` and `sign` return futures and Rust's are synchronous; Dart's scan
-outcomes are a sealed class hierarchy and Rust's are one enum.
-
 ## Kotlin, Dart and JavaScript
 
-A wallet in a third language reaches the same protocol through `splitz-ffi`, a
-cdylib with a uniffi binding generated from it. Build it, generate the module
-for your language, and link the library. In `rust/` (`.dylib` is macOS; it is
-`.so` on Linux):
-
-```
-cargo build -p splitz-ffi --release
-cargo run --bin uniffi-bindgen -p splitz-ffi -- generate --no-format \
-    --library target/release/libsplitz_ffi.dylib --language kotlin --out-dir .
-```
-
-That writes `uniffi/splitz_ffi/splitz_ffi.kt`. `--no-format` skips a ktlint
-pass that warns rather than fails when ktlint is not installed. The languages
-uniffi's own generator carries are `kotlin`, `swift`, `python` and `ruby`;
-Dart and JavaScript come from third parties, below.
-
-**Nothing in it calls back.** The seam above declares seven interfaces a
-wallet implements, and across a foreign boundary those are seven sets of
-callbacks — the part of a binding every generator gets wrong differently. So a
-wallet passes the facts it owns and gets an answer:
-
-| `HostFacts` | what it is |
-|---|---|
-| `me` | the participant id every entry this device writes is authored by. A wallet that publishes an identity key speaks as the id that key derives — `participantIdForKey` — or the key binds nothing (§10.7) |
-| `now` | a §9.3 instant. Read when an entry is written, never while folding: §10.2 orders a log by instant, so a fold that read a clock would answer differently for one unchanged entry set |
-| `nonce` | sixteen bytes nobody can predict, for §9.4. Two bills opened in one second by one person are one bill when this can be guessed |
-| `paysEveryAddress` | optional. Absent or false, an obligation carries only recipients with a `payable` address (§8.6), and reports the rest `bad_address`. True only for a wallet that also pays transparent and Sapling addresses (§14.6) |
-
-Storage, the keychain and the send stay in the wallet's own language. So does
-the relay, and each package carries a client for it written in that language —
-see "A relay client" below. An entry crosses as the JSON §9.3 canonicalises — it is the
-protocol's own wire format and a wallet never inspects one — and everything a
-person is shown crosses as a typed record. A refusal crosses as its §12 code.
-
-The three samples below are one program in three languages, and each is a file
-a lane runs: `tools/ffi/kotlin.sh`, `tools/ffi/dart.sh` and `tools/ffi/node.sh`
-compile and execute exactly these, and `tools/docs/blocks.py` fails if what is
-printed here and what is run ever differ.
-
-Two names to expect. The generated module follows each language's convention —
-`identityKeyFromSeed` in Kotlin and Dart, `identity_key_from_seed` in
-JavaScript — and the JavaScript generator spells record *fields* as Rust does,
-so a record reads `withheld_minor_units` there and `withheldMinorUnits` in the
-other two.
-
-Beyond a bill's arithmetic the binding carries what every wallet would
-otherwise write for itself, each pure and each run by the four consumers
-(`tools/ffi/{kotlin,node,swift,dart}`):
-
-| call | what it does |
-|---|---|
-| `newBillKey(RandomBytes(bytes))` | a bill key from 32 bytes of the platform's secure generator |
-| `renderInviteLink(invite, base)` | the invite as an https link under your host (§11.1); `readScanned` reads it back |
-| `inviteExpiry(invite, nowUnixSeconds)` | the invite's expiry, and whether it is past your clock |
-| `deltaForPeer(facts, billId, entries, theyHave)` | what a peer holding `theyHave` lacks, as one scanned code, or `tooBigCode` when it needs a relay (§14.5) |
-| `awaitingMyConfirmation(facts, billId, entries)` | the payments naming this device as payee, not yet confirmed (§10.5) |
-| `checkPayeeReview(payment, visibleText, absentWords)` | the payee's confirm screen against §14.2 |
-| `binancePriceRequest` / `zecPriceFromBinance` | ZEC in USD from Binance's ZECUSDC ticker, USDC read as USD |
-| `coinbasePriceRequest` / `zecPriceFromCoinbase` | ZEC in most currencies from one Coinbase answer |
-| `agreedPrice(first, second, toleranceBp)` | the one price two markets' answers stand for, or none when they differ by more than `toleranceBp` basis points of the lower (§15.6) |
-
-Ask both for USD and pass the two readings (none for a failed read) to
-`agreedPrice` with 200, Coinbase's first and Binance's second in every wallet,
-since the second is the one it answers; ask Coinbase alone for every other currency. The HTTP is yours; the binding writes each request
-and reads each answer. `RandomBytes`, `InviteExpiry` and the three-field
-`Delta` are records rather than a bare byte string, flag or tagged enum
-because not every generator lowers those correctly.
-`tools/parity/binding.py` holds the binding to the host crate: every host
-function is exported, or listed with why a binding wallet has no use for it.
+One program in three languages, over the binding. An entry is a JSON string: store
+it as it is. For Swift, see `tools/ffi/swift/Consumer.swift`.
 
 ### Kotlin
 
@@ -608,53 +962,7 @@ fun main() {
 
 ### Dart
 
-`configureDefaultBindings` is the generated entry point: it takes the path to
-the library and must be called before anything else. It works the same under
-Flutter's test harness as under the standalone VM — `tools/ffi/flutter.sh`
-asserts that, because the two are different hosts and only one of them is what
-a wallet ships.
-
-Cross-compiling for a phone is `tools/package/ios.sh` and
-`tools/package/android.sh`. The first writes
-`dist/ios/SplitzFFI/splitz_ffiFFI.xcframework` — a device slice, a macOS slice
-and a fat simulator slice,
-which cannot be one archive because both are arm64 and `lipo` refuses two
-slices of one architecture. The second writes `dist/android/jniLibs/<abi>/`
-for `arm64-v8a`, `armeabi-v7a`, `x86_64` and `x86`, against NDK API 21.
-
-Each script also writes the package a wallet actually declares, rather than
-loose artefacts. `dist/ios/SplitzFFI` is a Swift package — a consumer adds
-`.package(path:)` and writes `import SplitzFFI`. `dist/android/splitz` is a
-Gradle module — `gradle assembleRelease` there produces an AAR carrying all
-four ABIs under `jni/` and the generated Kotlin compiled into `classes.jar`,
-and a consumer writes one `implementation` line. Neither publishes anything;
-where the artefact goes is still the wallet's build system.
-
-`tools/package/npm.sh` writes `dist/npm` and packs it. A JavaScript wallet
-installs the tarball and imports by name — `import * as splitz from
-"splitz-ffi"` — with no library path, because the package carries its own
-under `prebuilds/`. **One run produces one platform: the machine it ran on.**
-The manifest's `os` and `cpu` say which, so a foreign platform is refused at
-install time rather than at the first call. A real release needs the build
-repeated per platform with the `prebuilds/` directories merged, and nothing
-in this tree does that.
-
-Both mobile libraries are executed, not merely built.
-`tools/ffi/swift-simulator.sh` runs the bill on a booted iOS simulator, and
-`tools/ffi/aar-device.sh` runs it as an instrumented test on an Android
-emulator, where the platform extracts `jni/<abi>/libsplitz_ffi.so` from the
-APK and loads it. Each has a JVM or macOS twin that proves the packaged
-surface; these two prove the shipped binary.
-
-Two costs the Android side carries, and they are not obvious from the file:
-
-- The AAR declares `minCompileSdk=36`, so a wallet compiling against an older
-  SDK cannot depend on it at all.
-- A wallet that resolves it from a repository gets JNA transitively, because
-  `gradle publishToMavenLocal` writes a POM that names it. A wallet that drops
-  the bare `.aar` into a directory gets no POM, and must declare
-  `net.java.dev.jna:jna:5.17.0@aar` itself or the binding's own types will not
-  resolve.
+Call `configureDefaultBindings` with the library's path before anything else.
 
 ```dart file=tools/ffi/dart/doc.dart
 import 'dart:convert';
@@ -918,618 +1226,9 @@ if (Number(owed.request.withheld_minor_units) !== 0) {
 console.log("DOC RESULT: javascript");
 ```
 
-### A relay client
-
-Each package carries `SplitzRelay`, a §15.5 client in its own language, beside
-the binding: the Android module in package `uniffi.splitz_ffi`, the Swift
-package in module `SplitzFFI`, the npm package from its entry point. Sources are
-`tools/package/relay/`; the package scripts copy them in.
-
-| language | construct | push | pull |
-|---|---|---|---|
-| Kotlin | `SplitzRelay(origin, timeoutMillis = 30_000)` | `push(channel, blobs)`, blocking | `pull(billId, billKey): OpenedBlobs`, blocking |
-| Swift | `try SplitzRelay(origin:session: = .shared)` | `try await push(channel:blobs:)` | `try await pull(billId:billKey:) -> OpenedBlobs` |
-| JavaScript | `new SplitzRelay(origin, { fetch })` | `await push(channel, blobs)` | `await pull(billId, billKey)` |
-
-The channel is `channelForBill(billId)` (`channel_for_bill` in JavaScript).
-Blobs are what `blobsToPush` returns. `pull` reads the bill's channel and
-answers its entries, for `mergeEntries`, with how many blobs did not open and
-whether the key is the bill's (`foreignKey`, `foreign_key` in JavaScript). It
-opens each page with `openBlobs` before it asks for the next and keeps only
-the entries, so a relay that answers junk without end takes one page of memory
-at most. To read from an index of its own, a wallet calls
-`fetchPages(channel, from, take)` (`fetchPages(channel, take, from)` in
-JavaScript), which hands `take` one page's blobs at a time and stops when it
-answers false. The wire is `POST <origin>/c/<channel>` with
-`{"blobs":[…],"work":"<nonce>"}` and `GET <origin>/c/<channel>?from=<n>`, as
-`tools/relay/server.py` serves it. A fetch is read a page at a time: ask
-`relayPageUrl(origin, channel, 0)`, read the answer with
-`relayFetchPage(answer, 0)`, and ask again from its `next` until a page has
-none, giving up after `relayMaxPages()` pages. `work` is SPEC.md §15.5's stamp, in place of
-anything that names the sender: `relayPushBody(channel, blobs, base)` finds it,
-which takes about 2^16 hashes for an ordinary push, so call it off the thread
-that draws. A relay that wants more answers with the base it asks for;
-`relayWorkAsked(answer, 16)` reads it when it is at most 24, the most a relay
-asks, and the push is stamped once more at that base and sent again. One
-request carries at most 16 MiB: `relayPushBatches(blobs)` groups a longer
-list, in order, and each group is stamped and sent as its own push;
-`relayPushBody` refuses a list that needs more than one. A blob is base64url
-with no padding, and a relay refuses any other. The binding's
-`relayChannelUrl`, `relayPushBatches`, `relayPushBody`, `relayWorkAsked`,
-`relayPushAnswer`, `relayPageUrl` and `relayFetchPage` decide the URL, the body
-and what an answer means, so every client — and `splitz_host`'s
-`HttpSplitsRelay` — refuses alike. A client written for another network route
-calls those seven directly, sends them over the route the wallet's own traffic
-takes (§15.5) — over Tor when the wallet's Tor is on — and opens each page with
-`openBlobs` before it asks for the next, keeping only the entries.
-
-Sync every bill the device holds every `relaySyncSeconds()` (30) seconds for
-as long as your wallet runs, whatever is on screen, and push a write at the
-next tick rather than at once: a relay that sees one bill polled faster, polled
-only while it is open, or a push the moment something is typed, learns which
-bill is open and when somebody is at their phone. Pull every bill before
-pushing any, so a push still stamping never holds back what the others wrote —
-`SplitsSync.pull` returns the blobs the channel held as `channel`, which
-`push(billId, held: channel)` leaves out — and push once more when your wallet
-leaves the foreground. Before withdrawing a payment record or sending, pull
-that bill first and decide on what it merged; refuse the withdrawal when the
-channel cannot be read (§15.5). A blob written by a newer version of this
-format is counted in `tooNew` / `too_new`, not `unopenable`: tell the person to
-update their app, not that a key is wrong.
-
-Every failure is the binding's host error (`SplitzException.Host`,
-`SplitzError.Host`, `SplitzErrorHost`) with `transient` saying whether a retry
-could succeed:
-
-- transient: the relay could not be reached; it answered with anything but
-  `{"ok":true}` to a push — whatever the HTTP status, a 4xx included; it
-  answered a page without a `blobs` list, or with something that is not JSON.
-- not transient: an origin carrying a query or a fragment, refused at
-  construction; a badly formed channel or blob; a blob over 65536 characters, refused before anything is sent;
-  in JavaScript, a runtime with no `fetch` and none passed.
-
-The Kotlin client blocks, so on Android it runs off the main thread. It uses
-`HttpURLConnection`, which API 21 carries; a wallet that sends its traffic over
-another route writes its own client over the functions above. The Swift
-client uses the `URLSession` it is given, and the JavaScript one the `fetch` it
-is given, the global one of Node 18 and later by default.
-
-`tools/ffi/kotlin.sh`, `tools/ffi/node.sh` and `tools/ffi/swift.sh` each push a
-bill's sealed log through a live `tools/relay/server.py` with one client and
-pull it with a second, across several pages; each also drives the refusals
-above and a relay that answers pages of junk.
-
-### Generators
-
-The crate pins `uniffi = "=0.31.0"`, because every bindings generator outside
-uniffi's own tree targets 0.31. The third-party ones carry two requirements
-their own documentation does not state:
-
-- The crate must build with uniffi's `scaffolding-ffi-buffer-fns` feature, or
-  the Dart generator's output links against symbols the library does not
-  export.
-- `uniffi-bindgen-dart` needs `--crate <name>`, or it looks up
-  `ffi_uniffi_<name>_rustbuffer_*` where the library exports
-  `ffi_<name>_rustbuffer_*`.
-
-`tools/ffi/swift.sh` drives a whole bill from Swift. It builds its consumer
-against the package `tools/package/ios.sh` writes — `.package(path:)` and
-`import SplitzFFI` — rather than against this source tree, because what a
-wallet reaches is the package and not the tree.
-
-## Nine things the wallet owns
-
-`SPEC.md` §13 lists these so they are not mistaken for gaps. Three carry a
-MUST: checking an address is for the network the wallet is on and is
-`payable` (2, two of them), and surfacing a changed pay-to address (7).
-
-1. **Transport.** §11.3 fixes what a sealed entry looks like and the channel it
-   belongs to. Moving blobs — over what, with what retries, stored for how long
-   — is the wallet's, as is running the cipher §11.3 names.
-2. **Which network a wallet transacts on.** `parseAddress` (§8.6) answers an
-   address's network, kind, Unified receivers, whether it can take a memo and
-   whether it is `payable`: a Unified Address with an Orchard receiver.
-   `renderUri` refuses a memo it cannot deliver. **A wallet MUST check the
-   network it answers is the one it is transacting on**; nothing here knows
-   which that is. **A wallet that sends only shielded payments MUST refuse an
-   address that is not `payable`** (§14.6): a payment into the Sapling pool
-   from outside it is not valid from NU8. An obligation applies this by
-   default and reports such a recipient `bad_address`; a wallet that also pays
-   other addresses gives its own reader (`readsAddress`, `reading_with`, or
-   `HostFacts`' `paysEveryAddress`). Decoding a receiver's bytes as a key is
-   the wallet's too, when it builds the transaction.
-3. **Transaction construction, fees, signing, broadcast.**
-4. **The curve operation.** §10.6 fixes the bytes a signature covers; producing
-   and checking the Ed25519 signature is the host's.
-   `signingMessage(entry, billId)` returns exactly those bytes, so a wallet
-   signs and verifies what every other implementation does. The bill is part
-   of the message: a signature made on one bill does not verify on another,
-   so verify on the bill being folded, never on one taken from the entry.
-
-   **Hand the verifier to the fold**: `foldLog(entries, billId: billId, verify: ...)` takes a
-   `bool Function(entry, key)`. With one, a `createBill` whose signature fails
-   opens no bill (§10.1), an entry by a participant whose key is bound applies
-   only from a copy that verifies against that key, and
-   `FoldResult.identities.bound` names who is bound (§10.7). Without one it is
-   empty — the fold reports no binding rather than claiming there is none.
-
-   **A participant who publishes a key is named by it.** Their id is
-   `participantId(key)` — the digest of the key — so no second key can claim
-   them. A wallet whose account publishes an identity key writes every entry
-   under that id; a join stating a key under any other id is set aside with
-   `participant_id_not_derived`. The creator is the exception: the invite binds
-   them to `creatorKey` whatever their id.
-5. **Where a private key lives**, and how a participant comes by one.
-6. **Storage.**
-7. **Surfacing a changed pay-to address.** The fold reports every one.
-   **A wallet MUST put a changed address in front of the payer before settling
-   to it** — this is what stops a relayed entry silently redirecting a payout.
-8. **Honouring an invite's expiry.** §11.1 fixes what `x` looks like and
-   parses it. **There is no refusal code for an expired invite, because this
-   protocol cannot tell one** — an invite that expired in 1970 parses without
-   complaint. `isInviteExpired(invite, nowUnixSeconds)` /
-   `is_invite_expired` compares it with the clock you pass, in whole seconds;
-   which clock, and whether an expired invite is shown or refused, are yours.
-9. **Rate discovery.** §7 specifies what a snapshotted rate does, not where it
-   came from. `CoinGeckoZecPrices` (Dart and Rust) is one source, reading
-   CoinGecko's `/simple/price` for any currency the ISO 4217 register gives an
-   exponent, exactly and rounding halves up; the bindings expose the same as
-   `zec_price_request` and `zec_price_from_response`. Where it points is yours:
-   CoinGecko itself, or a proxy you run. `CoinbaseZecPrices` reads Coinbase's
-   keyless `/v2/exchange-rates?currency=ZEC`, which prices most currencies in
-   one request; `BinanceZecPrices` reads the ZECUSDC ticker and prices USD
-   alone, taking USDC as USD. `FirstZecPrices([...])` asks sources in order
-   and passes over one that fails, so a blocked feed does not leave a bill
-   unpriced while another can price it. A rate fixed onto a bill prices every
-   request on it, so hold two markets to each other:
-   `AgreeingZecPrices(first, second)` answers only when both agree within 200
-   basis points of the lower (or one answers and the other cannot), and a
-   binding wallet reads both answers and passes them to `agreedPrice`.
-
-## Things that are easy to get wrong
-
-**A recorded payment is a claim, not a settlement.** It moves no balance until
-a `confirmPayment` entry from the person paid stands for it (§10.5). A wallet
-that treats "I paid Ana" as settled clears a debt on the word of the only party
-with a reason to misstate it. Equally, a wallet **must show a payer that a
-payment of theirs is awaiting confirmation** rather than asking them to pay it
-again — settlement reads balances, so a pending payment is not deducted and the
-same debt appears in the next plan.
-
-**A send that has not resolved blocks the next one.** A wallet reports three
-outcomes, not two (§14.3), and the third — built, not yet on the network — may
-still land. `settle` records nothing for it, so the debt stays in the plan and
-a second tap sends it again. Write down what the request carried
-(`PayerObligation.carriedTo`, `carriedZatoshi` and `rate`; `carried_to()` in
-Rust) **before** calling the wallet,
-keep it across a restart, and refuse another send from that bill until the
-person says which way it went. `PendingSends` (Dart and Rust host) does exactly
-this over your `BillStorage`: `begin` before the wallet is called, `end` with
-the outcome, `recordsFor` when a person says the transaction landed, and
-`resolve` once the records are on the bill. A note it cannot read still
-blocks. If the transaction turns up, `recordSend` / `record_send`, given all
-three, writes the same records `settle` would have, so a payee confirms the same payment either
-way.
-
-A wallet on the binding keeps the note as one string per bill, in its own
-storage, and the binding carries the rules. `pendingSendBlocks(billId, note)`
-answers the send that blocks the bill, or none; a note that does not read
-comes back `damaged` and blocks all the same. `pendingSendNote(billId,
-obligation, at)` is the string to store **before** the wallet is called, in
-the same step that checked — a second send started between the check and the
-write is the one this exists to stop. `pendingSendAfter(billId, note, how,
-txid, recorded)` is what to store once the wallet answers, or none to delete
-it. `pendingSendRecords(facts, billId, entries, note, txid, seed)` writes a
-kept send's records once a person says it landed; merge them, then delete the
-note. `tools/ffi/kotlin/Consumer.kt` and `tools/ffi/node/consumer.mjs` run
-all four.
-
-**The rate belongs to the bill.** Snapshot it once and put it on the bill. Six
-people applying six live rates to one dinner compute six different amounts and
-the bill never closes.
-
-**A recipient the request cannot carry must be reported.** Either refuse the
-whole request with `zip321_no_address`, or render the payable outputs and
-report the rest alongside the URI. Doing neither is the one failure mode a
-payer cannot detect: a URI that silently covers three of four debts is
-indistinguishable, to the person sending it, from one that settles all four.
-The same holds for a recipient whose preferred payout is `swap` or `cash` — it
-cannot become an output of this URI, and the reason is not a missing address.
-
-**`renderObligation` / `render_obligation` already does this**, and the
-samples above hand-roll the loop only to show the parts. It takes one payer's
-settlements and the bill, plus the rate, and returns the URI together with the
-recipients it could not carry:
-`renderObligation(plan.settlements.where((s) => s.from == me).toList(), bill, rate: rate, skipUnpayable: true, readsAddress: isPayableAddress)`
-(`render_obligation_reading` in Rust). **Without a reader it carries every
-address §8.3 admits**, a transparent or Sapling one included.
-**It does not filter by payer, and refuses a list that is not one payer's**
-with `obligation_mixed_payers`: handed the whole plan, it would otherwise
-render every payer's debts into one request for whoever sends it to pay. With `skipUnpayable` it
-renders the payable outputs and reports the rest; without it a recipient it
-cannot carry refuses the whole request. Prefer it to writing the loop: this
-is the hazard the loop exists to get wrong.
-
-**To pay, use `obligationFor` / `obligation_for`** (`obligation_via` with an
-empty `via` on the binding). It does the same for one
-payer and leaves out debts already paid but not yet confirmed (§14.4), which are
-still in the plan. Immediately before the wallet is called, work the request out
-again and send nothing if it changed (`requestStands` / `request_stands`; on the
-binding, call `obligation_via` again and compare `uri`, §14.2).
-
-**`fiat` is advisory.** It records what a payment's amount was priced as, not
-the price of one ZEC. It MUST NOT be used to compute or adjust any output
-value. It is also a *proposed* ZIP 321 parameter, so emitting it is opt-in and
-off by default; a parser that predates it ignores it and constructs exactly the
-payment `amount` specifies.
-
-**Raising `exactLimit` buys minimality with wall-clock time.** The partition
-search allocates four arrays of 2ⁿ and walks 3ⁿ submasks, so each participant
-past the default of 14 roughly triples the work. Measured on one desktop CPU,
-medians over a warmed run, Dart under `dart run`:
-
-| participants | 14 | 16 | 18 | 20 |
-|---|---|---|---|---|
-| median | 5.2 ms | 47 ms | 445 ms | 4.3 s |
-
-The shape of the balances barely moves it — the submask walk runs to
-completion whatever the values are. **It is a synchronous call.** A wallet that
-raises the limit runs it off the thread that draws the UI, or the app stops
-responding for those seconds. Build profile matters more than you would
-expect: the same search in a Rust debug build is several times slower again,
-so budget against the profile you ship. §6.2 caps the limit at 20
-(`exact_limit_too_large`); past it the plan treats the whole set as one group
-and reports `isOptimal: false`, which is a worse plan and not a wrong one.
-
-**The exponent is not carried.** `1234` is €12.34 in EUR, ¥1234 in JPY, and
-1.234 KWD in KWD. A wallet that renders or accepts major units needs an ISO
-4217 register — `currencyExponent` / `currency_exponent` in the host packages
-is one, from ISO 4217 List One — and **must refuse a code that register gives
-no exponent for**: `XAU` is well-formed and has no minor unit, so a figure
-typed in major units means nothing.
-
-**Check what the wallet is about to sign.** A wallet reads a request with its
-own ZIP 321 reader, and a reader that keeps only the first of several payments
-pays one person while the payer was shown them all. Hand the payments your
-reader produced to `checkProposal(uri, outputs)` / `check_proposal` before
-signing, and sign only when both `missing` and `unexpected` are empty
-(§14.6). It reads back only what this protocol wrote (§8.7).
-
-`sendPaymentRequest(uri:, read:, propose:, broadcast:)` /
-`send_payment_request` is your `WalletSender.send` in that order: your reading
-is held against the request with `proposalProblem`, then built, then
-broadcast. Anything refused before a transaction exists — a reading that
-differs, too little to spend, a reader or builder that raised — comes back as
-`failed`, never as a send that may still land (§14.3). You supply the three
-steps; your broadcast's own outcome is returned as it is. The binding carries
-`proposal_problem` for a wallet that runs the steps itself.
-
-When your review showed a fee, send with `sendReviewedPaymentRequest(uri:,
-reviewedFee:, read:, propose:, discard:, broadcast:)` /
-`send_reviewed_payment_request` instead: the fee shown is a ceiling (§14.2),
-so a proposal whose fee came out higher is handed to your `discard`, never
-broadcast, and the send is `failed` with `feeRaisedProblem` /
-`fee_raised_problem`'s sentence. The binding carries `fee_raised_problem` for
-a wallet that runs the steps itself.
-
-**Read a swap provider's HTTP answer by its status first.** `swapAnswer(status,
-bodyBytes)` / `swap_answer` returns the body of a 2xx or 3xx and refuses a 4xx
-or 5xx with the provider's own `message`, transient for a 5xx; an error body
-parsed as a quote reads an error object as a price.
-
-**A payment you received can be confirmed from what arrived.** Build
-`received` from your wallet's own history with `receivedTransactions(history)`
-/ `received_transactions`: each row a `HistoryTransaction` — its txid in the order a send reports it
-(reverse a digest-order id with `txidInSendOrder` / `txid_in_send_order`), the
-height that mined it, whether it expired unmined, and its balance change — and
-only a mined, unexpired transaction that raised the balance counts
-(`isReceived`, §14.7). Read it from the wallet's own store; never look a txid
-up on a server that would learn it. `arrivalsFor(bills, me, received)` /
-`arrivals_for` matches the transactions
-your wallet received against the unconfirmed ZEC records to you, across every
-bill at once, so one transaction is evidence once (§14.7). Show the payee each
-`arrived` record — its ZEC, its rate, its reference — and on their word write
-`walletReceived` confirmations from it. Nothing else is proposed, and each of
-the rest is something to tell the payee:
-
-- `short`: the transaction brought less ZEC than the record states.
-- `unstated`: the record states no ZEC, so nothing can be checked.
-- `underpriced`: the ZEC arrived, but at the bill's rate it is worth under 95%
-  of what the record settles, or the bill has no rate to say.
-- `unbound`: the transaction's memos, which your wallet read, do not name the
-  record's bill. Pass each transaction's text memos as `memos` where your
-  wallet can read them; a request `renderObligation` renders carries
-  `splitz:<billId>` to every output that takes a memo, and without the list
-  a payer can name a transaction they sent you for something else.
-- `disputed`: records from more than one payer name the same transaction.
-  A shielded transaction does not say who sent it, so the payee decides which
-  record it pays before confirming any.
-
-**Say a refusal in words.** `describeCode(code)` / `describe_code` answers a
-short sentence for every §12 code, from `vectors/messages.json`, and nothing
-for a code it does not know — show the code itself then.
-
-**Totals across bills.** `totalsAcross(bills, me)` / `totals_across` answers,
-per person and currency, what their plans ask each side to pay and what is
-recorded and awaiting confirmation. Currencies are never added together, and a
-bill that cannot be counted is named, not partly counted.
-
-**An invite as a link.** `renderInviteLink(invite, base)` /
-`render_invite_link` puts the invite in the fragment of an https link, which a
-chat app shows as tappable and a browser never sends to `base`'s host; every
-reader here accepts it (§11.1).
-
-**Check your seams before you ship them.** `checkSecretStore`,
-`checkBillStorage`, `checkSplitsRelay` and `checkZecPrices` (Dart and Rust
-host) run §15's rules against your own keychain, store, relay and price source
-and answer what each did that §15 says it must not. Run them in your test
-suite; an empty answer is the only passing one.
-
-**Check your review screen the same way.** `checkPayerReview` /
-`check_payer_review` (Dart and Rust host) takes the `PayerObligation` you are
-about to send, the `FoldedBill`, the text your review screen shows as a list of
-strings, and your words for each §8.5 reason and for `replaced_address`, and
-answers every §14.2 fact that
-text does not show. Amounts must appear as `renderAmount` writes them, the rate
-as `rateFigure` / `rate_figure` writes it, and an address whole or by a prefix
-of at least 20 characters; matching is case-sensitive.
-
-**Paying somebody another way.** For any reason — the first payout cannot be
-paid, a send failed, or the payer prefers another —
-`obligationVia(host, folded, via)` / `obligation_via` renders the request from
-the payout the payer chose instead, for that payment alone (§14.8). Do not
-offer the switch while a send is unresolved (§14.3).
-`via` maps a participant id to the index of one of their declared payouts.
-Who owes what does not move and no entry is written; every other device keeps
-the order the recipient declared. Pass the same `via` to `checkPayerReview`,
-with your words for "paid by a lower preference", and it asks that every such
-recipient be named with them. `unexplainedWords` are your words for a payment
-carrying more than the debts the bill records explain
-(`Settlement.unexplained`, §6.3): a review that leaves them out while a payee
-is paid an unexplained part is a finding. `publicWords` are your words that a
-payment is public on chain: every output to a transparent address
-(`isTransparentAddress` in the host packages, `parseAddress(address).transparent`
-on the binding; §9.1) needs its payee's name and those words, once for each
-such output. Pass a combined send's swap deposit as `deposits`: a transparent
-one needs its address and those words once more (§14.2, §14.10).
-
-A wallet on the binding runs the same check with `checkPayerReview(facts,
-billId, entries, obligation, visibleText, reasonWords, via, lowerWords,
-unexplainedWords, publicWords, deposits)`: the
-bill crosses as its entries, as it does for `obligationOf`, and `obligation` is
-the one `obligationOf` or `obligationVia` gave. `renderAmount` and
-`rateFigure` write the figures. An
-obligation the binding did not write — a request that does not read, outputs
-it does not carry, a reason §8.5 does not give — is refused.
-`tools/ffi/kotlin/Consumer.kt`, `tools/ffi/node/consumer.mjs`,
-`tools/ffi/swift/Consumer.swift` and `tools/ffi/dart/consumer.dart` run it against a screen that shows every fact
-and one that leaves out the output's address.
-
-**Check the payee's confirm screen too.** `checkPayeeReview(payment,
-visibleText, absentWords)` / `check_payee_review` takes a payment record and the
-strings the screen a payee confirms it on shows. Each of the record's ZEC, rate
-and reference that it carries must be shown; a `shieldedZec` or `swap` record
-lacking one must show `absentWords`, your words for a missing figure. A cash
-record needs nothing shown. It is in both host packages and the binding.
-
-**A refusal is reported, not thrown away, and it does not converge.**
-`foldLog` returns `setAside` and `mergeLogs` returns `refused` — each row an
-entry id and a §12 code. Render them; an entry that vanished silently is
-indistinguishable from one that was never sent. But do not compare the lists
-across devices: one that received a malformed entry twice reports it twice,
-and one that merged before folding reports it from the merge instead. The
-bill, the balances and the withdrawals converge (§10.2); the refusal report is
-per occurrence (§10.3).
-
-**One entry can never take the bill down.** Every payload member this
-library's own decoder requires is decided when the entry is applied, so a
-document the fold returns is one `decodeBill` accepts. A malformed expense is
-set aside with its own id and code and the rest of the bill opens, and an
-amendment that cannot be applied is set aside while the entry it corrects
-stands. Do not write recovery code for an unopenable bill; write code that
-shows `setAside`.
-
-**One debt can be past what a request prices.** A debt summed from many
-expenses can exceed what §7.1 converts, or what one §8.1 output carries at a
-low rate. `renderObligation` with `skipUnpayable` reports that recipient as
-`unpriceable` and carries the rest; without it the whole request is refused.
-
-## What the host decides for every wallet
-
-Two packages sit above the protocol: `package:splitz_core/host.dart` (the
-`splitz_core::host` module) is the seam above, and `package:splitz_host/
-splitz_host.dart` (the `splitz-host` crate) is the plumbing a wallet needs
-around it — keys, sealing, the log store, sync, and the rules §14 addresses to
-a host. Each rule below is one function in both, and in the binding under the
-name in brackets, so a Kotlin, Swift or JavaScript wallet gets the same answer
-a Dart one does. `package:splitz_host/dev.dart` holds development scaffolding
-only and is not part of what a wallet ships.
-
-**Settling waits for the creator's close** (§10.9, §14.9). Nobody pays until
-the creator has closed the bill: `FoldedBill.closed` says whether it is, and
-`settleRefusal` / `settle_refusal` answers `bill_not_closed` while it is not.
-Ask it before every way of paying — the request (the host's own `settle`
-refuses an open bill before calling the wallet), a swap deposit, and a cash
-record. While the bill is closed, `expenseRefusal` / `expense_refusal`
-answers `bill_closed`: write no expense, correction or withdrawal of one. The
-creator closes with `closeFor` / `close_for`, over the digest its own fold
-reports (`closedOver`), and reopens with `reopenFor` / `reopen_for`; both
-refuse anybody else with `unauthorized_entry`. An expense written anyway, by a
-device that had not seen the close, reopens the bill on every device: show who
-reopened it rather than a payment that suddenly cannot start.
-[`close_entry_for`, `reopen_entry_for`, `settle_refusal_of`,
-`expense_refusal_of`]
-
-**One transaction for ZEC and a swap** (§14.10). When the payer owes people
-in ZEC and one person in another asset, `combinedSend` / `combined_send`
-answers one request carrying every ZEC output and the swap's deposit, and the
-note to store before the wallet is called. Check the swap leg with
-`swapSendRefusal` first, show every output — the deposit with the asset, the
-chain and the least the payee is guaranteed — on one review, and send once.
-On success record the ZEC payees under the transaction's id and the swap
-under its reference; after a restart `PendingSends.recordsFor` records the
-ZEC half from the note. A quote that needs a memo, an expired one, or a second
-payee in another asset cannot join: send those one after another.
-[`combined_send`]
-
-**Taking somebody off a bill** (§10.8). `planRemoval` / `plan_removal`
-answers what still names them and which expenses this device can write again
-without them; `RemovalPlan.complete` holds only when nothing else names them
-and this device may withdraw their joins (`mayWithdrawJoins`: the creator, or
-the person themselves). `shareChanges` is what writing it moves, for the
-confirmation screen. Plan again just before writing and write nothing unless
-`sameAs` the plan the person agreed to (`same_removal_plan`), then write
-`removalEntries` / `removal_entries` — every restated expense and every join
-withdrawal — **in one merge**. A restatement names the entry it replaces, so
-two devices doing this at once leave one expense, and one written over a
-correction it never saw is set aside rather than applied. Removal does not
-change the bill's key: the person can still read the bill and could join
-again. [`plan_removal`, `removal_entries`, `same_removal_plan`,
-`removal_share_changes`, `split_without`]
-
-**Somebody added by hand who then joined** (§14.11). When the creator added
-a name before the person joined from their own phone — under a key, and
-perhaps another name — `planMerge` / `plan_merge` plans the two as one: every
-expense naming the added name written again naming the person, as payer and
-in the split (`splitMerged` / `split_merged`), then the added name's joins
-withdrawn. It is a removal plan, written the same way with
-`removalEntries` / `removal_entries` in one merge, and only the creator's is
-complete. Refused for a name that states or is bound to a key. A split
-listing both names is left to a person, since one place for two names moves
-everybody else's share. The added name itself is `add_person_entry`: a join
-written as them and unsigned, since this device holds no key of theirs.
-[`plan_merge`, `split_merged`, `add_person_entry`]
-
-**A send that has not answered** (§14.3). Write a `PendingSend` with
-`PendingSends.begin` before calling the wallet and `end` it whatever happens;
-while a note stands, nothing else is sent or recorded from that bill. A
-person's word that nothing went out is checked first:
-`unsentClaimRefusal` refuses while anything is still sending or while the
-wallet holds a transaction it built since the note that may be this send —
-pass each one's `sent`, what it sent out of the account less its fee, so a
-later payment of something else does not hold the note; `namedSendRefusal`
-decides a note that names its transaction. [`pending_send_blocks`,
-`pending_send_unsent_refusal`, `pending_send_named_refusal`,
-`pending_send_records`]
-
-**Withdrawing a payment record** (§14.4, §14.7). The payer may not withdraw
-its own shielded record while the wallet shows the transaction mined or still
-sending (`ownPaymentWithdrawalRefusal`), and the payee may not withdraw a
-record its wallet proposes as arrived (`Arrivals.covering`). Ask before
-writing the `voidEntry`. [`own_payment_withdrawal_refusal`,
-`arrived_withdrawal_refusal`] Neither side withdraws a confirmed record: the
-protocol would admit it, so your wallet has to refuse it.
-
-**Recording what was paid** (§9.2, §10.5). `recordSend` writes one record per
-recipient a send carried; `confirmPayment` is the payee's. A host never writes
-a payment of nothing (`payment_not_positive`), a swap with no reference
-(`swap_missing_reference`) or a payout with nowhere to pay
-(`payout_incomplete`), in an entry or an amendment of one.
-[`payment_entries_for_send`, `record_payment_entry`, `confirm_payment_entry`,
-`entry_refusal`]
-
-**Withdrawing a restated expense** (§10.8). After a removal restates an
-expense, `expenseWithdrawalTarget` names the entry its author or the creator
-withdraws to take it off — the first one, not the restatement, which would
-put back the person removed. `expenseCorrectors` names who may correct an
-expense — its entry's author, and after a restatement the person who first
-wrote it too — so offer Edit and Withdraw to each of them.
-[`expense_withdrawal_target`, `expense_correctors`]
-
-**Joined as yourself** (§10.7). A record under your id is not proof you
-joined: anybody holding the invite can plant one with their own payout.
-`joinedAsMe` answers whether the fold binds your key to your id; while it is
-false, write your own signed join. [`join_needed`]
-
-**Confirming for somebody added** (§14.11). The creator confirms a payment to
-somebody it added by hand, who holds no key, writing as itself and signed.
-`confirmerFor` answers who writes a confirmation of a payment — the payee, or
-the creator — and `awaitingConfirmationFor` lists what a device
-may confirm. [`confirm_payment_for_entry`, `awaiting_my_confirmation`]
-
-**Paying a lower preference** (§14.8). `payoutFallback` takes your reason for
-each declared payout you cannot pay and answers the next you can and why the
-first was passed over; `rankedPayouts` orders them. [`payout_fallback`,
-`ranked_payouts`, `obligation_via`]
-
-**Swaps** (§15.7). `swapSendRefusal` checks a quote against what it pays
-before anything is sent; `swapDeposit` builds the request and the note;
-`failedSwapWithdrawals` names the records of a swap that failed.
-[`swap_send_refusal`, `swap_deposit`, `swap_payment_entry`,
-`failed_swap_withdrawals`]
-
-**Names** (§9.1). Show people by `displayNameOf`, which qualifies a name
-another participant's `nameSkeleton` collides with; `shortForm` is how a
-narrow screen may cut an address and still count as showing it.
-[`display_names`, `name_skeleton`, `short_form`]
-
-**Identity** (§15.1). `identitySecretFromMnemonic` is the secret a BIP39
-account supplies: one participant whichever wallet the words are restored
-into. [`identity_seed_from_mnemonic`]
-
-**The rest of the binding:**
-
-- writing entries: `void_entry_for` withdraws one (§10.8, ask
-  `entry_refusal` first); `amend_entry_for` replaces one this device wrote,
-  wholesale, its payload of the target's own kind (§10.4);
-- sharing a bill: `invite_for_bill` is its invite URI (§11.1),
-  `shareable_bill_payload` the whole bill as one scanned code or `None` when it
-  will not fit (§11.2), `bill_key_problem` why a key is not one the cipher can
-  use, and `copy_key` how a peer names one copy of an entry it holds (§14.5);
-- reading a bill: `history_of` is the log as a history, newest first, and
-  `totals_of` where this device stands with each person across every bill it
-  holds;
-- arrivals (§14.7): `arrivals_of` proposes the payments to this device whose
-  transaction its wallet received, and `memo_txids` names the transactions
-  whose memos it reads to tie each to its bill;
-- payouts: `declared_payout_index` is where a picked payout sits among the
-  declared ones, which is what `obligation_via` takes (§14.8);
-- swaps (§15.7): `swap_quote_request` is the body to post for a quote,
-  `swap_quote_from_response` the quote an answer states once it answers that
-  request, `swap_assets_from_tokens` what a provider will deliver, and
-  `swap_status_from_response` what a status answer means — never a
-  confirmation.
-
-**Figures a person types or reads** (§2.1). `parseAmountIn` and
-`parseMinorUnits` read what was typed into minor units, and
-`parseSignedAmountIn` a refund's figure, so a form correcting one keeps its
-sign; `formatBaseUnits`
-writes a token amount. `concernsBeforeConfirming` is what the payee is told
-before confirming a payment. [`parse_amount_in`, `parse_minor_units`,
-`parse_signed_amount_in`, `format_base_units`, `concerns_before_confirming`]
-
-## What a payer sees
-
-Netting reroutes payments, so a payer is often asked to pay someone they never
-transacted with. Each settlement carries the debts it discharges, so a UI can
-answer the obvious question.
-
-```
-Cai pays $162.50 in ONE transaction:
-    $70.04     to Ana
-    $92.46     to Dee   <- rerouted: covers Ana $92.46
-```
-
-A bill that shows only the result cannot explain why someone owes $100 to a
-person who never lent them money. Name each other person whose debt a rerouted
-payment covers, with the amount, on the payer's own line (§14.2):
-`checkPayerReview` / `check_payer_review` answers a `rerouted` finding for one
-the review leaves out.
-
-**Show the part nothing explains.** `Settlement.unexplained` is the amount no
-direct debt of the payer's accounts for; on the binding it is `amount` less the
-sum of `covers`, never below 0. §4 admits a negative expense, so a
-peer can write a "refund" that makes somebody owe them money they never
-borrowed; that excess is exactly this figure, and a screen that shows only the
-total asks the payer to send it. Call it a refund only when `refundsBehind` /
-`refunds_behind` (the binding's `refunds_behind`) answers one, naming who
-wrote it: a confirmed payment above what was owed leaves the same figure on a
-bill with no refund at all.
-
 ## Conformance
 
-A third implementation is conformant when it reproduces every case in
-`vectors/`. Refusing an input for the wrong reason is a failure: the code is
-what a wallet turns into a sentence for its user, and the remedy differs.
-`payload_future_version` means update the app; `payload_damaged` means the data
-is broken.
+To write your own implementation, reproduce every case in `vectors/` and keep
+§14: see `CONFORMANCE.md`. The refusal code must match too, because each code
+tells the user something different: `payload_future_version` means "update the
+app", `payload_damaged` means "the data is broken".

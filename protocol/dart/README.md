@@ -1,27 +1,22 @@
 # splitz_core
 
-The Dart implementation of the splitz shared-bill protocol. One specification,
-two implementations, one corpus that both run.
+The Splitz shared-bill protocol in Dart: splits, settlement, the bill's log and Zcash
+payment requests.
 
-See `../SPEC.md`, `../INTEGRATING.md` and the conformance vectors in
-`../vectors`.
+- `../SPEC.md`: the protocol.
+- `../INTEGRATING.md`: adding it to a wallet.
 
-## Conformance
+## Tests
 
-The corpus lives in `protocol/vectors`, one level above this package, so a
-published package cannot carry it — and this package does not ship `test/`
-either, because a suite with no corpus to run asserts nothing and the runner
-reports it as a pass with skips.
-
-**Conformance is run from a checkout of the repository**, where the suite and
-the corpus sit together:
+Run them from a checkout of the repository:
 
 ```
 cd protocol/dart && dart test
 ```
 
-`SPLITZ_VECTORS` points the suite at a corpus somewhere other than
-`../vectors` when the two are not adjacent.
+The package itself does not include the tests, because the test cases
+(`protocol/vectors`) are outside it. If your copy of them is not at `../vectors`, set `SPLITZ_VECTORS` to its
+path.
 
 ## Licence
 

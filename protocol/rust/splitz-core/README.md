@@ -1,28 +1,22 @@
 # splitz-core
 
-The Rust implementation of the splitz shared-bill protocol. One specification,
-two implementations, one corpus that both run.
+The Splitz shared-bill protocol in Rust: splits, settlement, the bill's log and Zcash
+payment requests.
 
-See `../../SPEC.md`, `../../INTEGRATING.md` and the conformance vectors in
-`../../vectors`.
+- `../../SPEC.md`: the protocol.
+- `../../INTEGRATING.md`: adding it to a wallet.
 
-## Conformance
+## Tests
 
-The corpus lives in `protocol/vectors`, two levels above this package, so a
-published crate cannot carry it — and this package does not ship `tests/`
-either, because a suite with no corpus to run asserts nothing and `cargo test`
-has no state in which to say so. It would print `ok`.
-
-**Conformance is run from a checkout of the repository**, where the suite and
-the corpus sit together:
+Run them from a checkout of the repository:
 
 ```
 cd protocol/rust && cargo test
 ```
 
-`SPLITZ_VECTORS` points the suite at a corpus somewhere other than `../../vectors`
-when the two are not adjacent. In a checkout, an absent corpus **fails** the
-suite rather than skipping it.
+The crate itself does not include the tests, because the test cases
+(`protocol/vectors`) are outside it. If your copy of them is not at `../../vectors`, set `SPLITZ_VECTORS` to its
+path. In a checkout, the tests **fail** when the cases are missing.
 
 ## Licence
 

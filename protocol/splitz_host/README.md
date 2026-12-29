@@ -1,11 +1,14 @@
 # splitz_host
 
-What a Zcash wallet needs around `package:splitz_core`: the seam of `SPEC.md`
-§15, Ed25519 signing and verification of entries, XChaCha20-Poly1305 sealing
-for a relay, the bill store and its sync, where bill keys and the signing
-identity live, swaps, and activity. No screens, no wallet named, no Flutter.
+What a Zcash wallet needs around `package:splitz_core`:
 
-A wallet implements `SplitsWallet` — who it speaks as, how it sends, where its
-secrets go — and every rule of the protocol comes from `splitz_core`.
+- signing and checking entries (Ed25519);
+- sealing entries for a relay (XChaCha20-Poly1305);
+- storing bills and syncing them;
+- keeping bill keys and the signing identity;
+- swaps and a bill's history.
 
-See `../SPEC.md`, `../INTEGRATING.md` and the tests.
+It has no screens and does not need Flutter. Your wallet implements `SplitsWallet`:
+who it speaks as, how it sends, and where its secrets go (`../SPEC.md` §15).
+
+To add it to a wallet, see `../INTEGRATING.md`.
