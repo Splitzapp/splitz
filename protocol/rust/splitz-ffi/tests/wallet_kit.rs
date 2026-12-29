@@ -44,9 +44,13 @@ fn record(
 
 #[test]
 fn the_payee_check_names_each_figure_the_screen_leaves_out() {
-    let screen: Vec<String> = ["0.07807316 ZEC", "at 512.34 EUR", "tx 1a2b3c4d5e6f…"]
-        .map(str::to_owned)
-        .to_vec();
+    let screen: Vec<String> = [
+        "0.07807316 ZEC",
+        "at 512.34 EUR",
+        "tx 1a2b3c4d5e6f708192a3…",
+    ]
+    .map(str::to_owned)
+    .to_vec();
     let zec = record("shieldedZec", Some(7_807_316), true, Some(TXID));
     assert!(
         check_payee_review(zec.clone(), screen.clone(), String::new())
